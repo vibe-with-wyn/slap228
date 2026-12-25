@@ -22,11 +22,7 @@ export function needsShaderPass(config: StickerConfig): boolean {
   ) {
     return true;
   }
-  if (
-    config.substrate === "holo" ||
-    config.substrate === "demo-cd" ||
-    config.substrate === "prism-plate"
-  ) {
+  if (config.substrate === "holo") {
     return true;
   }
   if (config.grit !== "none" && config.gritIntensity > 1) return true;
@@ -278,11 +274,10 @@ const SUBSTRATE_INDEX: Record<SubstrateType, number> = {
   eggshell: 2,
   holo: 3,
   clear: 4,
-  "patch-orbit": 0,
-  "corp-oval": 0,
-  "demo-cd": 3,
-  "prism-plate": 3,
   "street-plate": 0,
+  "crate-stack": 0,
+  "hot-strip": 0,
+  "corp-oval": 0,
   "cloud-puff": 0,
 };
 

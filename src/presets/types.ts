@@ -11,11 +11,10 @@ export type SubstrateType =
   | "eggshell"
   | "holo"
   | "clear"
-  | "patch-orbit"
-  | "corp-oval"
-  | "demo-cd"
-  | "prism-plate"
   | "street-plate"
+  | "crate-stack"
+  | "hot-strip"
+  | "corp-oval"
   | "cloud-puff";
 
 export type MaterialType =
@@ -43,8 +42,7 @@ export type OrnamentType =
   | "drips"
   | "crown"
   | "barbed-wire"
-  | "splatter"
-  | "barcode-stamp";
+  | "splatter";
 
 export type GritType = "none" | "xerox" | "halftone" | "vhs" | "weathered";
 
@@ -92,7 +90,6 @@ export interface StickerConfig {
 
   ornament: OrnamentType;
   ornamentColor: string;
-  ornamentText?: string;
 
   grit: GritType;
   gritIntensity: number; // 0 to 100

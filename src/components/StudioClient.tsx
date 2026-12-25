@@ -63,11 +63,10 @@ const SUBSTRATES: { id: SubstrateType; label: string }[] = [
   { id: "clear", label: "Clear" },
   { id: "label228", label: "Label 228" },
   { id: "eggshell", label: "Eggshell" },
-  { id: "patch-orbit", label: "Space Patch" },
+  { id: "street-plate", label: "Press Plate" },
+  { id: "crate-stack", label: "Crate Stack" },
+  { id: "hot-strip", label: "Hot Strip" },
   { id: "corp-oval", label: "Corp Oval" },
-  { id: "demo-cd", label: "Demo CD" },
-  { id: "prism-plate", label: "Prism Plate" },
-  { id: "street-plate", label: "Street Plate" },
   { id: "cloud-puff", label: "Cloud Puff" },
 ];
 
@@ -113,7 +112,6 @@ const ORNAMENTS: { id: OrnamentType; label: string }[] = [
   { id: "crown", label: "Crown" },
   { id: "barbed-wire", label: "Barbed Wire" },
   { id: "splatter", label: "Splatter" },
-  { id: "barcode-stamp", label: "Barcode" },
 ];
 
 const SWATCHES = [
@@ -372,13 +370,19 @@ export function StudioClient({ preset }: StudioClientProps) {
       });
       return;
     }
-    if (sub === "patch-orbit") {
+    if (sub === "crate-stack") {
       updateConfig({
         substrate: sub,
-        labelAccentColor: "#132D63",
-        labelTopText: "STREET ARCHIVE",
-        labelSubText: "ALL CITY 9000",
-        ornamentColor: "#DC2626",
+        labelAccentColor: "#111112",
+        labelSubText: "UPTOWN PRESS 228",
+      });
+      return;
+    }
+    if (sub === "hot-strip") {
+      updateConfig({
+        substrate: sub,
+        labelAccentColor: "#0C0C0E",
+        labelSubText: "SLAP228.PRESS",
       });
       return;
     }
@@ -393,26 +397,11 @@ export function StudioClient({ preset }: StudioClientProps) {
       });
       return;
     }
-    if (sub === "demo-cd") {
-      updateConfig({
-        substrate: sub,
-        labelSubText: "SIDE A // 98 MIX",
-        labelCodeText: "CD-R 80MIN",
-      });
-      return;
-    }
-    if (sub === "prism-plate") {
-      updateConfig({
-        substrate: sub,
-        labelSubText: "ARCHIVE TAPE 03",
-      });
-      return;
-    }
     if (sub === "street-plate") {
       updateConfig({
         substrate: sub,
-        labelAccentColor: "#F3F2EC",
-        labelSubText: "SIDE A // CUT 01",
+        labelAccentColor: "#F4F3EE",
+        labelSubText: "SOUND PRESS",
       });
       return;
     }
@@ -541,35 +530,6 @@ export function StudioClient({ preset }: StudioClientProps) {
       );
     }
 
-    if (config.substrate === "patch-orbit") {
-      return (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="space-y-1">
-            <span className="block text-[11px] text-ash-dark">Top arc</span>
-            <input
-              type="text"
-              maxLength={24}
-              value={config.labelTopText}
-              onChange={(e) => updateConfig({ labelTopText: e.target.value })}
-              placeholder="STREET ARCHIVE"
-              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="block text-[11px] text-ash-dark">Bottom arc</span>
-            <input
-              type="text"
-              maxLength={24}
-              value={config.labelSubText ?? "ALL CITY 9000"}
-              onChange={(e) => updateConfig({ labelSubText: e.target.value })}
-              placeholder="ALL CITY 9000"
-              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
-            />
-          </label>
-        </div>
-      );
-    }
-
     if (config.substrate === "corp-oval") {
       return (
         <div className="grid grid-cols-2 gap-2">
@@ -627,38 +587,10 @@ export function StudioClient({ preset }: StudioClientProps) {
       );
     }
 
-    if (config.substrate === "demo-cd") {
-      return (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="space-y-1">
-            <span className="block text-[11px] text-ash-dark">Bottom arc</span>
-            <input
-              type="text"
-              maxLength={26}
-              value={config.labelSubText ?? "SIDE A // 98 MIX"}
-              onChange={(e) => updateConfig({ labelSubText: e.target.value })}
-              placeholder="SIDE A // 98 MIX"
-              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="block text-[11px] text-ash-dark">Hub stamp</span>
-            <input
-              type="text"
-              maxLength={16}
-              value={config.labelCodeText ?? "CD-R 80MIN"}
-              onChange={(e) => updateConfig({ labelCodeText: e.target.value })}
-              placeholder="CD-R 80MIN"
-              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
-            />
-          </label>
-        </div>
-      );
-    }
-
     if (
-      config.substrate === "prism-plate" ||
       config.substrate === "street-plate" ||
+      config.substrate === "crate-stack" ||
+      config.substrate === "hot-strip" ||
       config.substrate === "cloud-puff"
     ) {
       return (
@@ -859,29 +791,6 @@ export function StudioClient({ preset }: StudioClientProps) {
                         Badge text
                       </span>
                       {renderLabelTextInputs()}
-                    </div>
-                  ) : null}
-
-                  {config.ornament === "barcode-stamp" ? (
-                    <div className="space-y-1.5 border-t border-hairline-dark pt-3">
-                      <label className="block space-y-1">
-                        <span className="block text-[12px] text-ash-dark">
-                          Barcode caption
-                        </span>
-                        <input
-                          type="text"
-                          maxLength={44}
-                          value={
-                            config.ornamentText ??
-                            "ALL CITY // STREET PRESS // 228"
-                          }
-                          onChange={(e) =>
-                            updateConfig({ ornamentText: e.target.value })
-                          }
-                          placeholder="Leave blank for bars only"
-                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
-                        />
-                      </label>
                     </div>
                   ) : null}
 
@@ -1158,23 +1067,13 @@ export function StudioClient({ preset }: StudioClientProps) {
                   {isCardSubstrate(config.substrate) ? (
                     <div className="space-y-3.5 border-t border-hairline-dark pt-3.5">
                       {renderLabelTextInputs()}
-                      {config.substrate !== "demo-cd" &&
-                      config.substrate !== "prism-plate" ? (
-                        <ColorStrip
-                          label="Base"
-                          value={config.labelAccentColor}
-                          onChange={(v) =>
-                            updateConfig({ labelAccentColor: v })
-                          }
-                        />
-                      ) : null}
-                      {config.substrate === "patch-orbit" ? (
-                        <ColorStrip
-                          label="Swoosh"
-                          value={config.ornamentColor}
-                          onChange={(v) => updateConfig({ ornamentColor: v })}
-                        />
-                      ) : null}
+                      <ColorStrip
+                        label="Base"
+                        value={config.labelAccentColor}
+                        onChange={(v) =>
+                          updateConfig({ labelAccentColor: v })
+                        }
+                      />
                     </div>
                   ) : null}
                 </div>
@@ -1199,29 +1098,6 @@ export function StudioClient({ preset }: StudioClientProps) {
                       </button>
                     ))}
                   </div>
-
-                  {config.ornament === "barcode-stamp" ? (
-                    <div className="border-t border-hairline-dark pt-3.5">
-                      <label className="block space-y-1">
-                        <span className="block text-[11px] text-ash-dark">
-                          Barcode caption
-                        </span>
-                        <input
-                          type="text"
-                          maxLength={44}
-                          value={
-                            config.ornamentText ??
-                            "ALL CITY // STREET PRESS // 228"
-                          }
-                          onChange={(e) =>
-                            updateConfig({ ornamentText: e.target.value })
-                          }
-                          placeholder="Leave blank for bars only"
-                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
-                        />
-                      </label>
-                    </div>
-                  ) : null}
 
                   {config.ornament !== "none" ? (
                     <div className="border-t border-hairline-dark pt-3.5">

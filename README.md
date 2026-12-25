@@ -47,9 +47,9 @@ Every sticker below was rendered straight out of Slap228 in the browser:
 
 ## What it does
 
-Open the front page, type your word once, and watch it render across 16 street-culture styles at the same time: bubble throw-ups, wet wildstyle drips, mop handstyles on a 4x6 Label 228, 90s bootleg gold bling, West Coast blackletter with barbed wire, metal spikes, cybersigil chrome, Y2K liquid chrome, holo 3D bubbles, acid VHS glitch, eggshell "Hello My Name Is" slaps, skate punk scratch, punk zine ransom blocks, 70s puff, varsity block, and Neo-Tokyo brutalist slabs.
+Open the front page, type your word once, and watch it render across 19 street-culture styles at the same time: bubble throw-ups, wet wildstyle drips, mop handstyles on a 4x6 Label 228, 90s bootleg gold bling, West Coast blackletter with barbed wire, metal spikes, cybersigil chrome, Y2K liquid chrome, holo 3D bubbles, eggshell "Hello My Name Is" slaps, skate punk scratch, punk zine ransom blocks, 70s puff, varsity block, club press plates, matte crate stacks, hot-pink bumper strips, corporate ovals, and cloud puffs.
 
-Click any style to jump into the studio. The chrome, metallic gold, holo foil, xerox toner, halftone, and VHS glitch run in real WebGL2 right on your machine, so the light actually shifts across the metal when you move your cursor. Every word on the sticker is editable too: the main tag, Label 228 banner, code, From/To lines, footer, Eggshell headline and subtitle, and barcode captions. Clear any field if you want it stripped back.
+Click any style to jump into the studio. The chrome, metallic gold, holo foil, xerox toner, halftone, and VHS glitch run in real WebGL2 right on your machine, so the light actually shifts across the metal when you move your cursor. Every word on the sticker is editable too: the main tag, Label 228 banner, code, From/To lines, footer, Eggshell headline and subtitle, and badge sub-captions. Clear any field if you want it stripped back.
 
 If you already have your own artwork, drop a PNG, WebP, or SVG into the Die-Cut page (`/tools/diecut`) to wrap it in a smooth vinyl cutline, holo foil, or a 228 card. When you want to print a whole batch, stash slaps in your local browser tray and pack them onto A4, Letter, or 4x6 thermal 228 PDF sheets (`/tools/sheet`) with optional cut guides.
 

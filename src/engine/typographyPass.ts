@@ -552,8 +552,7 @@ export function renderTypographyPass(
     config.outlineColor,
     bbox,
     config.text,
-    "back",
-    config.ornamentText
+    "back"
   );
 
   if (config.material === "ransom") {
@@ -629,8 +628,7 @@ export function renderTypographyPass(
     config.outlineColor,
     bbox,
     config.text,
-    "front",
-    config.ornamentText
+    "front"
   );
 
   artCtx.restore();
@@ -654,10 +652,7 @@ export function renderTypographyPass(
   faceMaskCanvas.height = bevelActive ? height : 1;
 
   const substrateMaskCanvas = document.createElement("canvas");
-  const needSubMask =
-    config.substrate === "holo" ||
-    config.substrate === "demo-cd" ||
-    config.substrate === "prism-plate";
+  const needSubMask = config.substrate === "holo";
   substrateMaskCanvas.width = needSubMask ? width : 1;
   substrateMaskCanvas.height = needSubMask ? height : 1;
 

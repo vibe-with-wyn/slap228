@@ -401,11 +401,10 @@ export function isCardSubstrate(sub: SubstrateType): boolean {
   return (
     sub === "label228" ||
     sub === "eggshell" ||
-    sub === "patch-orbit" ||
-    sub === "corp-oval" ||
-    sub === "demo-cd" ||
-    sub === "prism-plate" ||
     sub === "street-plate" ||
+    sub === "crate-stack" ||
+    sub === "hot-strip" ||
+    sub === "corp-oval" ||
     sub === "cloud-puff"
   );
 }
@@ -452,150 +451,6 @@ function drawArcText(
     ctx.fillText(ch, 0, 0);
     ctx.restore();
   });
-
-  ctx.restore();
-}
-
-function drawFivePointStar(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  outerR: number,
-  innerR: number
-) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const x = cx + Math.cos(a) * r;
-    const y = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
-}
-
-/**
- * Aerospace circular mission patch (inspired by Hrld Vicada CDO 9000 slap).
- */
-export function drawPatchOrbitSubstrate(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  config: StickerConfig
-) {
-  const cx = width * 0.5;
-  const cy = height * 0.5;
-  const r = Math.min(width, height) * 0.415;
-  const navy = config.labelAccentColor || "#132D63";
-  const swoosh = config.ornamentColor || "#DC2626";
-  const topText = (config.labelTopText ?? "STREET ARCHIVE").toUpperCase();
-  const subText = (config.labelSubText ?? "ALL CITY 9000").toUpperCase();
-
-  ctx.save();
-
-  // White die-cut rim + drop shadow
-  ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
-  ctx.shadowBlur = Math.round(r * 0.08);
-  ctx.shadowOffsetY = Math.round(r * 0.04);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 1.055, 0, Math.PI * 2);
-  ctx.fillStyle = "#F8F7F2";
-  ctx.fill();
-  ctx.restore();
-
-  // Main space circle
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = navy;
-  ctx.fill();
-  ctx.lineWidth = Math.max(2, r * 0.018);
-  ctx.strokeStyle = "rgba(7, 15, 36, 0.72)";
-  ctx.stroke();
-
-  // Tilted fine orbital ellipse
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate((-24 * Math.PI) / 180);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, r * 0.78, r * 0.43, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = "#F8F7F2";
-  ctx.lineWidth = Math.max(1.8, r * 0.019);
-  ctx.stroke();
-  ctx.restore();
-
-  // Constellation dots + 2 tiny 5-point stars
-  ctx.fillStyle = "#F8F7F2";
-  const dots = [
-    [-0.56, -0.36, 0.015],
-    [-0.38, -0.52, 0.012],
-    [0.46, -0.4, 0.015],
-    [0.35, 0.47, 0.014],
-    [-0.36, 0.52, 0.013],
-  ];
-  for (const [dx, dy, dr] of dots) {
-    ctx.beginPath();
-    ctx.arc(cx + r * dx, cy + r * dy, Math.max(1.5, r * dr), 0, Math.PI * 2);
-    ctx.fill();
-  }
-  drawFivePointStar(ctx, cx - r * 0.23, cy - r * 0.44, r * 0.044, r * 0.019);
-  drawFivePointStar(ctx, cx + r * 0.52, cy + r * 0.36, r * 0.044, r * 0.019);
-
-  // Aerospace red chevron swoosh sweeping across center
-  ctx.fillStyle = swoosh;
-  ctx.beginPath();
-  ctx.moveTo(cx - r * 0.94, cy + r * 0.36);
-  ctx.bezierCurveTo(
-    cx - r * 0.55,
-    cy + r * 0.22,
-    cx + r * 0.05,
-    cy - r * 0.16,
-    cx + r * 0.72,
-    cy - r * 0.63
-  );
-  ctx.bezierCurveTo(
-    cx + r * 0.77,
-    cy - r * 0.66,
-    cx + r * 0.8,
-    cy - r * 0.62,
-    cx + r * 0.75,
-    cy - r * 0.56
-  );
-  ctx.bezierCurveTo(
-    cx + r * 0.27,
-    cy - r * 0.05,
-    cx - r * 0.22,
-    cy + r * 0.28,
-    cx - r * 0.86,
-    cy + r * 0.46
-  );
-  ctx.bezierCurveTo(
-    cx - r * 0.94,
-    cy + r * 0.48,
-    cx - r * 0.99,
-    cy + r * 0.39,
-    cx - r * 0.94,
-    cy + r * 0.36
-  );
-  ctx.closePath();
-  ctx.fill();
-
-  // Secondary chevron leg
-  ctx.beginPath();
-  ctx.moveTo(cx - r * 0.11, cy - r * 0.19);
-  ctx.lineTo(cx + r * 0.63, cy + r * 0.37);
-  ctx.lineTo(cx + r * 0.48, cy + r * 0.4);
-  ctx.lineTo(cx - r * 0.18, cy - r * 0.12);
-  ctx.closePath();
-  ctx.fill();
-
-  // Curved top & bottom perimeter text
-  ctx.fillStyle = "#E2E8F0";
-  ctx.font = `700 ${Math.max(10, Math.round(r * 0.095))}px "IBM Plex Mono", sans-serif`;
-  drawArcText(ctx, topText, cx, cy, r * 0.84, r * 0.84, false, 1.15);
-  drawArcText(ctx, subText, cx, cy, r * 0.84, r * 0.84, true, 1.05);
 
   ctx.restore();
 }
@@ -736,259 +591,91 @@ export function drawCorpOvalSubstrate(
 }
 
 /**
- * Iridescent CD-R bootleg disc (inspired by Hrld Vicada Demo Hologram CD).
+ * Matte black square vinyl slap with golden micro-caption (The Lot Radio #29 exact silhouette).
  */
-export function drawDemoCdSubstrate(
+export function drawCrateStackSubstrate(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   config: StickerConfig
 ) {
-  const cx = width * 0.5;
-  const cy = height * 0.5;
-  const r = Math.min(width, height) * 0.42;
-  const subText = (config.labelSubText ?? "SIDE A // 98 MIX").toUpperCase();
-  const codeText = (config.labelCodeText ?? "CD-R 80MIN").toUpperCase();
+  const side = Math.min(width * 0.78, height * 0.84);
+  const padX = (width - side) / 2;
+  const padY = (height - side) / 2;
+  const base = config.labelAccentColor || "#111112";
+  const subText = (config.labelSubText ?? "UPTOWN PRESS 228").toUpperCase();
 
   ctx.save();
 
-  // Base metallic polycarbonate disc with drop shadow
   ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
-  ctx.shadowBlur = Math.round(r * 0.08);
-  ctx.shadowOffsetY = Math.round(r * 0.04);
-  const baseGrad = ctx.createLinearGradient(cx - r * 0.7, cy - r, cx + r * 0.7, cy + r);
-  baseGrad.addColorStop(0, "#94A3B8");
-  baseGrad.addColorStop(0.3, "#2DD4BF");
-  baseGrad.addColorStop(0.55, "#38BDF8");
-  baseGrad.addColorStop(0.8, "#A7F3D0");
-  baseGrad.addColorStop(1, "#64748B");
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = baseGrad;
-  ctx.fill();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
+  ctx.shadowBlur = Math.round(width * 0.024);
+  ctx.shadowOffsetY = Math.round(height * 0.013);
+  ctx.fillStyle = base;
+  ctx.fillRect(padX, padY, side, side);
   ctx.restore();
 
-  // Clipped radial rainbow spectrum wedges
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
+  // Subtle matte black vinyl edge
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+  ctx.lineWidth = Math.max(1, side * 0.004);
+  ctx.strokeRect(padX, padY, side, side);
 
-  const wedges: [number, number, string, number][] = [
-    [-2.4, -1.75, "#22C55E", 0.52],
-    [-1.75, -1.2, "#A5F3FC", 0.62],
-    [-1.2, -0.45, "#6366F1", 0.46],
-    [-0.45, 0.08, "#EC4899", 0.38],
-    [0.08, 0.72, "#FFFFFF", 0.44],
-    [0.72, 1.45, "#2DD4BF", 0.52],
-    [1.45, 2.25, "#818CF8", 0.44],
-    [2.25, 2.95, "#FFFFFF", 0.4],
-    [2.95, 3.9, "#0EA5E9", 0.4],
-  ];
-  for (const [a0, a1, col, alpha] of wedges) {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, r * 1.15, a0, a1);
-    ctx.closePath();
-    ctx.fillStyle = col;
-    ctx.globalAlpha = alpha;
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // Concentric data track rings
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
-  ctx.lineWidth = Math.max(1, r * 0.01);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.94, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = "rgba(11, 12, 14, 0.25)";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.46, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // Outer rim highlight
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.strokeStyle = "#CBD5E1";
-  ctx.lineWidth = Math.max(2, r * 0.018);
-  ctx.stroke();
-
-  // Polycarbonate clamping hub rings
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.325, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(226, 232, 240, 0.58)";
-  ctx.fill();
-  ctx.strokeStyle = "#64748B";
-  ctx.lineWidth = Math.max(1.4, r * 0.013);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.215, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(203, 213, 225, 0.72)";
-  ctx.fill();
-  ctx.strokeStyle = "#475569";
-  ctx.lineWidth = Math.max(1.2, r * 0.01);
-  ctx.stroke();
-
-  // Punched real transparent spindle hole in the center
-  ctx.save();
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.138, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.138, 0, Math.PI * 2);
-  ctx.strokeStyle = "#1E293B";
-  ctx.lineWidth = Math.max(1.8, r * 0.016);
-  ctx.stroke();
-
-  // Curved Sharpie-style tracklist text along lower arc & side code
-  ctx.fillStyle = "#0B0C0E";
-  ctx.font = `700 ${Math.max(11, Math.round(r * 0.105))}px "IBM Plex Mono", monospace`;
-  drawArcText(ctx, subText, cx, cy, r * 0.72, r * 0.72, true, 1.35);
-
-  if (codeText.trim().length > 0) {
-    ctx.font = `600 ${Math.max(9, Math.round(r * 0.072))}px "IBM Plex Mono", monospace`;
-    ctx.fillStyle = "rgba(11, 12, 14, 0.72)";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(codeText, cx, cy + r * 0.4, r * 0.64);
-  }
-
-  ctx.restore();
-}
-
-/**
- * Stepped two-tier holographic rainbow foil ribbon (inspired by Hrld Vicada Lost Forever).
- */
-export function drawPrismPlateSubstrate(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  config: StickerConfig
-) {
-  const boxW = Math.min(width * 0.84, height * 1.56);
-  const topH = boxW * 0.235;
-  const botH = boxW * 0.145;
-  const totalH = topH + botH;
-  const left = (width - boxW) / 2;
-  const top = (height - totalH) / 2;
-  const inset = boxW * 0.135;
-  const subText = (config.labelSubText ?? "ARCHIVE TAPE 03").toUpperCase();
-
-  const traceRibbon = () => {
-    ctx.beginPath();
-    ctx.moveTo(left, top);
-    ctx.lineTo(left + boxW, top);
-    ctx.lineTo(left + boxW, top + topH);
-    ctx.lineTo(left + boxW - inset, top + topH);
-    ctx.lineTo(left + boxW - inset, top + totalH);
-    ctx.lineTo(left + inset, top + totalH);
-    ctx.lineTo(left + inset, top + topH);
-    ctx.lineTo(left, top + topH);
-    ctx.closePath();
-  };
-
-  ctx.save();
-
-  // Thick white vinyl outer cutline + drop shadow
-  ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
-  ctx.shadowBlur = Math.round(width * 0.022);
-  ctx.shadowOffsetY = Math.round(height * 0.012);
-  traceRibbon();
-  ctx.fillStyle = "#F8F7F2";
-  ctx.strokeStyle = "#F8F7F2";
-  ctx.lineWidth = Math.max(12, boxW * 0.044);
-  ctx.lineJoin = "round";
-  ctx.stroke();
-  ctx.fill();
-  ctx.restore();
-
-  // Rainbow foil gradient fill
-  const foil = ctx.createLinearGradient(left, top, left + boxW, top + totalH);
-  foil.addColorStop(0, "#94A3B8");
-  foil.addColorStop(0.25, "#67E8F9");
-  foil.addColorStop(0.5, "#FDE047");
-  foil.addColorStop(0.75, "#F472B6");
-  foil.addColorStop(1, "#CBD5E1");
-
-  ctx.save();
-  traceRibbon();
-  ctx.fillStyle = foil;
-  ctx.fill();
-  ctx.clip();
-
-  // Deterministic prism glitter flecks
-  const fleckColors = ["#FFFFFF", "#67E8F9", "#FDE047", "#F472B6", "#86EFAC"];
-  let seed = 1337;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  for (let i = 0; i < 90; i++) {
-    const fx = left + rand() * boxW;
-    const fy = top + rand() * totalH;
-    const fr = Math.max(1.2, (0.8 + rand() * 1.8) * (boxW / 320));
-    ctx.fillStyle = fleckColors[i % fleckColors.length];
-    ctx.globalAlpha = 0.45 + rand() * 0.48;
-    ctx.beginPath();
-    ctx.arc(fx, fy, fr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // Three crisp horizontal prism bands across the lower tab
-  const bandH = botH / 3;
-  ctx.fillStyle = "rgba(14, 165, 233, 0.72)";
-  ctx.fillRect(left + inset, top + topH, boxW - inset * 2, bandH);
-  ctx.fillStyle = "rgba(236, 72, 153, 0.72)";
-  ctx.fillRect(left + inset, top + topH + bandH, boxW - inset * 2, bandH);
-  ctx.fillStyle = "rgba(245, 158, 11, 0.78)";
-  ctx.fillRect(left + inset, top + topH + bandH * 2, boxW - inset * 2, bandH + 2);
-  ctx.restore();
-
-  // Heavy black ribbon border
-  traceRibbon();
-  ctx.strokeStyle = "#111214";
-  ctx.lineWidth = Math.max(3, boxW * 0.013);
-  ctx.lineJoin = "round";
-  ctx.stroke();
-
-  // Bold gold-with-black-shadow sub-caption inside lower tab
+  // Tiny crisp yellow tracked micro-stamp along the bottom edge (matches #29)
   if (subText.trim().length > 0) {
-    const subSize = Math.max(12, Math.round(botH * 0.46));
-    const subCx = left + boxW / 2;
-    const subCy = top + topH + botH * 0.53;
-    ctx.font = `900 ${subSize}px "Archivo Black", "Arial Black", sans-serif`;
+    ctx.fillStyle = config.fillColor || "#FACC15";
+    ctx.font = `700 ${Math.max(9, Math.round(side * 0.036))}px "IBM Plex Mono", monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-
-    ctx.strokeStyle = "#111214";
-    ctx.lineWidth = Math.max(4, subSize * 0.24);
-    ctx.strokeText(subText, subCx + 2, subCy + 2, boxW - inset * 2 - 20);
-    ctx.fillStyle = "#111214";
-    ctx.fillText(subText, subCx + 2, subCy + 2, boxW - inset * 2 - 20);
-
-    ctx.strokeStyle = "#111214";
-    ctx.lineWidth = Math.max(2, subSize * 0.1);
-    ctx.strokeText(subText, subCx, subCy, boxW - inset * 2 - 20);
-    ctx.fillStyle = "#FDE047";
-    ctx.fillText(subText, subCx, subCy, boxW - inset * 2 - 20);
+    ctx.fillText(subText, padX + side * 0.5, padY + side * 0.91, side * 0.84);
   }
 
   ctx.restore();
 }
 
 /**
- * Crisp off-white double-bordered street license plate (inspired by Hrld Vicada Di Na Ikaw).
+ * Sharp matte black horizontal bumper strip (The Lot Radio #40 exact silhouette).
+ */
+export function drawHotStripSubstrate(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  config: StickerConfig
+) {
+  const cardW = Math.min(width * 0.88, height * 1.66);
+  const cardH = cardW * 0.35;
+  const padX = (width - cardW) / 2;
+  const padY = (height - cardH) / 2;
+  const base = config.labelAccentColor || "#0C0C0E";
+  const subText = (config.labelSubText ?? "SLAP228.PRESS").toUpperCase();
+
+  ctx.save();
+
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
+  ctx.shadowBlur = Math.round(width * 0.024);
+  ctx.shadowOffsetY = Math.round(height * 0.013);
+  ctx.fillStyle = base;
+  ctx.fillRect(padX, padY, cardW, cardH);
+  ctx.restore();
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+  ctx.lineWidth = Math.max(1, cardW * 0.0025);
+  ctx.strokeRect(padX, padY, cardW, cardH);
+
+  // Tiny corner micro-credit matching #40
+  if (subText.trim().length > 0) {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.font = `600 ${Math.max(8, Math.round(cardH * 0.068))}px "IBM Plex Mono", monospace`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(subText, padX + cardW - cardW * 0.025, padY + cardH - cardH * 0.045, cardW * 0.45);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Crisp off-white double-bordered street plate (The Lot Radio #1 LUSTWERK MUSIC exact silhouette).
  */
 export function drawStreetPlateSubstrate(
   ctx: CanvasRenderingContext2D,
@@ -996,20 +683,21 @@ export function drawStreetPlateSubstrate(
   height: number,
   config: StickerConfig
 ) {
-  const cardW = Math.min(width * 0.84, height * 1.56);
-  const cardH = cardW * 0.46;
+  const cardW = Math.min(width * 0.84, height * 1.48);
+  const cardH = cardW * 0.52;
   const padX = (width - cardW) / 2;
   const padY = (height - cardH) / 2;
-  const outerR = Math.round(cardH * 0.075);
-  const inset = Math.round(cardH * 0.065);
-  const subText = (config.labelSubText ?? "SIDE A // CUT 01").toUpperCase();
-  const paper = config.labelAccentColor && config.labelAccentColor !== "#DF2927"
-    ? config.labelAccentColor
-    : "#F3F2EC";
+  const outerR = Math.round(cardH * 0.08);
+  const inset = Math.round(cardH * 0.072);
+  const subText = (config.labelSubText ?? "SOUND PRESS").toUpperCase();
+  const paper =
+    config.labelAccentColor && config.labelAccentColor !== "#DF2927"
+      ? config.labelAccentColor
+      : "#F4F3EE";
 
   ctx.save();
 
-  // Soft peel drop shadow + outer paper plate
+  // Soft peel drop shadow + outer rounded white vinyl plate
   ctx.save();
   ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
   ctx.shadowBlur = Math.round(width * 0.024);
@@ -1025,27 +713,27 @@ export function drawStreetPlateSubstrate(
   ctx.lineWidth = Math.max(1.2, cardW * 0.003);
   ctx.stroke();
 
-  // Thick black inner keyline border
+  // Heavy bold black inner frame (matches Lot Radio #1)
   drawRoundedRectPath(
     ctx,
     padX + inset,
     padY + inset,
     cardW - inset * 2,
     cardH - inset * 2,
-    Math.max(4, outerR * 0.72)
+    Math.max(4, outerR * 0.55)
   );
   ctx.strokeStyle = "#111214";
-  ctx.lineWidth = Math.max(3, cardW * 0.011);
+  ctx.lineWidth = Math.max(3.5, cardW * 0.0145);
   ctx.stroke();
 
-  // Wide-tracked mono sub-caption at bottom
+  // Wide-tracked bold sans-serif bottom subtitle (matches M U S I C on #1)
   if (subText.trim().length > 0) {
     const tracked = subText.split("").join(" ");
     ctx.fillStyle = "#111214";
-    ctx.font = `700 ${Math.max(11, Math.round(cardH * 0.092))}px "IBM Plex Mono", monospace`;
+    ctx.font = `800 ${Math.max(11, Math.round(cardH * 0.095))}px "Archivo Black", "IBM Plex Mono", sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(tracked, padX + cardW / 2, padY + cardH * 0.8, cardW * 0.82);
+    ctx.fillText(tracked, padX + cardW / 2, padY + cardH * 0.805, cardW * 0.78);
   }
 
   ctx.restore();
@@ -1193,16 +881,6 @@ export function drawCardSubstrate(
       h: height * 0.44,
     };
   }
-  if (config.substrate === "patch-orbit") {
-    drawPatchOrbitSubstrate(ctx, width, height, config);
-    const r = Math.min(width, height) * 0.415;
-    return {
-      x: width * 0.5 - r * 0.84,
-      y: height * 0.5 - r * 0.28,
-      w: r * 1.68,
-      h: r * 0.56,
-    };
-  }
   if (config.substrate === "corp-oval") {
     drawCorpOvalSubstrate(ctx, width, height, config);
     const rx = Math.min(width * 0.43, height * 0.56);
@@ -1214,41 +892,42 @@ export function drawCardSubstrate(
       h: ry * 0.25,
     };
   }
-  if (config.substrate === "demo-cd") {
-    drawDemoCdSubstrate(ctx, width, height, config);
-    const r = Math.min(width, height) * 0.42;
+  if (config.substrate === "crate-stack") {
+    drawCrateStackSubstrate(ctx, width, height, config);
+    const side = Math.min(width * 0.78, height * 0.84);
+    const padX = (width - side) / 2;
+    const padY = (height - side) / 2;
     return {
-      x: width * 0.5 - r * 0.72,
-      y: height * 0.5 - r * 0.78,
-      w: r * 1.44,
-      h: r * 0.38,
+      x: padX + side * 0.08,
+      y: padY + side * 0.08,
+      w: side * 0.84,
+      h: side * 0.76,
     };
   }
-  if (config.substrate === "prism-plate") {
-    drawPrismPlateSubstrate(ctx, width, height, config);
-    const boxW = Math.min(width * 0.84, height * 1.56);
-    const topH = boxW * 0.235;
-    const totalH = topH + boxW * 0.145;
-    const left = (width - boxW) / 2;
-    const top = (height - totalH) / 2;
+  if (config.substrate === "hot-strip") {
+    drawHotStripSubstrate(ctx, width, height, config);
+    const cardW = Math.min(width * 0.88, height * 1.66);
+    const cardH = cardW * 0.35;
+    const padX = (width - cardW) / 2;
+    const padY = (height - cardH) / 2;
     return {
-      x: left + boxW * 0.06,
-      y: top + topH * 0.14,
-      w: boxW * 0.88,
-      h: topH * 0.72,
+      x: padX + cardW * 0.035,
+      y: padY + cardH * 0.07,
+      w: cardW * 0.93,
+      h: cardH * 0.82,
     };
   }
   if (config.substrate === "street-plate") {
     drawStreetPlateSubstrate(ctx, width, height, config);
-    const cardW = Math.min(width * 0.84, height * 1.56);
-    const cardH = cardW * 0.46;
+    const cardW = Math.min(width * 0.84, height * 1.48);
+    const cardH = cardW * 0.52;
     const padX = (width - cardW) / 2;
     const padY = (height - cardH) / 2;
     return {
-      x: padX + cardW * 0.08,
+      x: padX + cardW * 0.09,
       y: padY + cardH * 0.14,
-      w: cardW * 0.84,
-      h: cardH * 0.5,
+      w: cardW * 0.82,
+      h: cardH * 0.54,
     };
   }
   // cloud-puff
