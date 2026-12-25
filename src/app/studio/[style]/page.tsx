@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { STYLE_PRESETS, getPresetBySlug } from "@/presets/catalog";
+import { RANSOM_FONT_FAMILIES, buildGoogleFontsUrl } from "@/presets/fonts";
 import { StudioClient } from "@/components/StudioClient";
 
 export function generateStaticParams() {
@@ -28,15 +29,27 @@ export default async function StudioPage({
   const { style } = await params;
   const preset = getPresetBySlug(style);
 
+  // Load ONLY the active preset's font(s) in parallel with initial HTML/JS.
+  const families =
+    preset.config.material === "ransom"
+      ? [preset.config.fontFamily, ...RANSOM_FONT_FAMILIES]
+      : [preset.config.fontFamily];
+  const fontUrl = buildGoogleFontsUrl(families);
+
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-center justify-center p-12 text-[13px] text-muted">
-          Loading studio...
-        </div>
-      }
-    >
-      <StudioClient key={preset.id} preset={preset} />
-    </Suspense>
+    <>
+      {fontUrl ? (
+        <link rel="stylesheet" href={fontUrl} precedence="default" />
+      ) : null}
+      <Suspense
+        fallback={
+          <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-center justify-center p-12 text-[13px] text-ash">
+            Loading studio...
+          </div>
+        }
+      >
+        <StudioClient key={preset.id} preset={preset} />
+      </Suspense>
+    </>
   );
 }

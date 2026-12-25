@@ -9,9 +9,6 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@iconify-json/guidance": "^1.2.2",
-    "@iconify/react": "^6.0.5",
-    "motion": "^15.0.3",
     "next": "16.5.3",
     "pdf-lib": "^1.17.1",
     "react": "19.3.1",

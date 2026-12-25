@@ -6,6 +6,13 @@ import { useRouter } from "next/navigation";
 import type { StylePreset } from "@/presets/types";
 import { presetToConfig } from "@/presets/catalog";
 import { sharedStickerEngine } from "@/engine/webglPipeline";
+import { loadFontsForConfig } from "@/lib/fontLoader";
+import {
+  buildPreviewCacheKey,
+  getCachedPreview,
+  schedulePreviewRender,
+  setCachedPreview,
+} from "@/lib/previewCache";
 import { runViewTransition } from "@/lib/viewTransition";
 import { GuidanceIcon } from "./GuidanceIcon";
 
@@ -13,59 +20,106 @@ interface SpecimenCardProps {
   preset: StylePreset;
   liveText: string;
   featured?: boolean;
+  priority?: boolean;
 }
 
 export function SpecimenCard({
   preset,
   liveText,
   featured,
+  priority = false,
 }: SpecimenCardProps) {
   const router = useRouter();
+  const cardRef = useRef<HTMLAnchorElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [inView, setInView] = useState(priority);
   const [ready, setReady] = useState(false);
 
   const effectiveText =
     liveText.trim().length > 0 ? liveText : preset.defaultText;
 
+  // Viewport-gated lazy rendering: defer off-screen cards until scrolled near
   useEffect(() => {
+    if (inView) return;
+    const node = cardRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      const id = requestAnimationFrame(() => setInView(true));
+      return () => cancelAnimationFrame(id);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "260px 0px" }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [inView]);
+
+  useEffect(() => {
+    if (!inView) return;
     let cancelled = false;
-    const width = featured ? 840 : 620;
-    const height = featured ? 440 : 400;
+    let cancelQueue: (() => void) | null = null;
 
-    const render = () => {
-      if (cancelled || !canvasRef.current) return;
-      const cfg = presetToConfig(preset, effectiveText);
-      sharedStickerEngine.renderToCanvas(
-        canvasRef.current,
-        cfg,
-        width,
-        height,
-        0.24,
-        0.28
-      );
-      setReady(true);
-    };
+    const width = featured ? 640 : 460;
+    const height = featured ? 336 : 296;
+    const cacheKey = buildPreviewCacheKey(
+      preset.id,
+      effectiveText,
+      width,
+      height
+    );
 
-    const timer = window.setTimeout(() => {
-      if (!cancelled) requestAnimationFrame(render);
-      if (typeof document !== "undefined" && document.fonts) {
-        document.fonts
-          .load(`${preset.config.fontWeight} 48px "${preset.config.fontFamily}"`)
-          .catch(() => null)
-          .finally(() => {
-            if (!cancelled) requestAnimationFrame(render);
-          });
-        document.fonts.ready.then(() => {
-          if (!cancelled) requestAnimationFrame(render);
-        });
+    // 1. Instant 0ms LRU cache hit (tab switch, shuffle back, or back nav)
+    const cached = getCachedPreview(cacheKey);
+    if (cached && canvasRef.current) {
+      const target = canvasRef.current;
+      if (target.width !== width) target.width = width;
+      if (target.height !== height) target.height = height;
+      const ctx = target.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(cached, 0, 0);
       }
-    }, 35);
+      const rafId = requestAnimationFrame(() => {
+        if (!cancelled) setReady(true);
+      });
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(rafId);
+      };
+    }
+
+    // 2. Load only this preset's font once, then queue a single frame-paced render
+    const cfg = presetToConfig(preset, effectiveText);
+    loadFontsForConfig(cfg).finally(() => {
+      if (cancelled) return;
+      cancelQueue = schedulePreviewRender(preset.id, () => {
+        if (cancelled || !canvasRef.current) return;
+        sharedStickerEngine.renderToCanvas(
+          canvasRef.current,
+          cfg,
+          width,
+          height,
+          0.24,
+          0.28,
+          { fastPreview: true }
+        );
+        setCachedPreview(cacheKey, canvasRef.current);
+        setReady(true);
+      });
+    });
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      cancelQueue?.();
     };
-  }, [preset, effectiveText, featured]);
+  }, [inView, preset, effectiveText, featured]);
 
   const handleOpen = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -77,6 +131,7 @@ export function SpecimenCard({
 
   return (
     <Link
+      ref={cardRef}
       href={`/studio/${preset.slug}`}
       onClick={handleOpen}
       className={`specimen-item group flex flex-col rounded-[14px] bg-brick p-3 border border-hairline hover:border-spray/35 transition-colors duration-200 ${

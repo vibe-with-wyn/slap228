@@ -205,6 +205,32 @@ export const CURATED_FONTS: CuratedFont[] = [
   },
 ];
 
-export const GOOGLE_FONTS_STYLESHEET_URL = `https://fonts.googleapis.com/css2?${CURATED_FONTS.map(
-  (f) => `family=${f.googleParam}`
-).join("&")}&display=swap`;
+export const RANSOM_FONT_FAMILIES = [
+  "Archivo Black",
+  "UnifrakturMaguntia",
+  "Permanent Marker",
+  "Pirata One",
+  "Dela Gothic One",
+  "Graduate",
+];
+
+const PARAM_BY_FAMILY = new Map<string, string>(
+  CURATED_FONTS.map((f) => [f.family, f.googleParam])
+);
+
+/**
+ * Builds a minimal Google Fonts CSS2 URL for only the requested font families.
+ */
+export function buildGoogleFontsUrl(families: string[]): string | null {
+  const params: string[] = [];
+  const seen = new Set<string>();
+  for (const fam of families) {
+    if (seen.has(fam)) continue;
+    const param = PARAM_BY_FAMILY.get(fam);
+    if (!param) continue;
+    seen.add(fam);
+    params.push(`family=${param}`);
+  }
+  if (params.length === 0) return null;
+  return `https://fonts.googleapis.com/css2?${params.join("&")}&display=swap`;
+}

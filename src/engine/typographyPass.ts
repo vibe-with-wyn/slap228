@@ -4,7 +4,13 @@ import {
   buildSmoothContourCanvas,
   drawEggshellSubstrate,
   drawLabel228Substrate,
+  getPooledCanvas,
 } from "./substrates";
+
+export interface RenderPassOptions {
+  /** Fast interactive preview mode: half-res vinyl contour dilation + pooled buffers. Exports always use false. */
+  fastPreview?: boolean;
+}
 
 export interface TypographyPassResult {
   /** Composite sticker artwork (substrate + contour + ornaments + text) */
@@ -42,28 +48,46 @@ function deterministicHash(str: string, index: number): number {
 }
 
 /**
- * Scans the alpha channel to find the exact tight bounding box of all rendered
- * artwork, ornaments, die-cut borders, and drop shadows so nothing ever clips.
+ * Scans the alpha channel on a compact downscaled proxy canvas to find the
+ * exact tight bounding box of all rendered artwork, ornaments, die-cut borders,
+ * and drop shadows. Scans ~40x-100x fewer pixels while keeping a generous
+ * safety pad so zero pixels ever clip.
  */
 export function findOpaqueBounds(
   canvas: HTMLCanvasElement,
-  step = 2
+  step = 1
 ): PixelBounds | null {
   const w = canvas.width;
   const h = canvas.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  const data = ctx.getImageData(0, 0, w, h).data;
+  if (w === 0 || h === 0) return null;
 
-  let minX = w;
-  let minY = h;
+  const maxDim = Math.max(w, h);
+  const scale = maxDim > 320 ? 320 / maxDim : 1;
+  const pw = Math.max(1, Math.round(w * scale));
+  const ph = Math.max(1, Math.round(h * scale));
+
+  let scanCanvas = canvas;
+  if (scale < 1) {
+    scanCanvas = getPooledCanvas("bounds-proxy", pw, ph);
+    const pCtx = scanCanvas.getContext("2d")!;
+    pCtx.imageSmoothingEnabled = true;
+    pCtx.imageSmoothingQuality = "low";
+    pCtx.drawImage(canvas, 0, 0, pw, ph);
+  }
+
+  const ctx = scanCanvas.getContext("2d");
+  if (!ctx) return null;
+  const data = ctx.getImageData(0, 0, pw, ph).data;
+
+  let minX = pw;
+  let minY = ph;
   let maxX = -1;
   let maxY = -1;
 
-  for (let y = 0; y < h; y += step) {
-    const rowOffset = y * w;
-    for (let x = 0; x < w; x += step) {
-      if (data[(rowOffset + x) * 4 + 3] > 6) {
+  for (let y = 0; y < ph; y += step) {
+    const rowOffset = y * pw;
+    for (let x = 0; x < pw; x += step) {
+      if (data[(rowOffset + x) * 4 + 3] > 4) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -74,11 +98,12 @@ export function findOpaqueBounds(
 
   if (maxX < minX || maxY < minY) return null;
 
-  const pad = step + 2;
-  const x0 = Math.max(0, minX - pad);
-  const y0 = Math.max(0, minY - pad);
-  const x1 = Math.min(w, maxX + pad + 1);
-  const y1 = Math.min(h, maxY + pad + 1);
+  const inv = 1 / scale;
+  const pad = Math.ceil((step + 3) * inv);
+  const x0 = Math.max(0, Math.floor(minX * inv) - pad);
+  const y0 = Math.max(0, Math.floor(minY * inv) - pad);
+  const x1 = Math.min(w, Math.ceil((maxX + 1) * inv) + pad);
+  const y1 = Math.min(h, Math.ceil((maxY + 1) * inv) + pad);
 
   return {
     x: x0,
@@ -467,33 +492,43 @@ function blitFitted(
   );
 }
 
+function needsFaceBevel(config: StickerConfig): boolean {
+  if (config.material === "ransom") return false;
+  return (
+    config.material === "chrome" ||
+    config.material === "gold" ||
+    config.material === "holoInk" ||
+    config.chromeGloss > 35
+  );
+}
+
 /**
  * Clip-proof Stage 1 + Stage 2 pipeline:
- * 1. Renders typography, extrusion, ornaments, and die-cut borders onto an
- *    oversized scratch canvas so zero pixels ever touch an edge.
- * 2. Measures the exact opaque bounding box of the finished artwork.
- * 3. Uniformly auto-fits all three WebGL2 layers into the target frame
- *    (or strictly inside the Label 228 / Eggshell writing zone).
+ * 1. Renders typography, extrusion, ornaments, and die-cut borders onto pooled
+ *    oversized scratch canvases so zero pixels ever touch an edge.
+ * 2. Measures the exact opaque bounding box via a compact downscaled proxy.
+ * 3. Uniformly auto-fits all three WebGL2 layers into the target frame, packing
+ *    both sharp face alpha (R) and pre-smoothed 3D bevel height (G) into faceMaskCanvas.
  */
 export function renderTypographyPass(
   config: StickerConfig,
   width: number,
-  height: number
+  height: number,
+  options: RenderPassOptions = {}
 ): TypographyPassResult {
-  // Oversized scratch buffer (1.75x) guarantees drips, crowns, cybersigil wings,
-  // warps, 3D blocks, and thick die-cut contours never clip at the edge.
+  const fastPreview = options.fastPreview ?? false;
+  const bevelActive = needsFaceBevel(config);
+
   const workW = Math.round(width * 1.75);
   const workH = Math.round(height * 1.75);
 
-  const workArtCanvas = document.createElement("canvas");
-  workArtCanvas.width = workW;
-  workArtCanvas.height = workH;
+  const workArtCanvas = getPooledCanvas("typo-work-art", workW, workH);
   const artCtx = workArtCanvas.getContext("2d")!;
 
-  const workFaceCanvas = document.createElement("canvas");
-  workFaceCanvas.width = workW;
-  workFaceCanvas.height = workH;
-  const faceCtx = workFaceCanvas.getContext("2d")!;
+  const workFaceCanvas = bevelActive
+    ? getPooledCanvas("typo-work-face", workW, workH)
+    : null;
+  const faceCtx = workFaceCanvas ? workFaceCanvas.getContext("2d")! : null;
 
   const layout = layoutLines(artCtx, config, width, height, workW, workH);
   const { glyphs, fontSize, bbox } = layout;
@@ -533,7 +568,8 @@ export function renderTypographyPass(
       artCtx.strokeStyle = config.extrudeColor;
       artCtx.lineWidth = Math.max(0, config.outlineWidth * scaleFactor * 1.45);
 
-      for (let step = extrudeSteps; step >= 1; step--) {
+      const stride = fastPreview && extrudeSteps > 10 ? 2 : 1;
+      for (let step = extrudeSteps; step >= 1; step -= stride) {
         const ox = dx * step;
         const oy = dy * step;
         if (config.outlineWidth > 0) {
@@ -562,9 +598,7 @@ export function renderTypographyPass(
     drawGlyphSet(artCtx, glyphs, fontSize, config, "fill");
 
     if (config.innerHighlight) {
-      const hiCanvas = document.createElement("canvas");
-      hiCanvas.width = workW;
-      hiCanvas.height = workH;
+      const hiCanvas = getPooledCanvas("typo-work-hi", workW, workH);
       const hiCtx = hiCanvas.getContext("2d")!;
 
       hiCtx.fillStyle = "#FFFFFF";
@@ -599,10 +633,10 @@ export function renderTypographyPass(
 
   artCtx.restore();
 
-  if (config.material !== "ransom") {
+  if (faceCtx && config.material !== "ransom") {
     faceCtx.save();
     applyGlobalRotation(faceCtx);
-    faceCtx.fillStyle = "#FFFFFF";
+    faceCtx.fillStyle = "#FF0000";
     drawGlyphSet(faceCtx, glyphs, fontSize, config, "fill");
     faceCtx.restore();
   }
@@ -614,26 +648,62 @@ export function renderTypographyPass(
   const compCtx = compositeCanvas.getContext("2d")!;
 
   const faceMaskCanvas = document.createElement("canvas");
-  faceMaskCanvas.width = width;
-  faceMaskCanvas.height = height;
-  const outFaceCtx = faceMaskCanvas.getContext("2d")!;
+  faceMaskCanvas.width = bevelActive ? width : 1;
+  faceMaskCanvas.height = bevelActive ? height : 1;
 
   const substrateMaskCanvas = document.createElement("canvas");
-  substrateMaskCanvas.width = width;
-  substrateMaskCanvas.height = height;
-  const subMaskCtx = substrateMaskCanvas.getContext("2d")!;
+  const needSubMask = config.substrate === "holo";
+  substrateMaskCanvas.width = needSubMask ? width : 1;
+  substrateMaskCanvas.height = needSubMask ? height : 1;
+
+  /**
+   * Packs crisp face alpha into RED and pre-smoothed 3D bevel height into GREEN
+   * on an opaque black base (zero premultiplied alpha loss, 4-tap GPU bevel normal).
+   */
+  const writePackedFaceMask = (
+    srcBounds: PixelBounds,
+    destX: number,
+    destY: number,
+    destW: number,
+    destH: number,
+    maxUpscale: number
+  ) => {
+    if (!bevelActive || !workFaceCanvas) return;
+    const outFaceCtx = faceMaskCanvas.getContext("2d")!;
+    const greenTmp = getPooledCanvas("typo-face-green", width, height);
+    const gCtx = greenTmp.getContext("2d")!;
+    blitFitted(gCtx, workFaceCanvas, srcBounds, destX, destY, destW, destH, maxUpscale);
+    gCtx.globalCompositeOperation = "source-in";
+    gCtx.fillStyle = "#00FF00";
+    gCtx.fillRect(0, 0, width, height);
+    gCtx.globalCompositeOperation = "source-over";
+
+    outFaceCtx.fillStyle = "#000000";
+    outFaceCtx.fillRect(0, 0, width, height);
+
+    const bevelBlur = Math.max(4, Math.round(13 * scaleFactor));
+    outFaceCtx.save();
+    outFaceCtx.filter = `blur(${bevelBlur}px)`;
+    outFaceCtx.drawImage(greenTmp, 0, 0);
+    outFaceCtx.restore();
+
+    outFaceCtx.save();
+    outFaceCtx.globalCompositeOperation = "lighter";
+    blitFitted(outFaceCtx, workFaceCanvas, srcBounds, destX, destY, destW, destH, maxUpscale);
+    outFaceCtx.restore();
+  };
 
   if (config.substrate === "label228" || config.substrate === "eggshell") {
-    // Draw authentic card substrate cleanly inside target frame
     if (config.substrate === "label228") {
       drawLabel228Substrate(compCtx, width, height, config);
     } else {
       drawEggshellSubstrate(compCtx, width, height, config);
     }
-    subMaskCtx.drawImage(compositeCanvas, 0, 0);
+    if (needSubMask) {
+      substrateMaskCanvas.getContext("2d")!.drawImage(compositeCanvas, 0, 0);
+    }
 
-    // Measure exact artwork + ornament bounds and fit strictly inside writing belly
-    const artBounds = findOpaqueBounds(workArtCanvas, 2);
+    const artBounds = findOpaqueBounds(workArtCanvas);
     if (artBounds) {
       const bellyX = width * 0.14;
       const bellyY = height * (config.substrate === "label228" ? 0.34 : 0.36);
@@ -641,19 +711,16 @@ export function renderTypographyPass(
       const bellyH = height * (config.substrate === "label228" ? 0.46 : 0.44);
 
       blitFitted(compCtx, workArtCanvas, artBounds, bellyX, bellyY, bellyW, bellyH, 1.15);
-      blitFitted(outFaceCtx, workFaceCanvas, artBounds, bellyX, bellyY, bellyW, bellyH, 1.15);
+      writePackedFaceMask(artBounds, bellyX, bellyY, bellyW, bellyH, 1.15);
     }
   } else {
-    // Build vinyl die-cut contour & peel shadow on the oversized scratch buffer first
-    const workComposite = document.createElement("canvas");
-    workComposite.width = workW;
-    workComposite.height = workH;
+    const workComposite = getPooledCanvas("typo-work-comp", workW, workH);
     const wCompCtx = workComposite.getContext("2d")!;
 
-    const workSubMask = document.createElement("canvas");
-    workSubMask.width = workW;
-    workSubMask.height = workH;
-    const wSubCtx = workSubMask.getContext("2d")!;
+    const workSubMask = needSubMask
+      ? getPooledCanvas("typo-work-sub", workW, workH)
+      : null;
+    const wSubCtx = workSubMask ? workSubMask.getContext("2d")! : null;
 
     const dieCutPx = Math.round(config.dieCutWidth * scaleFactor);
 
@@ -661,7 +728,8 @@ export function renderTypographyPass(
       const contour = buildSmoothContourCanvas(
         workArtCanvas,
         Math.max(10, dieCutPx),
-        config.dieCutColor || "#FFFFFF"
+        config.dieCutColor || "#FFFFFF",
+        fastPreview ? 0.65 : 1
       );
 
       wCompCtx.save();
@@ -671,15 +739,14 @@ export function renderTypographyPass(
       wCompCtx.drawImage(contour, 0, 0);
       wCompCtx.restore();
 
-      wSubCtx.drawImage(contour, 0, 0);
+      if (wSubCtx) wSubCtx.drawImage(contour, 0, 0);
       wCompCtx.drawImage(workArtCanvas, 0, 0);
     } else {
       wCompCtx.drawImage(workArtCanvas, 0, 0);
-      wSubCtx.drawImage(workArtCanvas, 0, 0);
+      if (wSubCtx) wSubCtx.drawImage(workArtCanvas, 0, 0);
     }
 
-    // Measure full outer bounds (including vinyl border, ornaments, shadow) and fit with guaranteed safe margin
-    const fullBounds = findOpaqueBounds(workComposite, 2);
+    const fullBounds = findOpaqueBounds(workComposite);
     if (fullBounds) {
       const marginX = width * 0.055;
       const marginY = height * 0.065;
@@ -687,8 +754,19 @@ export function renderTypographyPass(
       const safeH = height - marginY * 2;
 
       blitFitted(compCtx, workComposite, fullBounds, marginX, marginY, safeW, safeH, 1.18);
-      blitFitted(outFaceCtx, workFaceCanvas, fullBounds, marginX, marginY, safeW, safeH, 1.18);
-      blitFitted(subMaskCtx, workSubMask, fullBounds, marginX, marginY, safeW, safeH, 1.18);
+      writePackedFaceMask(fullBounds, marginX, marginY, safeW, safeH, 1.18);
+      if (needSubMask && workSubMask) {
+        blitFitted(
+          substrateMaskCanvas.getContext("2d")!,
+          workSubMask,
+          fullBounds,
+          marginX,
+          marginY,
+          safeW,
+          safeH,
+          1.18
+        );
+      }
     }
   }
 

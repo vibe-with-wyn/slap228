@@ -4,7 +4,29 @@ import type {
   StickerConfig,
   SubstrateType,
 } from "@/presets/types";
-import { renderTypographyPass } from "./typographyPass";
+import {
+  renderTypographyPass,
+  type RenderPassOptions,
+} from "./typographyPass";
+
+/**
+ * Returns true only when the WebGL2 fragment shader adds a visible effect
+ * (chrome/gold/holo ink, holographic substrate, grit FX, or glossy specular).
+ * Flat styles bypass WebGL2 completely for instant 2D blits.
+ */
+export function needsShaderPass(config: StickerConfig): boolean {
+  if (
+    config.material === "chrome" ||
+    config.material === "gold" ||
+    config.material === "holoInk"
+  ) {
+    return true;
+  }
+  if (config.substrate === "holo") return true;
+  if (config.grit !== "none" && config.gritIntensity > 1) return true;
+  if (config.chromeGloss > 35 && config.material !== "ransom") return true;
+  return false;
+}
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -43,36 +65,15 @@ float hash21(vec2 p) {
   return fract(p.x * p.y);
 }
 
-// Multi-ring blurred alpha sample for smooth 3D inflated bevel normal estimation
-float sampleFaceHeight(vec2 uv, vec2 px) {
-  float acc = 0.0;
-  acc += texture(uFaceMask, uv).a * 0.20;
-  float r1 = 4.0;
-  acc += texture(uFaceMask, uv + vec2( r1, 0.0) * px).a * 0.06;
-  acc += texture(uFaceMask, uv + vec2(-r1, 0.0) * px).a * 0.06;
-  acc += texture(uFaceMask, uv + vec2(0.0,  r1) * px).a * 0.06;
-  acc += texture(uFaceMask, uv + vec2(0.0, -r1) * px).a * 0.06;
-  float r2 = 12.0;
-  acc += texture(uFaceMask, uv + vec2( r2,  r2) * px).a * 0.065;
-  acc += texture(uFaceMask, uv + vec2(-r2,  r2) * px).a * 0.065;
-  acc += texture(uFaceMask, uv + vec2( r2, -r2) * px).a * 0.065;
-  acc += texture(uFaceMask, uv + vec2(-r2, -r2) * px).a * 0.065;
-  float r3 = 24.0;
-  acc += texture(uFaceMask, uv + vec2( r3, 0.0) * px).a * 0.075;
-  acc += texture(uFaceMask, uv + vec2(-r3, 0.0) * px).a * 0.075;
-  acc += texture(uFaceMask, uv + vec2(0.0,  r3) * px).a * 0.075;
-  acc += texture(uFaceMask, uv + vec2(0.0, -r3) * px).a * 0.075;
-  return acc;
-}
-
+// 4-tap bevel normal estimation using pre-smoothed height map packed in uFaceMask.g
+// (13x fewer texture fetches per pixel than multi-ring blur in the fragment shader)
 vec3 estimateBevelNormal(vec2 uv, vec2 px) {
-  float stepR = 5.5;
-  float hL = sampleFaceHeight(uv - vec2(stepR, 0.0) * px, px);
-  float hR = sampleFaceHeight(uv + vec2(stepR, 0.0) * px, px);
-  float hD = sampleFaceHeight(uv - vec2(0.0, stepR) * px, px);
-  float hU = sampleFaceHeight(uv + vec2(0.0, stepR) * px, px);
-  vec3 n = normalize(vec3((hL - hR) * 4.2, (hD - hU) * 4.2, 0.45));
-  return n;
+  float stepR = 4.5;
+  float hL = texture(uFaceMask, uv - vec2(stepR, 0.0) * px).g;
+  float hR = texture(uFaceMask, uv + vec2(stepR, 0.0) * px).g;
+  float hD = texture(uFaceMask, uv - vec2(0.0, stepR) * px).g;
+  float hU = texture(uFaceMask, uv + vec2(0.0, stepR) * px).g;
+  return normalize(vec3((hL - hR) * 4.6, (hD - hU) * 4.6, 0.42));
 }
 
 vec3 liquidChromeEnv(vec3 n, vec2 light, vec2 uv) {
@@ -148,7 +149,7 @@ void main() {
   vec2 px = 1.0 / uRes;
 
   vec4 base = texture(uComposite, uv);
-  float faceA = texture(uFaceMask, uv).a;
+  float faceA = texture(uFaceMask, uv).r;
   float subA = texture(uSubMask, uv).a;
 
   // VHS glitch UV displacement applied before sampling composite when active
@@ -165,7 +166,7 @@ void main() {
       max(texture(uComposite, gUv + vec2(shift, 0.0)).a, texture(uComposite, gUv - vec2(shift, 0.0)).a)
     );
     base = vec4(r, g, b, a);
-    faceA = texture(uFaceMask, gUv).a;
+    faceA = texture(uFaceMask, gUv).r;
     subA = texture(uSubMask, gUv).a;
   }
 
@@ -323,6 +324,13 @@ class SharedWebGLStickerEngine {
   private locations: Record<string, WebGLUniformLocation | null> = {};
   private failed = false;
 
+  // GPU texture identity cache: avoids re-uploading 11+ MB on Studio pointermove
+  private lastComposite: HTMLCanvasElement | null = null;
+  private lastFace: HTMLCanvasElement | null = null;
+  private lastSub: HTMLCanvasElement | null = null;
+  private lastW = 0;
+  private lastH = 0;
+
   private ensureInit(): boolean {
     if (this.failed) return false;
     if (this.gl && this.program) return true;
@@ -385,8 +393,8 @@ class SharedWebGLStickerEngine {
   }
 
   /**
-   * Renders a StickerConfig into a target 2D canvas (or returns a fresh canvas)
-   * using our WebGL2 shader pipeline with automatic Canvas2D fallback.
+   * Renders a StickerConfig into a target 2D canvas using our WebGL2 shader
+   * pipeline, skipping GPU shading automatically for flat styles.
    */
   public renderToCanvas(
     target: HTMLCanvasElement,
@@ -394,9 +402,10 @@ class SharedWebGLStickerEngine {
     width: number,
     height: number,
     lightX = 0.2,
-    lightY = 0.25
+    lightY = 0.25,
+    options?: RenderPassOptions
   ) {
-    const pass = renderTypographyPass(config, width, height);
+    const pass = renderTypographyPass(config, width, height, options);
     this.shadePassToCanvas(
       target,
       pass.compositeCanvas,
@@ -412,8 +421,8 @@ class SharedWebGLStickerEngine {
   }
 
   /**
-   * Re-runs ONLY the WebGL2 GPU fragment shader using cached textures
-   * (zero typography re-layout, ideal for 120fps pointer/gyro chrome & holo light shifts!).
+   * Re-runs ONLY the WebGL2 GPU fragment shader using cached GPU textures
+   * (zero typography re-layout and zero texImage2D re-uploads on pointermove!).
    */
   public shadePassToCanvas(
     target: HTMLCanvasElement,
@@ -431,8 +440,13 @@ class SharedWebGLStickerEngine {
     const tCtx = target.getContext("2d")!;
     tCtx.clearRect(0, 0, width, height);
 
-    if (!this.ensureInit() || !this.gl || !this.canvas || !this.program) {
-      // Automatic clean Canvas2D fallback
+    if (
+      !needsShaderPass(config) ||
+      !this.ensureInit() ||
+      !this.gl ||
+      !this.canvas ||
+      !this.program
+    ) {
       tCtx.drawImage(compositeCanvas, 0, 0, width, height);
       return;
     }
@@ -448,28 +462,46 @@ class SharedWebGLStickerEngine {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(this.program);
 
-    const upload = (
+    const bindAndUpload = (
       unit: number,
       tex: WebGLTexture,
       source: HTMLCanvasElement,
-      uniformName: string
+      uniformName: string,
+      needsUpload: boolean
     ) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        source
-      );
+      if (needsUpload) {
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          source
+        );
+      }
       gl.uniform1i(this.locations[uniformName], unit);
     };
 
-    upload(0, this.texComposite!, compositeCanvas, "uComposite");
-    upload(1, this.texFaceMask!, faceMaskCanvas, "uFaceMask");
-    upload(2, this.texSubMask!, substrateMaskCanvas, "uSubMask");
+    const samePass =
+      this.lastW === width &&
+      this.lastH === height &&
+      this.lastComposite === compositeCanvas &&
+      this.lastFace === faceMaskCanvas &&
+      this.lastSub === substrateMaskCanvas;
+
+    bindAndUpload(0, this.texComposite!, compositeCanvas, "uComposite", !samePass);
+    bindAndUpload(1, this.texFaceMask!, faceMaskCanvas, "uFaceMask", !samePass);
+    bindAndUpload(2, this.texSubMask!, substrateMaskCanvas, "uSubMask", !samePass);
+
+    if (!samePass) {
+      this.lastComposite = compositeCanvas;
+      this.lastFace = faceMaskCanvas;
+      this.lastSub = substrateMaskCanvas;
+      this.lastW = width;
+      this.lastH = height;
+    }
 
     gl.uniform2f(this.locations.uRes, width, height);
     gl.uniform2f(this.locations.uLight, lightX, lightY);

@@ -1,6 +1,7 @@
-import { PDFDocument, rgb } from "pdf-lib";
 import type { SavedSlap, StickerConfig } from "@/presets/types";
+import { findOpaqueBounds } from "@/engine/typographyPass";
 import { sharedStickerEngine } from "@/engine/webglPipeline";
+import { loadFontsForConfig } from "@/lib/fontLoader";
 
 function slugifyFilename(text: string): string {
   return (
@@ -31,40 +32,22 @@ function trimTransparentCanvas(
   source: HTMLCanvasElement,
   marginPx = 28
 ): HTMLCanvasElement {
+  const bounds = findOpaqueBounds(source, 1);
+  if (!bounds) return source;
+
   const w = source.width;
   const h = source.height;
-  const ctx = source.getContext("2d")!;
-  const data = ctx.getImageData(0, 0, w, h).data;
-
-  let minX = w;
-  let minY = h;
-  let maxX = 0;
-  let maxY = 0;
-  let found = false;
-
-  for (let y = 0; y < h; y += 2) {
-    for (let x = 0; x < w; x += 2) {
-      if (data[(y * w + x) * 4 + 3] > 8) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-        found = true;
-      }
-    }
-  }
-
-  if (!found) return source;
-
-  const cropX = Math.max(0, minX - marginPx);
-  const cropY = Math.max(0, minY - marginPx);
-  const cropW = Math.min(w - cropX, maxX - minX + marginPx * 2);
-  const cropH = Math.min(h - cropY, maxY - minY + marginPx * 2);
+  const cropX = Math.max(0, bounds.x - marginPx);
+  const cropY = Math.max(0, bounds.y - marginPx);
+  const cropW = Math.min(w - cropX, bounds.w + marginPx * 2);
+  const cropH = Math.min(h - cropY, bounds.h + marginPx * 2);
 
   const out = document.createElement("canvas");
   out.width = Math.max(1, cropW);
   out.height = Math.max(1, cropH);
-  out.getContext("2d")!.drawImage(source, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+  out
+    .getContext("2d")!
+    .drawImage(source, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
   return out;
 }
 
@@ -161,13 +144,44 @@ export async function exportCutReadySvg(
   triggerDownload(blob, `slap228-${slugifyFilename(config.text)}.svg`);
 }
 
+/**
+ * Generates a compact WebP preview thumbnail (~15-25 KB) for fast localStorage
+ * tray persistence. Print Sheet PDF exports re-render typography slaps at high-res PNG.
+ */
 export function renderThumbnailDataUrl(
   config: StickerConfig,
   lightX = 0.22,
   lightY = 0.25
 ): string {
-  const trimmed = renderHighResCanvas(config, 900, 600, lightX, lightY);
-  return trimmed.toDataURL("image/png");
+  const canvas = document.createElement("canvas");
+  sharedStickerEngine.renderToCanvas(canvas, config, 560, 380, lightX, lightY, {
+    fastPreview: true,
+  });
+  const trimmed = trimTransparentCanvas(canvas, 16);
+  const webp = trimmed.toDataURL("image/webp", 0.88);
+  return webp.startsWith("data:image/webp")
+    ? webp
+    : trimmed.toDataURL("image/png");
+}
+
+async function dataUrlToPngBytes(dataUrl: string): Promise<Uint8Array> {
+  if (dataUrl.startsWith("data:image/png")) {
+    const res = await fetch(dataUrl);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Image decode failed"));
+    el.src = dataUrl;
+  });
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  c.getContext("2d")!.drawImage(img, 0, 0);
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+  if (!blob) throw new Error("PNG conversion failed");
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 export type SheetPaperFormat = "a4" | "letter" | "label228";
@@ -191,6 +205,9 @@ export async function exportPrintSheetPdf(
 ) {
   if (slaps.length === 0) throw new Error("Add at least one slap to the tray");
 
+  // Lazy-load pdf-lib (~416 KB raw) ONLY when the user actually exports a PDF
+  const { PDFDocument, rgb } = await import("pdf-lib");
+
   const pdf = await PDFDocument.create();
   const [pageW, pageH] = PAPER_POINTS[opts.paper];
   const page = pdf.addPage([pageW, pageH]);
@@ -207,11 +224,21 @@ export async function exportPrintSheetPdf(
 
   const totalSlots = cols * rows;
 
-  // Cache embedded images by slap id
+  // Cache embedded images by slap id; re-render typography slaps at full high-res PNG
   const embeddedMap = new Map<string, Awaited<ReturnType<typeof pdf.embedPng>>>();
   for (const s of slaps) {
-    const res = await fetch(s.dataUrl);
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    let bytes: Uint8Array;
+    if (s.config && s.presetId !== "diecut-tool") {
+      await loadFontsForConfig(s.config);
+      const hiRes = renderHighResCanvas(s.config, 1600, 1080);
+      const blob = await new Promise<Blob | null>((r) =>
+        hiRes.toBlob(r, "image/png")
+      );
+      if (!blob) throw new Error("High-res render failed");
+      bytes = new Uint8Array(await blob.arrayBuffer());
+    } else {
+      bytes = await dataUrlToPngBytes(s.dataUrl);
+    }
     const img = await pdf.embedPng(bytes);
     embeddedMap.set(s.id, img);
   }

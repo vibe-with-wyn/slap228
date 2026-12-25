@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import { useSlapStore } from "@/store/useSlapStore";
 import {
   exportPrintSheetPdf,
@@ -10,6 +9,7 @@ import {
   type SheetPaperFormat,
 } from "@/export/exporters";
 import { STYLE_PRESETS, presetToConfig } from "@/presets/catalog";
+import { loadFontsForConfig } from "@/lib/fontLoader";
 import { GuidanceIcon } from "./GuidanceIcon";
 
 type SheetPanel = "layout" | "tray" | null;
@@ -46,15 +46,17 @@ export function SheetClient() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const handleLoadSamplePack = () => {
+  const handleLoadSamplePack = async () => {
     const picks = [
       STYLE_PRESETS[0],
       STYLE_PRESETS[2],
       STYLE_PRESETS[4],
       STYLE_PRESETS[7],
     ];
-    picks.forEach((p, idx) => {
-      const cfg = presetToConfig(p);
+    const configs = picks.map((p) => ({ p, cfg: presetToConfig(p) }));
+    await Promise.all(configs.map(({ cfg }) => loadFontsForConfig(cfg)));
+
+    configs.forEach(({ p, cfg }, idx) => {
       const dataUrl = renderThumbnailDataUrl(cfg);
       addToTray({
         id: `sample-${Date.now()}-${idx}`,
@@ -169,16 +171,11 @@ export function SheetClient() {
         onClick={(e) => e.stopPropagation()}
         className="fixed inset-x-0 bottom-22 z-30 flex justify-center px-4 pointer-events-none"
       >
-        <AnimatePresence mode="wait">
-          {openPanel ? (
-            <motion.div
-              key={openPanel}
-              initial={{ opacity: 0, y: 10, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.97 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto spray-dock w-full max-w-[460px] rounded-[14px] p-4 sm:p-5"
-            >
+        {openPanel ? (
+          <div
+            key={openPanel}
+            className="anim-pop-up pointer-events-auto spray-dock w-full max-w-[460px] rounded-[14px] p-4 sm:p-5"
+          >
               {openPanel === "layout" ? (
                 <div className="space-y-4">
                   <div className="grid grid-cols-3 gap-1.5">
@@ -317,9 +314,8 @@ export function SheetClient() {
                   )}
                 </div>
               ) : null}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+          </div>
+        ) : null}
       </div>
 
       {/* Floating Bottom Dock */}

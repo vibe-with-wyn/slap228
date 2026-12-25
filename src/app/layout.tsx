@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, IBM_Plex_Mono } from "next/font/google";
 import localFont from "next/font/local";
-import { GOOGLE_FONTS_STYLESHEET_URL } from "@/presets/fonts";
 import { Navbar } from "@/components/Navbar";
 import { ToastStack } from "@/components/ToastStack";
 import "./globals.css";
@@ -46,7 +45,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           href="https://fonts.gstatic.com"
           crossOrigin="anonymous"
         />
-        <link rel="stylesheet" href={GOOGLE_FONTS_STYLESHEET_URL} />
       </head>
       <body className="min-h-full flex flex-col bg-wall text-spray selection:bg-pink-vivid selection:text-white">
         <Navbar />

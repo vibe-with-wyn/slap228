@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import type { StickerConfig } from "@/presets/types";
 import {
   copyPngToClipboard,
@@ -140,31 +139,21 @@ export function ExportDialog({
     },
   ];
 
-  return (
-    <AnimatePresence>
-      {open ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Export sticker"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-        >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/65 backdrop-blur-xs"
-          />
+  if (!open) return null;
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 6 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-[400px] spray-dock rounded-[14px] overflow-hidden"
-          >
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Export sticker"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
+      <div
+        onClick={onClose}
+        className="anim-fade absolute inset-0 bg-black/65 backdrop-blur-xs"
+      />
+
+      <div className="anim-pop-up relative z-10 w-full max-w-[400px] spray-dock rounded-[14px] overflow-hidden">
             <div className="flex items-center justify-between border-b border-hairline-dark px-5 py-4">
               <h2 className="font-display text-[22px] leading-none text-wall">
                 export slap
@@ -217,9 +206,7 @@ export function ExportDialog({
                 </button>
               ))}
             </div>
-          </motion.div>
-        </div>
-      ) : null}
-    </AnimatePresence>
+      </div>
+    </div>
   );
 }

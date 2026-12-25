@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import type { GritType, SubstrateType } from "@/presets/types";
 import {
+  buildDieCutImagePass,
   renderDieCutImageToCanvas,
+  shadeDieCutPassToCanvas,
   type DieCutImageOptions,
+  type DieCutImagePass,
 } from "@/engine/diecutImage";
 import { useSlapStore } from "@/store/useSlapStore";
 import { STYLE_PRESETS, presetToConfig } from "@/presets/catalog";
@@ -43,6 +45,8 @@ export function DieCutClient() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const passRef = useRef<DieCutImagePass | null>(null);
+  const rafRef = useRef<number | null>(null);
   const lightRef = useRef({ x: 0.22, y: 0.25 });
 
   const [image, setImage] = useState<HTMLImageElement | null>(null);
@@ -62,17 +66,25 @@ export function DieCutClient() {
   });
 
   useEffect(() => {
-    if (!image || !canvasRef.current) return;
-    renderDieCutImageToCanvas(
+    if (!image || !canvasRef.current) {
+      passRef.current = null;
+      return;
+    }
+    const pass = buildDieCutImagePass(image, opts, 1200, 900, true);
+    passRef.current = pass;
+    shadeDieCutPassToCanvas(
       canvasRef.current,
-      image,
-      opts,
-      1200,
-      900,
+      pass,
       lightRef.current.x,
       lightRef.current.y
     );
   }, [image, opts]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -98,22 +110,24 @@ export function DieCutClient() {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!image || !canvasRef.current) return;
+    if (!passRef.current || !canvasRef.current) return;
     if (opts.substrate !== "holo" && opts.grit !== "vhs") return;
     const rect = e.currentTarget.getBoundingClientRect();
     lightRef.current = {
       x: ((e.clientX - rect.left) / rect.width) * 2 - 1,
       y: -(((e.clientY - rect.top) / rect.height) * 2 - 1),
     };
-    renderDieCutImageToCanvas(
-      canvasRef.current,
-      image,
-      opts,
-      1200,
-      900,
-      lightRef.current.x,
-      lightRef.current.y
-    );
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      if (!passRef.current || !canvasRef.current) return;
+      shadeDieCutPassToCanvas(
+        canvasRef.current,
+        passRef.current,
+        lightRef.current.x,
+        lightRef.current.y
+      );
+    });
   };
 
   const exportPng = async () => {
@@ -179,7 +193,7 @@ export function DieCutClient() {
     addToTray({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: fileName || "Custom Slap",
-      presetId: STYLE_PRESETS[0].id,
+      presetId: "diecut-tool",
       text: fileName || "Custom Slap",
       config: presetToConfig(STYLE_PRESETS[0], "CUSTOM"),
       dataUrl: out.toDataURL("image/png"),
@@ -259,16 +273,11 @@ export function DieCutClient() {
         onClick={(e) => e.stopPropagation()}
         className="fixed inset-x-0 bottom-22 z-30 flex justify-center px-4 pointer-events-none"
       >
-        <AnimatePresence mode="wait">
-          {openPanel ? (
-            <motion.div
-              key={openPanel}
-              initial={{ opacity: 0, y: 10, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.97 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto spray-dock w-full max-w-[460px] rounded-[14px] p-4 sm:p-5"
-            >
+        {openPanel ? (
+          <div
+            key={openPanel}
+            className="anim-pop-up pointer-events-auto spray-dock w-full max-w-[460px] rounded-[14px] p-4 sm:p-5"
+          >
               {openPanel === "finish" ? (
                 <div className="space-y-4">
                   <div className="grid grid-cols-4 gap-1.5">
@@ -368,9 +377,8 @@ export function DieCutClient() {
                   ))}
                 </div>
               ) : null}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+          </div>
+        ) : null}
       </div>
 
       {/* Floating Bottom Dock */}

@@ -6,7 +6,8 @@ import {
   renderTypographyPass,
   type TypographyPassResult,
 } from "@/engine/typographyPass";
-import { sharedStickerEngine } from "@/engine/webglPipeline";
+import { needsShaderPass, sharedStickerEngine } from "@/engine/webglPipeline";
+import { loadFontsForConfig } from "@/lib/fontLoader";
 
 interface StudioCanvasProps {
   config: StickerConfig;
@@ -44,7 +45,9 @@ export function StudioCanvas({
 
     const runRender = () => {
       if (cancelled || !canvasRef.current) return;
-      const pass = renderTypographyPass(config, STAGE_W, STAGE_H);
+      const pass = renderTypographyPass(config, STAGE_W, STAGE_H, {
+        fastPreview: true,
+      });
       passRef.current = pass;
       sharedStickerEngine.shadePassToCanvas(
         canvasRef.current,
@@ -59,16 +62,9 @@ export function StudioCanvas({
       );
     };
 
-    if (typeof document !== "undefined" && document.fonts) {
-      document.fonts
-        .load(`${config.fontWeight} 64px "${config.fontFamily}"`)
-        .catch(() => null)
-        .finally(() => {
-          if (!cancelled) requestAnimationFrame(runRender);
-        });
-    } else {
-      requestAnimationFrame(runRender);
-    }
+    loadFontsForConfig(config).finally(() => {
+      if (!cancelled) requestAnimationFrame(runRender);
+    });
 
     return () => {
       cancelled = true;
@@ -77,6 +73,7 @@ export function StudioCanvas({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!passRef.current || !canvasRef.current) return;
+    if (!needsShaderPass(configRef.current)) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);

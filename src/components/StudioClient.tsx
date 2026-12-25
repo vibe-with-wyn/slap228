@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
 import type {
   BackdropType,
   GritType,
@@ -28,6 +27,7 @@ import {
 import { StudioCanvas } from "./StudioCanvas";
 import { ExportDialog } from "./ExportDialog";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
+import { loadAllCatalogFonts } from "@/lib/fontLoader";
 import { runViewTransition } from "@/lib/viewTransition";
 
 interface StudioClientProps {
@@ -335,6 +335,9 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const togglePanel = (panel: Exclude<DockPanel, null>) => {
     setPresetMenuOpen(false);
+    if (panel === "text") {
+      loadAllCatalogFonts();
+    }
     setOpenPanel((cur) => (cur === panel ? null : panel));
   };
 
@@ -390,38 +393,30 @@ export function StudioClient({ preset }: StudioClientProps) {
         </div>
 
         {/* Preset Switcher Popover */}
-        <AnimatePresence>
-          {presetMenuOpen ? (
-            <motion.div
-              initial={{ opacity: 0, y: -6, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.97 }}
-              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute top-12 left-0 w-[260px] max-h-[60vh] overflow-y-auto spray-dock rounded-[12px] p-1.5"
-            >
-              {STYLE_PRESETS.map((p) => {
-                const active = p.slug === preset.slug;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => navigateWithTransition(`/studio/${p.slug}`)}
-                    className={`press-btn flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-[13px] ${
-                      active
-                        ? "bg-pink-soft text-wall font-medium"
-                        : "text-ash-dark hover:bg-spray-hover hover:text-wall"
-                    }`}
-                  >
-                    <span>{p.name}</span>
-                    {active ? (
-                      <span className="h-1.5 w-1.5 rounded-full bg-pink-vivid" />
-                    ) : null}
-                  </button>
-                );
-              })}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+        {presetMenuOpen ? (
+          <div className="anim-pop-down absolute top-12 left-0 w-[260px] max-h-[60vh] overflow-y-auto spray-dock rounded-[12px] p-1.5">
+            {STYLE_PRESETS.map((p) => {
+              const active = p.slug === preset.slug;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => navigateWithTransition(`/studio/${p.slug}`)}
+                  className={`press-btn flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-[13px] ${
+                    active
+                      ? "bg-pink-soft text-wall font-medium"
+                      : "text-ash-dark hover:bg-spray-hover hover:text-wall"
+                  }`}
+                >
+                  <span>{p.name}</span>
+                  {active ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-pink-vivid" />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
       {/* Floating Top-Right: History, Share, Copy & Hot Pink Export */}
@@ -487,16 +482,11 @@ export function StudioClient({ preset }: StudioClientProps) {
 
       {/* Floating Popover Above Bottom Command Dock */}
       <div className="fixed inset-x-0 bottom-22 z-30 flex justify-center px-4 pointer-events-none">
-        <AnimatePresence mode="wait">
-          {openPanel ? (
-            <motion.div
-              key={openPanel}
-              initial={{ opacity: 0, y: 12, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.97 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto spray-dock w-full max-w-[540px] max-h-[54vh] overflow-y-auto rounded-[14px] p-4 sm:p-5"
-            >
+        {openPanel ? (
+          <div
+            key={openPanel}
+            className="anim-pop-up pointer-events-auto spray-dock w-full max-w-[540px] max-h-[54vh] overflow-y-auto rounded-[14px] p-4 sm:p-5"
+          >
               {/* TEXT & VISUAL FONT SPECIMEN PICKER */}
               {openPanel === "text" ? (
                 <div className="space-y-4">
@@ -952,9 +942,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                   )}
                 </div>
               ) : null}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+          </div>
+        ) : null}
       </div>
 
       {/* Floating Bottom Command Dock */}

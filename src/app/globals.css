@@ -63,10 +63,12 @@ body {
   overflow-x: hidden;
 }
 
-/* High-contrast accessible focus ring in Graffiti Hot Pink */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--pink);
-  outline-offset: 2px;
+@layer base {
+  /* High-contrast accessible focus ring in Graffiti Hot Pink */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--pink);
+    outline-offset: 2px;
+  }
 }
 
 /* Compositor-only press feedback */
@@ -197,6 +199,58 @@ input[type="range"].pink-range::-moz-range-thumb {
   background: var(--wall);
   border: 2px solid var(--spray);
   border-radius: 50%;
+}
+
+/* Compositor-only UI entrance animations (zero JS runtime, off-main-thread) */
+@keyframes slap-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slap-pop-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes slap-pop-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.anim-fade {
+  animation: slap-fade-in 160ms ease-out both;
+}
+
+.anim-pop-up {
+  animation: slap-pop-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-pop-down {
+  animation: slap-pop-down 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade,
+  .anim-pop-up,
+  .anim-pop-down {
+    animation: none !important;
+  }
 }
 
 /* Native View Transitions API */

@@ -3,6 +3,7 @@ import {
   buildSmoothContourCanvas,
   drawEggshellSubstrate,
   drawLabel228Substrate,
+  getPooledCanvas,
 } from "./substrates";
 import { findOpaqueBounds } from "./typographyPass";
 import { sharedStickerEngine } from "./webglPipeline";
@@ -18,21 +19,26 @@ export interface DieCutImageOptions {
   paddingScale: number;
 }
 
-export function renderDieCutImageToCanvas(
-  target: HTMLCanvasElement,
+export interface DieCutImagePass {
+  compositeCanvas: HTMLCanvasElement;
+  emptyFaceCanvas: HTMLCanvasElement;
+  subMaskCanvas: HTMLCanvasElement;
+  stubConfig: StickerConfig;
+  width: number;
+  height: number;
+}
+
+export function buildDieCutImagePass(
   img: HTMLImageElement,
   opts: DieCutImageOptions,
   width: number,
   height: number,
-  lightX = 0.2,
-  lightY = 0.25
-) {
+  fastPreview = false
+): DieCutImagePass {
   const workW = Math.round(width * 1.45);
   const workH = Math.round(height * 1.45);
 
-  const workArt = document.createElement("canvas");
-  workArt.width = workW;
-  workArt.height = workH;
+  const workArt = getPooledCanvas("diecut-work-art", workW, workH);
   const artCtx = workArt.getContext("2d")!;
 
   const isCard = opts.substrate === "label228" || opts.substrate === "eggshell";
@@ -55,13 +61,13 @@ export function renderDieCutImageToCanvas(
   const compCtx = compositeCanvas.getContext("2d")!;
 
   const subMaskCanvas = document.createElement("canvas");
-  subMaskCanvas.width = width;
-  subMaskCanvas.height = height;
-  const subCtx = subMaskCanvas.getContext("2d")!;
+  const needSub = opts.substrate === "holo";
+  subMaskCanvas.width = needSub ? width : 1;
+  subMaskCanvas.height = needSub ? height : 1;
 
   const emptyFaceCanvas = document.createElement("canvas");
-  emptyFaceCanvas.width = width;
-  emptyFaceCanvas.height = height;
+  emptyFaceCanvas.width = 1;
+  emptyFaceCanvas.height = 1;
 
   const stubConfig: StickerConfig = {
     presetId: "diecut-tool",
@@ -107,9 +113,11 @@ export function renderDieCutImageToCanvas(
     } else {
       drawEggshellSubstrate(compCtx, width, height, stubConfig);
     }
-    subCtx.drawImage(compositeCanvas, 0, 0);
+    if (needSub) {
+      subMaskCanvas.getContext("2d")!.drawImage(compositeCanvas, 0, 0);
+    }
 
-    const bounds = findOpaqueBounds(workArt, 2);
+    const bounds = findOpaqueBounds(workArt);
     if (bounds) {
       const bx = width * 0.14;
       const by = height * (opts.substrate === "label228" ? 0.34 : 0.36);
@@ -131,21 +139,18 @@ export function renderDieCutImageToCanvas(
       );
     }
   } else {
-    const workComp = document.createElement("canvas");
-    workComp.width = workW;
-    workComp.height = workH;
+    const workComp = getPooledCanvas("diecut-work-comp", workW, workH);
     const wCompCtx = workComp.getContext("2d")!;
 
-    const workSub = document.createElement("canvas");
-    workSub.width = workW;
-    workSub.height = workH;
-    const wSubCtx = workSub.getContext("2d")!;
+    const workSub = needSub ? getPooledCanvas("diecut-work-sub", workW, workH) : null;
+    const wSubCtx = workSub ? workSub.getContext("2d")! : null;
 
     if (opts.substrate === "diecut" || opts.substrate === "holo") {
       const contour = buildSmoothContourCanvas(
         workArt,
         Math.max(8, diePx),
-        opts.dieCutColor
+        opts.dieCutColor,
+        fastPreview ? 0.5 : 1
       );
       wCompCtx.save();
       wCompCtx.shadowColor = "rgba(0, 0, 0, 0.3)";
@@ -154,14 +159,14 @@ export function renderDieCutImageToCanvas(
       wCompCtx.drawImage(contour, 0, 0);
       wCompCtx.restore();
 
-      wSubCtx.drawImage(contour, 0, 0);
+      if (wSubCtx) wSubCtx.drawImage(contour, 0, 0);
       wCompCtx.drawImage(workArt, 0, 0);
     } else {
       wCompCtx.drawImage(workArt, 0, 0);
-      wSubCtx.drawImage(workArt, 0, 0);
+      if (wSubCtx) wSubCtx.drawImage(workArt, 0, 0);
     }
 
-    const fullBounds = findOpaqueBounds(workComp, 2);
+    const fullBounds = findOpaqueBounds(workComp);
     if (fullBounds) {
       const mx = width * 0.06;
       const my = height * 0.06;
@@ -183,29 +188,64 @@ export function renderDieCutImageToCanvas(
         fw,
         fh
       );
-      subCtx.drawImage(
-        workSub,
-        fullBounds.x,
-        fullBounds.y,
-        fullBounds.w,
-        fullBounds.h,
-        dx,
-        dy,
-        fw,
-        fh
-      );
+      if (needSub && workSub) {
+        subMaskCanvas
+          .getContext("2d")!
+          .drawImage(
+            workSub,
+            fullBounds.x,
+            fullBounds.y,
+            fullBounds.w,
+            fullBounds.h,
+            dx,
+            dy,
+            fw,
+            fh
+          );
+      }
     }
   }
 
-  sharedStickerEngine.shadePassToCanvas(
-    target,
+  return {
     compositeCanvas,
     emptyFaceCanvas,
     subMaskCanvas,
     stubConfig,
     width,
     height,
+  };
+}
+
+export function shadeDieCutPassToCanvas(
+  target: HTMLCanvasElement,
+  pass: DieCutImagePass,
+  lightX = 0.2,
+  lightY = 0.25
+) {
+  sharedStickerEngine.shadePassToCanvas(
+    target,
+    pass.compositeCanvas,
+    pass.emptyFaceCanvas,
+    pass.subMaskCanvas,
+    pass.stubConfig,
+    pass.width,
+    pass.height,
     lightX,
     lightY
   );
+}
+
+export function renderDieCutImageToCanvas(
+  target: HTMLCanvasElement,
+  img: HTMLImageElement,
+  opts: DieCutImageOptions,
+  width: number,
+  height: number,
+  lightX = 0.2,
+  lightY = 0.25,
+  fastPreview = false
+) {
+  const pass = buildDieCutImagePass(img, opts, width, height, fastPreview);
+  shadeDieCutPassToCanvas(target, pass, lightX, lightY);
+  return pass;
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { motion } from "motion/react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CATEGORY_META,
   SAMPLE_WORDS,
@@ -19,6 +18,15 @@ export function HomeClient() {
 
   const [category, setCategory] = useState<StyleCategory | "all">("all");
   const [sampleIdx, setSampleIdx] = useState(0);
+  const [debouncedText, setDebouncedText] = useState(previewText);
+
+  // Debounce canvas updates slightly so typing stays instant at 120fps
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setDebouncedText(previewText);
+    }, 120);
+    return () => window.clearTimeout(id);
+  }, [previewText]);
 
   const filteredPresets = useMemo(() => {
     if (category === "all") return STYLE_PRESETS;
@@ -27,8 +35,10 @@ export function HomeClient() {
 
   const handleShuffle = () => {
     const next = (sampleIdx + 1) % SAMPLE_WORDS.length;
+    const word = SAMPLE_WORDS[next];
     setSampleIdx(next);
-    setPreviewText(SAMPLE_WORDS[next]);
+    setPreviewText(word);
+    setDebouncedText(word);
   };
 
   return (
@@ -47,14 +57,17 @@ export function HomeClient() {
               onChange={(e) => setPreviewText(e.target.value)}
               maxLength={24}
               placeholder="type your tag..."
-              className="w-full bg-transparent py-2 font-display text-[44px] sm:text-[64px] lg:text-[78px] leading-[1.18] tracking-[-0.02em] text-spray placeholder:text-ash/35 focus:outline-none focus-visible:outline-none"
+              className="w-full bg-transparent py-2 font-display lowercase text-[40px] sm:text-[56px] lg:text-[68px] leading-[1.12] tracking-[0.015em] text-spray placeholder:text-ash/45 focus:outline-none focus-visible:outline-none"
             />
 
             <div className="flex shrink-0 items-center gap-1.5 pb-1">
               {previewText.length > 0 ? (
                 <button
                   type="button"
-                  onClick={() => setPreviewText("")}
+                  onClick={() => {
+                    setPreviewText("");
+                    setDebouncedText("");
+                  }}
                   aria-label="Clear text"
                   className="press-btn flex h-9 w-9 items-center justify-center rounded-[8px] text-ash hover:bg-mortar hover:text-spray"
                 >
@@ -94,16 +107,11 @@ export function HomeClient() {
                   }`}
                 >
                   <span>{cat.label}</span>
-                  {active ? (
-                    <motion.span
-                      layoutId="home-cat-bar"
-                      transition={{
-                        duration: 0.22,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                      className="absolute inset-x-0 bottom-0 h-[2px] bg-pink-vivid"
-                    />
-                  ) : null}
+                  <span
+                    className={`absolute inset-x-0 bottom-0 h-[2px] bg-pink-vivid origin-left transition-transform duration-200 ease-out ${
+                      active ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
                 </button>
               );
             })}
@@ -120,8 +128,9 @@ export function HomeClient() {
                 <SpecimenCard
                   key={preset.id}
                   preset={preset}
-                  liveText={previewText}
+                  liveText={debouncedText}
                   featured={featured}
+                  priority={index < 5}
                 />
               );
             })}
