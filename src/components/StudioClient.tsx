@@ -24,6 +24,7 @@ import {
   copyPngToClipboard,
   renderThumbnailDataUrl,
 } from "@/export/exporters";
+import { isCardSubstrate } from "@/engine/substrates";
 import { StudioCanvas } from "./StudioCanvas";
 import { ExportDialog } from "./ExportDialog";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
@@ -58,10 +59,16 @@ const DOCK_ITEMS: {
 
 const SUBSTRATES: { id: SubstrateType; label: string }[] = [
   { id: "diecut", label: "Die-Cut" },
-  { id: "label228", label: "Label 228" },
-  { id: "eggshell", label: "Eggshell" },
   { id: "holo", label: "Holo Foil" },
   { id: "clear", label: "Clear" },
+  { id: "label228", label: "Label 228" },
+  { id: "eggshell", label: "Eggshell" },
+  { id: "patch-orbit", label: "Space Patch" },
+  { id: "corp-oval", label: "Corp Oval" },
+  { id: "demo-cd", label: "Demo CD" },
+  { id: "prism-plate", label: "Prism Plate" },
+  { id: "street-plate", label: "Street Plate" },
+  { id: "cloud-puff", label: "Cloud Puff" },
 ];
 
 const BACKDROPS: { id: BackdropType; label: string; swatch: string }[] = [
@@ -345,23 +352,75 @@ export function StudioClient({ preset }: StudioClientProps) {
     if (sub === "eggshell") {
       updateConfig({
         substrate: sub,
-        ...(config.labelSubText === undefined &&
-        config.labelTopText !== "HELLO"
-          ? { labelTopText: "HELLO", labelSubText: "MY NAME IS" }
-          : {}),
+        labelTopText: "HELLO",
+        labelSubText: "MY NAME IS",
+        labelAccentColor: "#DF2927",
       });
       return;
     }
     if (sub === "label228") {
       updateConfig({
         substrate: sub,
-        ...(config.labelTopText === "HELLO"
-          ? { labelTopText: "PRIORITY SLAP 228" }
-          : {}),
+        labelTopText:
+          config.labelTopText === "HELLO"
+            ? "PRIORITY SLAP 228"
+            : config.labelTopText || "PRIORITY SLAP 228",
         labelCodeText: config.labelCodeText ?? "LABEL 228",
         labelFromText: config.labelFromText ?? "FROM:",
         labelToText: config.labelToText ?? "TO:",
         labelFooterText: config.labelFooterText ?? "PRIORITY LABEL 228",
+      });
+      return;
+    }
+    if (sub === "patch-orbit") {
+      updateConfig({
+        substrate: sub,
+        labelAccentColor: "#132D63",
+        labelTopText: "STREET ARCHIVE",
+        labelSubText: "ALL CITY 9000",
+        ornamentColor: "#DC2626",
+      });
+      return;
+    }
+    if (sub === "corp-oval") {
+      updateConfig({
+        substrate: sub,
+        labelAccentColor: "#F3A2C6",
+        labelTopText: "STREET PRESS CORPORATION",
+        labelSubText: "ALL CITY 228",
+        labelCodeText: "7665",
+        labelFooterText: "S",
+      });
+      return;
+    }
+    if (sub === "demo-cd") {
+      updateConfig({
+        substrate: sub,
+        labelSubText: "SIDE A // 98 MIX",
+        labelCodeText: "CD-R 80MIN",
+      });
+      return;
+    }
+    if (sub === "prism-plate") {
+      updateConfig({
+        substrate: sub,
+        labelSubText: "ARCHIVE TAPE 03",
+      });
+      return;
+    }
+    if (sub === "street-plate") {
+      updateConfig({
+        substrate: sub,
+        labelAccentColor: "#F3F2EC",
+        labelSubText: "SIDE A // CUT 01",
+      });
+      return;
+    }
+    if (sub === "cloud-puff") {
+      updateConfig({
+        substrate: sub,
+        labelAccentColor: "#F3A2C6",
+        labelSubText: "DREAMIN IN THE CLOUDS",
       });
       return;
     }
@@ -479,6 +538,141 @@ export function StudioClient({ preset }: StudioClientProps) {
             />
           </label>
         </div>
+      );
+    }
+
+    if (config.substrate === "patch-orbit") {
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Top arc</span>
+            <input
+              type="text"
+              maxLength={24}
+              value={config.labelTopText}
+              onChange={(e) => updateConfig({ labelTopText: e.target.value })}
+              placeholder="STREET ARCHIVE"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Bottom arc</span>
+            <input
+              type="text"
+              maxLength={24}
+              value={config.labelSubText ?? "ALL CITY 9000"}
+              onChange={(e) => updateConfig({ labelSubText: e.target.value })}
+              placeholder="ALL CITY 9000"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+        </div>
+      );
+    }
+
+    if (config.substrate === "corp-oval") {
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="col-span-2 space-y-1">
+            <span className="block text-[11px] text-ash-dark">Top curve</span>
+            <input
+              type="text"
+              maxLength={32}
+              value={config.labelTopText}
+              onChange={(e) => updateConfig({ labelTopText: e.target.value })}
+              placeholder="STREET PRESS CORPORATION"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Sub-stamp</span>
+            <input
+              type="text"
+              maxLength={24}
+              value={config.labelSubText ?? "ALL CITY 228"}
+              onChange={(e) => updateConfig({ labelSubText: e.target.value })}
+              placeholder="ALL CITY 228"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <div className="grid grid-cols-3 gap-1.5">
+            <label className="col-span-2 space-y-1">
+              <span className="block text-[11px] text-ash-dark">Pill code</span>
+              <input
+                type="text"
+                maxLength={10}
+                value={config.labelCodeText ?? "7665"}
+                onChange={(e) =>
+                  updateConfig({ labelCodeText: e.target.value })
+                }
+                placeholder="7665"
+                className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[11px] text-ash-dark">Mark</span>
+              <input
+                type="text"
+                maxLength={2}
+                value={config.labelFooterText ?? "S"}
+                onChange={(e) =>
+                  updateConfig({ labelFooterText: e.target.value })
+                }
+                placeholder="S"
+                className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+              />
+            </label>
+          </div>
+        </div>
+      );
+    }
+
+    if (config.substrate === "demo-cd") {
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Bottom arc</span>
+            <input
+              type="text"
+              maxLength={26}
+              value={config.labelSubText ?? "SIDE A // 98 MIX"}
+              onChange={(e) => updateConfig({ labelSubText: e.target.value })}
+              placeholder="SIDE A // 98 MIX"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Hub stamp</span>
+            <input
+              type="text"
+              maxLength={16}
+              value={config.labelCodeText ?? "CD-R 80MIN"}
+              onChange={(e) => updateConfig({ labelCodeText: e.target.value })}
+              placeholder="CD-R 80MIN"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+        </div>
+      );
+    }
+
+    if (
+      config.substrate === "prism-plate" ||
+      config.substrate === "street-plate" ||
+      config.substrate === "cloud-puff"
+    ) {
+      return (
+        <label className="block space-y-1">
+          <span className="block text-[11px] text-ash-dark">Sub-caption</span>
+          <input
+            type="text"
+            maxLength={32}
+            value={config.labelSubText ?? ""}
+            onChange={(e) => updateConfig({ labelSubText: e.target.value })}
+            placeholder="Bottom caption (blank to hide)"
+            className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+          />
+        </label>
       );
     }
 
@@ -659,11 +853,10 @@ export function StudioClient({ preset }: StudioClientProps) {
                     </button>
                   </div>
 
-                  {config.substrate === "label228" ||
-                  config.substrate === "eggshell" ? (
+                  {isCardSubstrate(config.substrate) ? (
                     <div className="space-y-2 border-t border-hairline-dark pt-3">
                       <span className="block text-[12px] text-ash-dark">
-                        Card text
+                        Badge text
                       </span>
                       {renderLabelTextInputs()}
                     </div>
@@ -926,13 +1119,13 @@ export function StudioClient({ preset }: StudioClientProps) {
               {/* FINISH / SUBSTRATE / BORDER */}
               {openPanel === "finish" ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-5 gap-1.5">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
                     {SUBSTRATES.map((sub) => (
                       <button
                         key={sub.id}
                         type="button"
                         onClick={() => handleSubstrateChange(sub.id)}
-                        className={`press-btn rounded-[8px] py-2 text-[12px] font-medium ${
+                        className={`press-btn rounded-[8px] py-2 px-1.5 text-[11px] font-medium truncate ${
                           config.substrate === sub.id
                             ? "bg-pink-228 text-white"
                             : "bg-spray text-ash-dark hover:text-wall"
@@ -962,15 +1155,26 @@ export function StudioClient({ preset }: StudioClientProps) {
                     </div>
                   ) : null}
 
-                  {config.substrate === "label228" ||
-                  config.substrate === "eggshell" ? (
+                  {isCardSubstrate(config.substrate) ? (
                     <div className="space-y-3.5 border-t border-hairline-dark pt-3.5">
                       {renderLabelTextInputs()}
-                      <ColorStrip
-                        label="Header"
-                        value={config.labelAccentColor}
-                        onChange={(v) => updateConfig({ labelAccentColor: v })}
-                      />
+                      {config.substrate !== "demo-cd" &&
+                      config.substrate !== "prism-plate" ? (
+                        <ColorStrip
+                          label="Base"
+                          value={config.labelAccentColor}
+                          onChange={(v) =>
+                            updateConfig({ labelAccentColor: v })
+                          }
+                        />
+                      ) : null}
+                      {config.substrate === "patch-orbit" ? (
+                        <ColorStrip
+                          label="Swoosh"
+                          value={config.ornamentColor}
+                          onChange={(v) => updateConfig({ ornamentColor: v })}
+                        />
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

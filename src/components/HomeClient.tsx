@@ -123,7 +123,8 @@ export function HomeClient() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {filteredPresets.map((preset, index) => {
               const featured =
-                category === "all" && (index === 0 || index === 15);
+                category === "all" &&
+                (index === 0 || index === filteredPresets.length - 1);
               return (
                 <SpecimenCard
                   key={preset.id}

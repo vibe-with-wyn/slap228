@@ -2,9 +2,9 @@ import type { StickerConfig } from "@/presets/types";
 import { drawOrnamentLayer, type BBox } from "./ornaments";
 import {
   buildSmoothContourCanvas,
-  drawEggshellSubstrate,
-  drawLabel228Substrate,
+  drawCardSubstrate,
   getPooledCanvas,
+  isCardSubstrate,
 } from "./substrates";
 
 export interface RenderPassOptions {
@@ -654,7 +654,10 @@ export function renderTypographyPass(
   faceMaskCanvas.height = bevelActive ? height : 1;
 
   const substrateMaskCanvas = document.createElement("canvas");
-  const needSubMask = config.substrate === "holo";
+  const needSubMask =
+    config.substrate === "holo" ||
+    config.substrate === "demo-cd" ||
+    config.substrate === "prism-plate";
   substrateMaskCanvas.width = needSubMask ? width : 1;
   substrateMaskCanvas.height = needSubMask ? height : 1;
 
@@ -695,25 +698,32 @@ export function renderTypographyPass(
     outFaceCtx.restore();
   };
 
-  if (config.substrate === "label228" || config.substrate === "eggshell") {
-    if (config.substrate === "label228") {
-      drawLabel228Substrate(compCtx, width, height, config);
-    } else {
-      drawEggshellSubstrate(compCtx, width, height, config);
-    }
+  if (isCardSubstrate(config.substrate)) {
+    const belly = drawCardSubstrate(compCtx, width, height, config);
     if (needSubMask) {
       substrateMaskCanvas.getContext("2d")!.drawImage(compositeCanvas, 0, 0);
     }
 
     const artBounds = findOpaqueBounds(workArtCanvas);
     if (artBounds) {
-      const bellyX = width * 0.14;
-      const bellyY = height * (config.substrate === "label228" ? 0.34 : 0.36);
-      const bellyW = width * 0.72;
-      const bellyH = height * (config.substrate === "label228" ? 0.46 : 0.44);
-
-      blitFitted(compCtx, workArtCanvas, artBounds, bellyX, bellyY, bellyW, bellyH, 1.15);
-      writePackedFaceMask(artBounds, bellyX, bellyY, bellyW, bellyH, 1.15);
+      blitFitted(
+        compCtx,
+        workArtCanvas,
+        artBounds,
+        belly.x,
+        belly.y,
+        belly.w,
+        belly.h,
+        1.15
+      );
+      writePackedFaceMask(
+        artBounds,
+        belly.x,
+        belly.y,
+        belly.w,
+        belly.h,
+        1.15
+      );
     }
   } else {
     const workComposite = getPooledCanvas("typo-work-comp", workW, workH);

@@ -10,7 +10,13 @@ export type SubstrateType =
   | "label228"
   | "eggshell"
   | "holo"
-  | "clear";
+  | "clear"
+  | "patch-orbit"
+  | "corp-oval"
+  | "demo-cd"
+  | "prism-plate"
+  | "street-plate"
+  | "cloud-puff";
 
 export type MaterialType =
   | "solid"
