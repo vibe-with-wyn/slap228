@@ -32,11 +32,11 @@ export function HomeClient() {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col bg-wall">
       <div className="mx-auto w-full max-w-[1480px] flex-1 px-5 sm:px-8">
-        {/* Monumental Direct-Edit Dirtyline Hero */}
+        {/* Monumental Spray-Black Dirtyline Hero on Whitewashed Wall */}
         <section className="pt-8 sm:pt-11 pb-6">
-          <div className="group relative flex items-end justify-between gap-4 border-b border-hairline focus-within:border-cobalt pb-3 transition-colors duration-200">
+          <div className="group relative flex items-end justify-between gap-4 border-b border-mortar-line focus-within:border-pink-vivid pb-3 transition-colors duration-200">
             <label htmlFor="live-specimen-input" className="sr-only">
               Type text to preview all sticker styles live
             </label>
@@ -47,7 +47,7 @@ export function HomeClient() {
               onChange={(e) => setPreviewText(e.target.value)}
               maxLength={24}
               placeholder="type your tag..."
-              className="w-full bg-transparent py-2 font-display text-[44px] sm:text-[64px] lg:text-[78px] leading-[1.18] tracking-[-0.02em] text-alloy placeholder:text-pewter/35 focus:outline-none focus-visible:outline-none"
+              className="w-full bg-transparent py-2 font-display text-[44px] sm:text-[64px] lg:text-[78px] leading-[1.18] tracking-[-0.02em] text-spray placeholder:text-ash/35 focus:outline-none focus-visible:outline-none"
             />
 
             <div className="flex shrink-0 items-center gap-1.5 pb-1">
@@ -56,7 +56,7 @@ export function HomeClient() {
                   type="button"
                   onClick={() => setPreviewText("")}
                   aria-label="Clear text"
-                  className="press-btn flex h-9 w-9 items-center justify-center rounded-[8px] text-pewter hover:bg-steel hover:text-alloy"
+                  className="press-btn flex h-9 w-9 items-center justify-center rounded-[8px] text-ash hover:bg-mortar hover:text-spray"
                 >
                   <GuidanceIcon name="remove-x-cross" size={16} />
                 </button>
@@ -66,7 +66,7 @@ export function HomeClient() {
                 type="button"
                 onClick={handleShuffle}
                 aria-label="Shuffle sample word"
-                className="press-btn inline-flex h-9 items-center gap-2 rounded-[8px] bg-steel px-3.5 text-[13px] font-medium text-alloy hover:bg-cobalt hover:text-white"
+                className="press-btn inline-flex h-9 items-center gap-2 rounded-[8px] bg-spray px-3.5 text-[13px] font-medium text-wall hover:bg-pink-228 hover:text-white"
               >
                 <GuidanceIcon name="recycling" size={16} />
                 <span className="hidden sm:inline">Shuffle</span>
@@ -90,7 +90,7 @@ export function HomeClient() {
                   aria-selected={active}
                   onClick={() => setCategory(cat.id)}
                   className={`relative shrink-0 pb-2.5 text-[13px] font-medium transition-colors duration-150 ${
-                    active ? "text-alloy" : "text-pewter hover:text-alloy"
+                    active ? "text-spray" : "text-ash hover:text-spray"
                   }`}
                 >
                   <span>{cat.label}</span>
@@ -101,7 +101,7 @@ export function HomeClient() {
                         duration: 0.22,
                         ease: [0.22, 1, 0.36, 1],
                       }}
-                      className="absolute inset-x-0 bottom-0 h-[2px] bg-cobalt"
+                      className="absolute inset-x-0 bottom-0 h-[2px] bg-pink-vivid"
                     />
                   ) : null}
                 </button>
@@ -110,7 +110,7 @@ export function HomeClient() {
           </div>
         </section>
 
-        {/* Borderless Floating Sticker Wall */}
+        {/* High-Contrast Street Sticker Wall */}
         <section aria-label="Sticker styles" className="mt-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {filteredPresets.map((preset, index) => {

@@ -48,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         <link rel="stylesheet" href={GOOGLE_FONTS_STYLESHEET_URL} />
       </head>
-      <body className="min-h-full flex flex-col bg-titanium text-alloy selection:bg-cobalt selection:text-white">
+      <body className="min-h-full flex flex-col bg-wall text-spray selection:bg-pink-vivid selection:text-white">
         <Navbar />
         <main className="flex-1 flex flex-col">{children}</main>
         <ToastStack />

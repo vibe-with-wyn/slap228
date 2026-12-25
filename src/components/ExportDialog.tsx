@@ -163,17 +163,17 @@ export function ExportDialog({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-[400px] titanium-dock rounded-[14px] overflow-hidden"
+            className="relative z-10 w-full max-w-[400px] spray-dock rounded-[14px] overflow-hidden"
           >
-            <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
-              <h2 className="font-display text-[22px] leading-none text-alloy">
+            <div className="flex items-center justify-between border-b border-hairline-dark px-5 py-4">
+              <h2 className="font-display text-[22px] leading-none text-wall">
                 export slap
               </h2>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="press-btn flex h-8 w-8 items-center justify-center rounded-[8px] text-pewter hover:bg-steel-hover hover:text-alloy"
+                className="press-btn flex h-8 w-8 items-center justify-center rounded-[8px] text-ash-dark hover:bg-spray-hover hover:text-wall"
               >
                 <GuidanceIcon name="remove-x-cross" size={15} />
               </button>
@@ -186,28 +186,30 @@ export function ExportDialog({
                   type="button"
                   disabled={busy !== null}
                   onClick={() => handleExport(row.key)}
-                  className="press-btn flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-3 text-left hover:bg-steel-hover transition-colors duration-150"
+                  className="press-btn flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-3 text-left hover:bg-spray-hover transition-colors duration-150"
                 >
                   <div className="flex items-center gap-3">
                     <span
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] ${
                         row.primary
-                          ? "bg-cobalt text-white"
-                          : "bg-titanium text-alloy"
+                          ? "bg-pink-228 text-white"
+                          : "bg-spray text-wall"
                       }`}
                     >
                       <GuidanceIcon name={row.icon} size={17} />
                     </span>
                     <div>
-                      <p className="text-[14px] font-medium text-alloy">
+                      <p className="text-[14px] font-medium text-wall">
                         {busy === row.key ? row.busyTitle : row.title}
                       </p>
-                      <p className="text-[12px] text-pewter">{row.hint}</p>
+                      <p className="text-[12px] text-ash-dark">{row.hint}</p>
                     </div>
                   </div>
                   <span
                     className={`font-mono text-[10px] ${
-                      row.primary ? "text-cobalt font-semibold" : "text-pewter"
+                      row.primary
+                        ? "text-pink-vivid font-semibold"
+                        : "text-ash-dark"
                     }`}
                   >
                     {row.tag}

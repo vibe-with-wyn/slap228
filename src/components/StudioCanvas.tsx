@@ -17,8 +17,8 @@ interface StudioCanvasProps {
 }
 
 const BACKDROP_CLASS: Record<BackdropType, string> = {
-  mat: "stage-titanium",
-  paper: "stage-paper",
+  mat: "stage-spray",
+  paper: "stage-brick",
   pole: "stage-metal",
   laptop: "stage-desk",
 };

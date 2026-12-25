@@ -28,7 +28,14 @@ const GRITS: { id: GritType; label: string }[] = [
   { id: "weathered", label: "Scuffed" },
 ];
 
-const BORDER_SWATCHES = ["#E6E8EC", "#101216", "#2D5BFF", "#DF2927", "#D8FF2A", "#00F5D4"];
+const BORDER_SWATCHES = [
+  "#F5F5F5",
+  "#090809",
+  "#FD2AB0",
+  "#DF2927",
+  "#D8FF2A",
+  "#00F5D4",
+];
 
 export function DieCutClient() {
   const addToTray = useSlapStore((s) => s.addToTray);
@@ -45,9 +52,9 @@ export function DieCutClient() {
 
   const [opts, setOpts] = useState<DieCutImageOptions>({
     substrate: "diecut",
-    dieCutColor: "#E6E8EC",
+    dieCutColor: "#F5F5F5",
     dieCutWidth: 26,
-    labelAccentColor: "#2D5BFF",
+    labelAccentColor: "#E32299",
     labelTopText: "PRIORITY SLAP 228",
     grit: "none",
     gritIntensity: 30,
@@ -196,7 +203,7 @@ export function DieCutClient() {
         if (f) loadFile(f);
       }}
       onPointerMove={handlePointerMove}
-      className="relative flex flex-1 flex-col items-center justify-center min-h-[calc(100vh-56px)] stage-titanium px-6 pb-24 pt-10"
+      className="relative flex flex-1 flex-col items-center justify-center min-h-[calc(100vh-56px)] stage-brick px-6 pb-24 pt-10"
     >
       <input
         ref={fileInputRef}
@@ -211,19 +218,19 @@ export function DieCutClient() {
 
       {!image ? (
         <div
-          className={`flex flex-col items-center text-center rounded-[18px] px-10 py-14 max-w-md transition-colors duration-200 ${
+          className={`flex flex-col items-center text-center rounded-[18px] px-10 py-14 max-w-md border transition-colors duration-200 ${
             dragOver
-              ? "bg-cobalt-soft ring-1 ring-cobalt"
-              : "bg-steel/45 hover:bg-steel/70"
+              ? "bg-pink-soft border-pink-vivid"
+              : "bg-brick border-hairline"
           }`}
         >
-          <span className="flex h-14 w-14 items-center justify-center rounded-[12px] bg-titanium text-cobalt mb-5">
+          <span className="flex h-14 w-14 items-center justify-center rounded-[12px] bg-spray text-pink-vivid mb-5">
             <GuidanceIcon name="up-arrow" size={24} />
           </span>
-          <h1 className="font-display text-[34px] leading-none text-alloy">
+          <h1 className="font-display text-[34px] leading-none text-spray">
             die-cut upload
           </h1>
-          <p className="mt-2.5 text-[14px] text-pewter">
+          <p className="mt-2.5 text-[14px] text-ash">
             Drop a transparent PNG, WebP, or SVG to press onto vinyl, holo foil, or Label 228.
           </p>
           <button
@@ -232,17 +239,19 @@ export function DieCutClient() {
               e.stopPropagation();
               fileInputRef.current?.click();
             }}
-            className="press-btn mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] bg-cobalt hover:bg-cobalt-hover px-5 text-[13px] font-semibold text-white"
+            className="press-btn mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-5 text-[13px] font-semibold text-white"
           >
             <GuidanceIcon name="image" size={16} />
             <span>Choose Image</span>
           </button>
         </div>
       ) : (
-        <canvas
-          ref={canvasRef}
-          className="max-h-[70vh] max-w-[88vw] lg:max-w-[920px] object-contain"
-        />
+        <div className="flex items-center justify-center rounded-[16px] bg-spray-stage p-8 max-w-[920px] w-full">
+          <canvas
+            ref={canvasRef}
+            className="max-h-[64vh] max-w-full object-contain"
+          />
+        </div>
       )}
 
       {/* Floating Popover Above Dock */}
@@ -258,7 +267,7 @@ export function DieCutClient() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.97 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto titanium-dock w-full max-w-[460px] rounded-[14px] p-4 sm:p-5"
+              className="pointer-events-auto spray-dock w-full max-w-[460px] rounded-[14px] p-4 sm:p-5"
             >
               {openPanel === "finish" ? (
                 <div className="space-y-4">
@@ -270,8 +279,8 @@ export function DieCutClient() {
                         onClick={() => setOpts((o) => ({ ...o, substrate: s.id }))}
                         className={`press-btn rounded-[8px] py-2 text-[12px] font-medium ${
                           opts.substrate === s.id
-                            ? "bg-cobalt text-white"
-                            : "bg-titanium text-pewter hover:text-alloy"
+                            ? "bg-pink-228 text-white"
+                            : "bg-spray text-ash-dark hover:text-wall"
                         }`}
                       >
                         {s.label}
@@ -280,17 +289,17 @@ export function DieCutClient() {
                   </div>
 
                   {opts.substrate === "diecut" || opts.substrate === "holo" ? (
-                    <div className="space-y-3.5 border-t border-hairline pt-3.5">
+                    <div className="space-y-3.5 border-t border-hairline-dark pt-3.5">
                       <div className="space-y-1.5">
                         <div className="flex justify-between text-[12px]">
-                          <span className="text-pewter">Border width</span>
-                          <span className="font-mono text-[11px] text-alloy">
+                          <span className="text-ash-dark">Border width</span>
+                          <span className="font-mono text-[11px] text-wall">
                             {opts.dieCutWidth}px
                           </span>
                         </div>
                         <input
                           type="range"
-                          className="cobalt-range"
+                          className="pink-range"
                           min={8}
                           max={48}
                           value={opts.dieCutWidth}
@@ -304,7 +313,7 @@ export function DieCutClient() {
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[12px] text-pewter">Border</span>
+                        <span className="text-[12px] text-ash-dark">Border</span>
                         <div className="flex items-center gap-1.5">
                           {BORDER_SWATCHES.map((hex) => (
                             <button
@@ -317,8 +326,8 @@ export function DieCutClient() {
                               aria-label={`Set border color ${hex}`}
                               className={`h-5 w-5 rounded-full border press-btn ${
                                 opts.dieCutColor === hex
-                                  ? "border-cobalt ring-2 ring-cobalt/40 scale-110"
-                                  : "border-white/15"
+                                  ? "border-pink-vivid ring-2 ring-pink-vivid/40 scale-110"
+                                  : "border-white/20"
                               }`}
                             />
                           ))}
@@ -326,7 +335,7 @@ export function DieCutClient() {
                       </div>
                     </div>
                   ) : (
-                    <div className="border-t border-hairline pt-3.5">
+                    <div className="border-t border-hairline-dark pt-3.5">
                       <input
                         aria-label="Label header text"
                         type="text"
@@ -334,7 +343,7 @@ export function DieCutClient() {
                         onChange={(e) =>
                           setOpts((o) => ({ ...o, labelTopText: e.target.value }))
                         }
-                        className="h-9 w-full rounded-[8px] border border-hairline bg-titanium px-3 font-mono text-[12px] text-alloy focus:border-cobalt focus:outline-none"
+                        className="h-9 w-full rounded-[8px] border border-hairline-dark bg-spray px-3 font-mono text-[12px] text-wall focus:border-pink-vivid focus:outline-none"
                       />
                     </div>
                   )}
@@ -350,8 +359,8 @@ export function DieCutClient() {
                       onClick={() => setOpts((o) => ({ ...o, grit: g.id }))}
                       className={`press-btn rounded-[8px] py-2 text-[12px] font-medium ${
                         opts.grit === g.id
-                          ? "bg-cobalt text-white"
-                          : "bg-titanium text-pewter hover:text-alloy"
+                          ? "bg-pink-228 text-white"
+                          : "bg-spray text-ash-dark hover:text-wall"
                       }`}
                     >
                       {g.label}
@@ -369,11 +378,11 @@ export function DieCutClient() {
         onClick={(e) => e.stopPropagation()}
         className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4 pointer-events-none"
       >
-        <div className="pointer-events-auto titanium-dock flex items-center gap-1 rounded-[14px] p-1.5">
+        <div className="pointer-events-auto spray-dock flex items-center gap-1 rounded-[14px] p-1.5">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="press-btn flex items-center gap-2 rounded-[10px] px-3 py-2 text-[12px] font-medium text-pewter hover:bg-steel-hover hover:text-alloy"
+            className="press-btn flex items-center gap-2 rounded-[10px] px-3 py-2 text-[12px] font-medium text-ash-dark hover:bg-spray-hover hover:text-wall"
           >
             <GuidanceIcon name="up-arrow" size={16} />
             <span className="hidden sm:inline">{image ? "Replace" : "Upload"}</span>
@@ -384,8 +393,8 @@ export function DieCutClient() {
             onClick={() => setOpenPanel((p) => (p === "finish" ? null : "finish"))}
             className={`press-btn flex items-center gap-2 rounded-[10px] px-3 py-2 text-[12px] font-medium ${
               openPanel === "finish"
-                ? "bg-cobalt text-white"
-                : "text-pewter hover:bg-steel-hover hover:text-alloy"
+                ? "bg-pink-228 text-white"
+                : "text-ash-dark hover:bg-spray-hover hover:text-wall"
             }`}
           >
             <GuidanceIcon name="card" size={16} />
@@ -397,8 +406,8 @@ export function DieCutClient() {
             onClick={() => setOpenPanel((p) => (p === "texture" ? null : "texture"))}
             className={`press-btn flex items-center gap-2 rounded-[10px] px-3 py-2 text-[12px] font-medium ${
               openPanel === "texture"
-                ? "bg-cobalt text-white"
-                : "text-pewter hover:bg-steel-hover hover:text-alloy"
+                ? "bg-pink-228 text-white"
+                : "text-ash-dark hover:bg-spray-hover hover:text-wall"
             }`}
           >
             <GuidanceIcon name="tools" size={16} />
@@ -407,12 +416,12 @@ export function DieCutClient() {
 
           {image ? (
             <>
-              <span className="mx-1 h-5 w-[1px] bg-hairline" />
+              <span className="mx-1 h-5 w-[1px] bg-hairline-dark" />
               <button
                 type="button"
                 onClick={copyPng}
                 aria-label="Copy PNG"
-                className="press-btn flex h-9 w-9 items-center justify-center rounded-[10px] text-pewter hover:bg-steel-hover hover:text-alloy"
+                className="press-btn flex h-9 w-9 items-center justify-center rounded-[10px] text-ash-dark hover:bg-spray-hover hover:text-wall"
               >
                 <GuidanceIcon name="send" size={16} />
               </button>
@@ -420,7 +429,7 @@ export function DieCutClient() {
                 type="button"
                 onClick={saveToTray}
                 aria-label="Save to tray"
-                className="press-btn flex h-9 w-9 items-center justify-center rounded-[10px] text-pewter hover:bg-steel-hover hover:text-alloy"
+                className="press-btn flex h-9 w-9 items-center justify-center rounded-[10px] text-ash-dark hover:bg-spray-hover hover:text-wall"
               >
                 <GuidanceIcon name="more-add-plus" size={16} />
               </button>
@@ -431,14 +440,14 @@ export function DieCutClient() {
                   setFileName("");
                 }}
                 aria-label="Clear image"
-                className="press-btn flex h-9 w-9 items-center justify-center rounded-[10px] text-pewter hover:bg-steel-hover hover:text-alloy"
+                className="press-btn flex h-9 w-9 items-center justify-center rounded-[10px] text-ash-dark hover:bg-spray-hover hover:text-wall"
               >
                 <GuidanceIcon name="bin" size={16} />
               </button>
               <button
                 type="button"
                 onClick={exportPng}
-                className="press-btn ml-1 inline-flex h-9 items-center gap-2 rounded-[10px] bg-cobalt hover:bg-cobalt-hover px-3.5 text-[12px] font-semibold text-white"
+                className="press-btn ml-1 inline-flex h-9 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-3.5 text-[12px] font-semibold text-white"
               >
                 <GuidanceIcon name="down-arrow" size={15} />
                 <span>Export PNG</span>

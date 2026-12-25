@@ -89,17 +89,17 @@ export function SheetClient() {
   return (
     <div
       onClick={() => setOpenPanel(null)}
-      className="relative flex flex-1 flex-col items-center justify-center min-h-[calc(100vh-56px)] stage-titanium px-6 pb-24 pt-10"
+      className="relative flex flex-1 flex-col items-center justify-center min-h-[calc(100vh-56px)] stage-brick px-6 pb-24 pt-10"
     >
       {tray.length === 0 ? (
-        <div className="flex flex-col items-center text-center rounded-[18px] bg-steel/45 px-10 py-14 max-w-md">
-          <span className="flex h-14 w-14 items-center justify-center rounded-[12px] bg-titanium text-cobalt mb-5">
+        <div className="flex flex-col items-center text-center rounded-[18px] bg-brick border border-hairline px-10 py-14 max-w-md">
+          <span className="flex h-14 w-14 items-center justify-center rounded-[12px] bg-spray text-pink-vivid mb-5">
             <GuidanceIcon name="printer" size={24} />
           </span>
-          <h1 className="font-display text-[34px] leading-none text-alloy">
+          <h1 className="font-display text-[34px] leading-none text-spray">
             print sheet
           </h1>
-          <p className="mt-2.5 text-[14px] text-pewter">
+          <p className="mt-2.5 text-[14px] text-ash">
             Save slaps from any studio to arrange them on A4, Letter, or 4x6 Label 228 sheets.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
@@ -109,14 +109,14 @@ export function SheetClient() {
                 e.stopPropagation();
                 handleLoadSamplePack();
               }}
-              className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-cobalt hover:bg-cobalt-hover px-4 text-[13px] font-semibold text-white"
+              className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-4 text-[13px] font-semibold text-white"
             >
               <GuidanceIcon name="more-add-plus" size={15} />
               <span>Load Samples</span>
             </button>
             <Link
               href="/"
-              className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-titanium px-4 text-[13px] font-medium text-alloy hover:bg-steel-hover"
+              className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-mortar px-4 text-[13px] font-medium text-spray hover:bg-mortar-hover"
             >
               <span>Browse Styles</span>
               <GuidanceIcon name="up-right-arrow" size={14} />
@@ -125,7 +125,7 @@ export function SheetClient() {
         </div>
       ) : (
         <div
-          className={`bg-white rounded-[4px] p-5 sm:p-7 shadow-2xl shadow-black/50 ${
+          className={`bg-white rounded-[4px] border border-hairline p-5 sm:p-7 shadow-xl shadow-black/10 ${
             paper === "label228"
               ? "w-full max-w-[560px] aspect-[6/4]"
               : paper === "letter"
@@ -177,7 +177,7 @@ export function SheetClient() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.97 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto titanium-dock w-full max-w-[460px] rounded-[14px] p-4 sm:p-5"
+              className="pointer-events-auto spray-dock w-full max-w-[460px] rounded-[14px] p-4 sm:p-5"
             >
               {openPanel === "layout" ? (
                 <div className="space-y-4">
@@ -189,8 +189,8 @@ export function SheetClient() {
                         onClick={() => setPaper(p.id)}
                         className={`press-btn rounded-[8px] py-2 text-center ${
                           paper === p.id
-                            ? "bg-cobalt text-white"
-                            : "bg-titanium text-pewter hover:text-alloy"
+                            ? "bg-pink-228 text-white"
+                            : "bg-spray text-ash-dark hover:text-wall"
                         }`}
                       >
                         <span className="block text-[12px] font-medium">
@@ -204,18 +204,18 @@ export function SheetClient() {
                   </div>
 
                   {paper !== "label228" ? (
-                    <div className="space-y-4 border-t border-hairline pt-3.5">
+                    <div className="space-y-4 border-t border-hairline-dark pt-3.5">
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                           <div className="flex justify-between text-[12px]">
-                            <span className="text-pewter">Columns</span>
-                            <span className="font-mono text-[11px] text-alloy">
+                            <span className="text-ash-dark">Columns</span>
+                            <span className="font-mono text-[11px] text-wall">
                               {columns}
                             </span>
                           </div>
                           <input
                             type="range"
-                            className="cobalt-range"
+                            className="pink-range"
                             min={1}
                             max={4}
                             value={columns}
@@ -224,14 +224,14 @@ export function SheetClient() {
                         </div>
                         <div className="space-y-1.5">
                           <div className="flex justify-between text-[12px]">
-                            <span className="text-pewter">Rows</span>
-                            <span className="font-mono text-[11px] text-alloy">
+                            <span className="text-ash-dark">Rows</span>
+                            <span className="font-mono text-[11px] text-wall">
                               {rows}
                             </span>
                           </div>
                           <input
                             type="range"
-                            className="cobalt-range"
+                            className="pink-range"
                             min={1}
                             max={6}
                             value={rows}
@@ -241,7 +241,7 @@ export function SheetClient() {
                       </div>
 
                       <div className="flex items-center justify-between">
-                        <span className="text-[12px] text-pewter">
+                        <span className="text-[12px] text-ash-dark">
                           Cut guides
                         </span>
                         <button
@@ -250,8 +250,8 @@ export function SheetClient() {
                           onClick={() => setShowCutGuides((v) => !v)}
                           className={`press-btn rounded-[7px] px-3 py-1 font-mono text-[11px] ${
                             showCutGuides
-                              ? "bg-cobalt text-white"
-                              : "bg-titanium text-pewter"
+                              ? "bg-pink-228 text-white"
+                              : "bg-spray text-ash-dark"
                           }`}
                         >
                           {showCutGuides ? "ON" : "OFF"}
@@ -265,14 +265,14 @@ export function SheetClient() {
               {openPanel === "tray" ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-medium text-alloy">
+                    <span className="text-[13px] font-medium text-wall">
                       Saved ({tray.length})
                     </span>
                     {tray.length > 0 ? (
                       <button
                         type="button"
                         onClick={clearTray}
-                        className="text-[12px] text-pewter hover:text-alloy"
+                        className="text-[12px] text-ash-dark hover:text-wall"
                       >
                         Clear all
                       </button>
@@ -280,7 +280,7 @@ export function SheetClient() {
                   </div>
 
                   {tray.length === 0 ? (
-                    <p className="py-3 text-center text-[12px] text-pewter">
+                    <p className="py-3 text-center text-[12px] text-ash-dark">
                       No saved slaps.
                     </p>
                   ) : (
@@ -288,10 +288,10 @@ export function SheetClient() {
                       {tray.map((item) => (
                         <div
                           key={item.id}
-                          className="flex items-center justify-between gap-2 rounded-[8px] bg-titanium p-2"
+                          className="flex items-center justify-between gap-2 rounded-[8px] bg-spray p-2"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-[5px] bg-steel p-1">
+                            <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-[5px] bg-spray-stage p-1">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={item.dataUrl}
@@ -299,7 +299,7 @@ export function SheetClient() {
                                 className="max-h-full max-w-full object-contain"
                               />
                             </div>
-                            <span className="truncate text-[12px] font-medium text-alloy">
+                            <span className="truncate text-[12px] font-medium text-wall">
                               {item.text}
                             </span>
                           </div>
@@ -307,7 +307,7 @@ export function SheetClient() {
                             type="button"
                             onClick={() => removeFromTray(item.id)}
                             aria-label={`Remove ${item.text}`}
-                            className="p-1 text-pewter hover:text-alloy press-btn"
+                            className="p-1 text-ash-dark hover:text-wall press-btn"
                           >
                             <GuidanceIcon name="bin" size={14} />
                           </button>
@@ -327,7 +327,7 @@ export function SheetClient() {
         onClick={(e) => e.stopPropagation()}
         className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4 pointer-events-none"
       >
-        <div className="pointer-events-auto titanium-dock flex items-center gap-1 rounded-[14px] p-1.5">
+        <div className="pointer-events-auto spray-dock flex items-center gap-1 rounded-[14px] p-1.5">
           <button
             type="button"
             onClick={() =>
@@ -335,8 +335,8 @@ export function SheetClient() {
             }
             className={`press-btn flex items-center gap-2 rounded-[10px] px-3 py-2 text-[12px] font-medium ${
               openPanel === "layout"
-                ? "bg-cobalt text-white"
-                : "text-pewter hover:bg-steel-hover hover:text-alloy"
+                ? "bg-pink-228 text-white"
+                : "text-ash-dark hover:bg-spray-hover hover:text-wall"
             }`}
           >
             <GuidanceIcon name="settings" size={16} />
@@ -348,8 +348,8 @@ export function SheetClient() {
             onClick={() => setOpenPanel((p) => (p === "tray" ? null : "tray"))}
             className={`press-btn flex items-center gap-2 rounded-[10px] px-3 py-2 text-[12px] font-medium ${
               openPanel === "tray"
-                ? "bg-cobalt text-white"
-                : "text-pewter hover:bg-steel-hover hover:text-alloy"
+                ? "bg-pink-228 text-white"
+                : "text-ash-dark hover:bg-spray-hover hover:text-wall"
             }`}
           >
             <GuidanceIcon name="folder" size={16} />
@@ -359,7 +359,7 @@ export function SheetClient() {
             </span>
           </button>
 
-          <span className="mx-1 h-5 w-[1px] bg-hairline" />
+          <span className="mx-1 h-5 w-[1px] bg-hairline-dark" />
 
           <button
             type="button"
@@ -367,8 +367,8 @@ export function SheetClient() {
             onClick={handleExportPdf}
             className={`press-btn inline-flex h-9 items-center gap-2 rounded-[10px] px-4 text-[12px] font-semibold ${
               tray.length > 0 && !exporting
-                ? "bg-cobalt hover:bg-cobalt-hover text-white"
-                : "bg-steel text-pewter/50 cursor-not-allowed"
+                ? "bg-pink-228 hover:bg-pink-vivid text-white"
+                : "bg-spray-hover text-ash-dark/50 cursor-not-allowed"
             }`}
           >
             <GuidanceIcon name="down-arrow" size={15} />

@@ -46,7 +46,6 @@ export function SpecimenCard({
       setReady(true);
     };
 
-    // Render immediately so cards never stay blank, then upgrade once fonts arrive
     const timer = window.setTimeout(() => {
       if (!cancelled) requestAnimationFrame(render);
       if (typeof document !== "undefined" && document.fonts) {
@@ -80,12 +79,12 @@ export function SpecimenCard({
     <Link
       href={`/studio/${preset.slug}`}
       onClick={handleOpen}
-      className={`specimen-item group flex flex-col rounded-[12px] bg-steel/45 hover:bg-steel transition-colors duration-200 p-4 sm:p-5 ${
+      className={`specimen-item group flex flex-col rounded-[14px] bg-brick p-3 border border-hairline hover:border-spray/35 transition-colors duration-200 ${
         featured ? "md:col-span-2" : ""
       }`}
     >
-      {/* Borderless Open Sticker Floating Field */}
-      <div className="flex h-[215px] sm:h-[240px] w-full items-center justify-center p-1">
+      {/* Spray-Black Floating Artwork Field so white die-cuts & neon glow */}
+      <div className="flex h-[215px] sm:h-[240px] w-full items-center justify-center rounded-[10px] bg-spray-stage p-2">
         <div className="specimen-float flex h-full w-full items-center justify-center">
           <canvas
             ref={canvasRef}
@@ -98,14 +97,14 @@ export function SpecimenCard({
       </div>
 
       {/* Quiet Editorial Caption */}
-      <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-hairline">
-        <h3 className="text-[14px] font-medium tracking-[-0.01em] text-alloy group-hover:text-white transition-colors duration-150 truncate">
+      <div className="mt-3 flex items-center justify-between gap-2 px-1.5 pb-1">
+        <h3 className="text-[14px] font-medium tracking-[-0.01em] text-spray truncate">
           {preset.name}
         </h3>
         <GuidanceIcon
           name="up-right-arrow"
           size={15}
-          className="shrink-0 text-pewter group-hover:text-cobalt transition-colors duration-150"
+          className="shrink-0 text-ash group-hover:text-pink-228 transition-colors duration-150"
         />
       </div>
     </Link>

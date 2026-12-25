@@ -1,35 +1,45 @@
 @import "tailwindcss";
 
 :root {
-  /* 60% Dominant: Gunmetal Titanium Surfaces */
-  --titanium: #101216;
-  --steel: #161920;
-  --steel-hover: #1d222c;
-  --dock: rgba(20, 24, 32, 0.86);
+  /* 60% Dominant: Whitewashed Street Brick & Concrete Mortar */
+  --wall: #f5f5f5;
+  --brick: #ffffff;
+  --mortar: #e7e7ec;
+  --mortar-hover: #dcdce2;
+  --mortar-line: #d0d0d6;
 
-  /* 30% Secondary: Alloy Silver & Pewter */
-  --alloy: #e6e8ec;
-  --pewter: #7f8796;
-  --hairline: rgba(230, 232, 236, 0.1);
-  --hairline-strong: rgba(230, 232, 236, 0.22);
+  /* 30% Secondary: Jet Spray Black Ink & Dark Studio Stage */
+  --spray: #090809;
+  --spray-stage: #111014;
+  --spray-hover: #201e26;
+  --dock: rgba(14, 13, 16, 0.9);
+  --ash: #5a5960;
+  --ash-dark: #9c9aa5;
+  --hairline: rgba(9, 8, 9, 0.11);
+  --hairline-dark: rgba(245, 245, 245, 0.12);
 
-  /* 10% Accent: Electric Klein Cobalt */
-  --cobalt: #2d5bff;
-  --cobalt-hover: #4670ff;
-  --cobalt-soft: rgba(45, 91, 255, 0.16);
+  /* 10% Accent: Graffiti Hot Spray Pink (sampled from reference) */
+  --pink: #e32299;
+  --pink-vivid: #fd2ab0;
+  --pink-soft: rgba(253, 42, 176, 0.14);
 }
 
 @theme inline {
-  --color-titanium: var(--titanium);
-  --color-steel: var(--steel);
-  --color-steel-hover: var(--steel-hover);
-  --color-alloy: var(--alloy);
-  --color-pewter: var(--pewter);
+  --color-wall: var(--wall);
+  --color-brick: var(--brick);
+  --color-mortar: var(--mortar);
+  --color-mortar-hover: var(--mortar-hover);
+  --color-mortar-line: var(--mortar-line);
+  --color-spray: var(--spray);
+  --color-spray-stage: var(--spray-stage);
+  --color-spray-hover: var(--spray-hover);
+  --color-ash: var(--ash);
+  --color-ash-dark: var(--ash-dark);
   --color-hairline: var(--hairline);
-  --color-hairline-strong: var(--hairline-strong);
-  --color-cobalt: var(--cobalt);
-  --color-cobalt-hover: var(--cobalt-hover);
-  --color-cobalt-soft: var(--cobalt-soft);
+  --color-hairline-dark: var(--hairline-dark);
+  --color-pink-228: var(--pink);
+  --color-pink-vivid: var(--pink-vivid);
+  --color-pink-soft: var(--pink-soft);
 
   --font-display: var(--font-dirtyline), sans-serif;
   --font-sans: var(--font-geist), "Geist", system-ui, sans-serif;
@@ -41,25 +51,25 @@
 }
 
 html {
-  background-color: var(--titanium);
-  color: var(--alloy);
-  color-scheme: dark;
+  background-color: var(--wall);
+  color: var(--spray);
+  color-scheme: light;
 }
 
 body {
-  background-color: var(--titanium);
-  color: var(--alloy);
+  background-color: var(--wall);
+  color: var(--spray);
   font-family: var(--font-sans);
   overflow-x: hidden;
 }
 
-/* High-contrast accessible focus ring in Electric Klein Cobalt */
+/* High-contrast accessible focus ring in Graffiti Hot Pink */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--cobalt);
+  outline: 2px solid var(--pink);
   outline-offset: 2px;
 }
 
-/* Compositor-only press feedback (never transition: all) */
+/* Compositor-only press feedback */
 .press-btn {
   transition-property: transform, background-color, border-color, color, opacity;
   transition-duration: 150ms;
@@ -72,51 +82,54 @@ body {
   }
 }
 
-/* Frosted Titanium Floating Dock */
-.titanium-dock {
+/* Frosted Jet-Black Spray Dock for Studio & Tool Controls */
+.spray-dock {
   background-color: var(--dock);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--hairline);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--hairline-dark);
+  box-shadow: 0 20px 50px rgba(3, 2, 2, 0.32);
+  color: var(--wall);
 }
 
-/* Subtle dot-matrix Studio & Gallery stage surfaces */
-.stage-titanium {
-  background-color: var(--titanium);
+/* Studio & Tool Canvas Backdrops */
+.stage-spray {
+  background-color: var(--spray-stage);
   background-image: radial-gradient(
-    rgba(230, 232, 236, 0.085) 1px,
+    rgba(245, 245, 245, 0.09) 1px,
     transparent 1px
   );
   background-size: 24px 24px;
 }
 
-.stage-paper {
-  background-color: #ebe9e2;
-  background-image: radial-gradient(rgba(16, 18, 22, 0.08) 1px, transparent 1px);
-  background-size: 20px 20px;
+.stage-brick {
+  background-color: var(--wall);
+  background-image:
+    linear-gradient(to bottom, rgba(208, 208, 214, 0.55) 1px, transparent 1px),
+    linear-gradient(to right, rgba(208, 208, 214, 0.35) 1px, transparent 1px);
+  background-size: 64px 32px;
 }
 
 .stage-metal {
   background:
     repeating-linear-gradient(
       90deg,
-      rgba(230, 232, 236, 0.025) 0px,
-      rgba(230, 232, 236, 0.025) 2px,
+      rgba(245, 245, 245, 0.03) 0px,
+      rgba(245, 245, 245, 0.03) 2px,
       transparent 2px,
       transparent 8px
     ),
-    linear-gradient(125deg, #1b2029 0%, #2a313e 38%, #141820 72%, #232a36 100%);
+    linear-gradient(125deg, #1b1a1f 0%, #2d2b34 38%, #121115 72%, #24222a 100%);
 }
 
 .stage-desk {
   background:
     radial-gradient(
       circle at 50% 42%,
-      rgba(45, 91, 255, 0.09) 0%,
+      rgba(253, 42, 176, 0.11) 0%,
       transparent 58%
     ),
-    linear-gradient(160deg, #181c24 0%, #101216 100%);
+    linear-gradient(160deg, #1a181e 0%, #0d0c0f 100%);
 }
 
 /* Borderless Floating Specimen Hover (compositor-only) */
@@ -153,36 +166,36 @@ body {
 }
 
 /* Tactile Architectural Range Slider */
-input[type="range"].cobalt-range {
+input[type="range"].pink-range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
   height: 2px;
-  background: rgba(230, 232, 236, 0.16);
+  background: rgba(245, 245, 245, 0.18);
   cursor: pointer;
 }
 
-input[type="range"].cobalt-range::-webkit-slider-thumb {
+input[type="range"].pink-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 14px;
   height: 14px;
-  background: var(--alloy);
-  border: 2px solid var(--titanium);
+  background: var(--wall);
+  border: 2px solid var(--spray);
   border-radius: 50%;
   transition: transform 140ms ease-out, background-color 140ms ease-out;
 }
 
-input[type="range"].cobalt-range::-webkit-slider-thumb:hover {
-  background: var(--cobalt);
+input[type="range"].pink-range::-webkit-slider-thumb:hover {
+  background: var(--pink-vivid);
   transform: scale(1.15);
 }
 
-input[type="range"].cobalt-range::-moz-range-thumb {
+input[type="range"].pink-range::-moz-range-thumb {
   width: 14px;
   height: 14px;
-  background: var(--alloy);
-  border: 2px solid var(--titanium);
+  background: var(--wall);
+  border: 2px solid var(--spray);
   border-radius: 50%;
 }
 

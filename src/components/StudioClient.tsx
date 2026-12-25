@@ -65,10 +65,10 @@ const SUBSTRATES: { id: SubstrateType; label: string }[] = [
 ];
 
 const BACKDROPS: { id: BackdropType; label: string; swatch: string }[] = [
-  { id: "mat", label: "Titanium", swatch: "#101216" },
-  { id: "paper", label: "Paper", swatch: "#EBE9E2" },
-  { id: "pole", label: "Metal", swatch: "#2A313E" },
-  { id: "laptop", label: "Desk", swatch: "#181C24" },
+  { id: "mat", label: "Dark", swatch: "#111014" },
+  { id: "paper", label: "Brick", swatch: "#F5F5F5" },
+  { id: "pole", label: "Metal", swatch: "#2D2B34" },
+  { id: "laptop", label: "Desk", swatch: "#1A181E" },
 ];
 
 const MATERIALS: { id: MaterialType; label: string }[] = [
@@ -110,13 +110,13 @@ const ORNAMENTS: { id: OrnamentType; label: string }[] = [
 ];
 
 const SWATCHES = [
-  "#E6E8EC",
-  "#101216",
-  "#2D5BFF",
-  "#DF2927",
+  "#F5F5F5",
+  "#090809",
+  "#FD2AB0",
+  "#E330A0",
+  "#D0D0D0",
   "#D8FF2A",
   "#00F5D4",
-  "#FF2E63",
   "#FFB703",
 ];
 
@@ -140,15 +140,15 @@ function TactileSlider({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-[12px]">
-        <span className="text-pewter">{label}</span>
-        <span className="font-mono text-[11px] text-alloy">
+        <span className="text-ash-dark">{label}</span>
+        <span className="font-mono text-[11px] text-wall">
           {Number.isInteger(step) ? value : value.toFixed(2)}
           {unit}
         </span>
       </div>
       <input
         type="range"
-        className="cobalt-range"
+        className="pink-range"
         min={min}
         max={max}
         step={step}
@@ -170,7 +170,7 @@ function ColorStrip({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-[12px] text-pewter shrink-0">{label}</span>
+      <span className="text-[12px] text-ash-dark shrink-0">{label}</span>
       <div className="flex items-center gap-1.5">
         {SWATCHES.map((hex) => (
           <button
@@ -181,8 +181,8 @@ function ColorStrip({
             style={{ backgroundColor: hex }}
             className={`h-5 w-5 rounded-full border press-btn ${
               value.toLowerCase() === hex.toLowerCase()
-                ? "border-cobalt ring-2 ring-cobalt/40 scale-110"
-                : "border-white/15"
+                ? "border-pink-vivid ring-2 ring-pink-vivid/40 scale-110"
+                : "border-white/20"
             }`}
           />
         ))}
@@ -191,7 +191,7 @@ function ColorStrip({
           aria-label={`Custom ${label}`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="h-5 w-6 cursor-pointer rounded-[4px] border border-hairline bg-transparent p-0"
+          className="h-5 w-6 cursor-pointer rounded-[4px] border border-hairline-dark bg-transparent p-0"
         />
       </div>
     </div>
@@ -352,9 +352,9 @@ export function StudioClient({ preset }: StudioClientProps) {
         }}
       />
 
-      {/* Floating Top-Left: Back + Visual Preset Switcher (Zero Native Select) */}
+      {/* Floating Top-Left: Back + Visual Preset Switcher */}
       <div className="fixed top-18 left-4 sm:left-6 z-30 flex items-center gap-2">
-        <div className="titanium-dock flex items-center rounded-[10px] p-1">
+        <div className="spray-dock flex items-center rounded-[10px] p-1">
           <Link
             href="/"
             onClick={(e) => {
@@ -363,12 +363,12 @@ export function StudioClient({ preset }: StudioClientProps) {
               navigateWithTransition("/");
             }}
             aria-label="Back to styles"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-pewter hover:bg-steel-hover hover:text-alloy"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
           >
             <GuidanceIcon name="right-arrow" size={16} />
           </Link>
 
-          <span className="mx-1 h-4 w-[1px] bg-hairline" />
+          <span className="mx-1 h-4 w-[1px] bg-hairline-dark" />
 
           <button
             type="button"
@@ -376,14 +376,14 @@ export function StudioClient({ preset }: StudioClientProps) {
               setOpenPanel(null);
               setPresetMenuOpen((v) => !v);
             }}
-            className="press-btn flex h-8 items-center gap-2 rounded-[7px] px-2.5 text-[13px] font-medium text-alloy hover:bg-steel-hover"
+            className="press-btn flex h-8 items-center gap-2 rounded-[7px] px-2.5 text-[13px] font-medium text-wall hover:bg-spray-hover"
           >
             <span>{preset.name}</span>
             <GuidanceIcon
               name="down-arrow"
               size={13}
-              className={`text-pewter transition-transform duration-150 ${
-                presetMenuOpen ? "rotate-180 text-cobalt" : ""
+              className={`text-ash-dark transition-transform duration-150 ${
+                presetMenuOpen ? "rotate-180 text-pink-vivid" : ""
               }`}
             />
           </button>
@@ -397,7 +397,7 @@ export function StudioClient({ preset }: StudioClientProps) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.97 }}
               transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute top-12 left-0 w-[260px] max-h-[60vh] overflow-y-auto titanium-dock rounded-[12px] p-1.5"
+              className="absolute top-12 left-0 w-[260px] max-h-[60vh] overflow-y-auto spray-dock rounded-[12px] p-1.5"
             >
               {STYLE_PRESETS.map((p) => {
                 const active = p.slug === preset.slug;
@@ -408,13 +408,13 @@ export function StudioClient({ preset }: StudioClientProps) {
                     onClick={() => navigateWithTransition(`/studio/${p.slug}`)}
                     className={`press-btn flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-[13px] ${
                       active
-                        ? "bg-cobalt-soft text-alloy font-medium"
-                        : "text-pewter hover:bg-steel-hover hover:text-alloy"
+                        ? "bg-pink-soft text-wall font-medium"
+                        : "text-ash-dark hover:bg-spray-hover hover:text-wall"
                     }`}
                   >
                     <span>{p.name}</span>
                     {active ? (
-                      <span className="h-1.5 w-1.5 rounded-full bg-cobalt" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-pink-vivid" />
                     ) : null}
                   </button>
                 );
@@ -424,18 +424,22 @@ export function StudioClient({ preset }: StudioClientProps) {
         </AnimatePresence>
       </div>
 
-      {/* Floating Top-Right: History, Share, Copy & Cobalt Export */}
+      {/* Floating Top-Right: History, Share, Copy & Hot Pink Export */}
       <div className="fixed top-18 right-4 sm:right-6 z-30 flex items-center gap-2">
-        <div className="titanium-dock hidden sm:flex items-center rounded-[10px] p-1">
+        <div className="spray-dock hidden sm:flex items-center rounded-[10px] p-1">
           <button
             type="button"
             onClick={undo}
             disabled={past.length === 0}
             aria-label="Undo"
             title="Undo (Ctrl+Z)"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-alloy hover:bg-steel-hover disabled:opacity-30"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-wall hover:bg-spray-hover disabled:opacity-30"
           >
-            <GuidanceIcon name="left-angle-arrow" size={15} className="-scale-x-100" />
+            <GuidanceIcon
+              name="left-angle-arrow"
+              size={15}
+              className="-scale-x-100"
+            />
           </button>
           <button
             type="button"
@@ -443,17 +447,17 @@ export function StudioClient({ preset }: StudioClientProps) {
             disabled={future.length === 0}
             aria-label="Redo"
             title="Redo (Ctrl+Shift+Z)"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-alloy hover:bg-steel-hover disabled:opacity-30"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-wall hover:bg-spray-hover disabled:opacity-30"
           >
             <GuidanceIcon name="left-angle-arrow" size={15} />
           </button>
-          <span className="mx-1 h-4 w-[1px] bg-hairline" />
+          <span className="mx-1 h-4 w-[1px] bg-hairline-dark" />
           <button
             type="button"
             onClick={handleShareRemix}
             aria-label="Copy share link"
             title="Share remix link"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-pewter hover:bg-steel-hover hover:text-alloy"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
           >
             <GuidanceIcon name="share" size={15} />
           </button>
@@ -462,7 +466,7 @@ export function StudioClient({ preset }: StudioClientProps) {
             onClick={handleCopyQuick}
             aria-label="Copy PNG"
             title="Copy transparent PNG"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-pewter hover:bg-steel-hover hover:text-alloy"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
           >
             <GuidanceIcon name="send" size={15} />
           </button>
@@ -474,7 +478,7 @@ export function StudioClient({ preset }: StudioClientProps) {
             setOpenPanel(null);
             setExportOpen(true);
           }}
-          className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-cobalt hover:bg-cobalt-hover px-4 text-[13px] font-semibold text-white shadow-lg shadow-cobalt/25"
+          className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-4 text-[13px] font-semibold text-white shadow-lg shadow-pink-228/25"
         >
           <GuidanceIcon name="down-arrow" size={15} />
           <span>Export</span>
@@ -491,7 +495,7 @@ export function StudioClient({ preset }: StudioClientProps) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.97 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto titanium-dock w-full max-w-[540px] max-h-[54vh] overflow-y-auto rounded-[14px] p-4 sm:p-5"
+              className="pointer-events-auto spray-dock w-full max-w-[540px] max-h-[54vh] overflow-y-auto rounded-[14px] p-4 sm:p-5"
             >
               {/* TEXT & VISUAL FONT SPECIMEN PICKER */}
               {openPanel === "text" ? (
@@ -503,7 +507,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                       value={config.text}
                       onChange={(e) => updateConfig({ text: e.target.value })}
                       placeholder="Type sticker text..."
-                      className="flex-1 resize-none rounded-[8px] border border-hairline bg-titanium px-3 py-2 text-[15px] font-medium text-alloy placeholder:text-pewter/50 focus:border-cobalt focus:outline-none"
+                      className="flex-1 resize-none rounded-[8px] border border-hairline-dark bg-spray px-3 py-2 text-[15px] font-medium text-wall placeholder:text-ash-dark/50 focus:border-pink-vivid focus:outline-none"
                     />
                     <button
                       type="button"
@@ -513,17 +517,17 @@ export function StudioClient({ preset }: StudioClientProps) {
                       }
                       className={`press-btn h-10 rounded-[8px] px-3 font-mono text-[11px] font-medium ${
                         config.uppercase
-                          ? "bg-cobalt text-white"
-                          : "bg-titanium text-pewter hover:text-alloy"
+                          ? "bg-pink-228 text-white"
+                          : "bg-spray text-ash-dark hover:text-wall"
                       }`}
                     >
                       CAPS
                     </button>
                   </div>
 
-                  {/* Visual Font Specimen Picker (No Native Select) */}
+                  {/* Visual Font Specimen Picker */}
                   <div className="space-y-2">
-                    <span className="block text-[12px] text-pewter">Font</span>
+                    <span className="block text-[12px] text-ash-dark">Font</span>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[168px] overflow-y-auto pr-1">
                       {CURATED_FONTS.map((font) => {
                         const active = config.fontFamily === font.family;
@@ -540,8 +544,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                             style={{ fontFamily: `"${font.family}", sans-serif` }}
                             className={`press-btn truncate rounded-[8px] px-2.5 py-2 text-left text-[14px] transition-colors duration-150 ${
                               active
-                                ? "bg-cobalt text-white"
-                                : "bg-titanium text-alloy hover:bg-steel-hover"
+                                ? "bg-pink-228 text-white"
+                                : "bg-spray text-wall hover:bg-spray-hover"
                             }`}
                           >
                             {font.label}
@@ -553,7 +557,7 @@ export function StudioClient({ preset }: StudioClientProps) {
 
                   {/* Clean 6-Option Warp Row */}
                   <div className="space-y-2">
-                    <span className="block text-[12px] text-pewter">Warp</span>
+                    <span className="block text-[12px] text-ash-dark">Warp</span>
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                       {WARPS.map((w) => {
                         const active = config.warp === w.id;
@@ -572,8 +576,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                             }
                             className={`press-btn rounded-[7px] py-1.5 text-[12px] font-medium ${
                               active
-                                ? "bg-cobalt text-white"
-                                : "bg-titanium text-pewter hover:text-alloy"
+                                ? "bg-pink-228 text-white"
+                                : "bg-spray text-ash-dark hover:text-wall"
                             }`}
                           >
                             {w.label}
@@ -635,7 +639,7 @@ export function StudioClient({ preset }: StudioClientProps) {
               {openPanel === "style" ? (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <span className="block text-[12px] text-pewter">Fill</span>
+                    <span className="block text-[12px] text-ash-dark">Fill</span>
                     <div className="flex flex-wrap gap-1.5">
                       {MATERIALS.map((m) => (
                         <button
@@ -644,8 +648,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                           onClick={() => updateConfig({ material: m.id })}
                           className={`press-btn rounded-[7px] px-3 py-1.5 text-[12px] font-medium ${
                             config.material === m.id
-                              ? "bg-cobalt text-white"
-                              : "bg-titanium text-pewter hover:text-alloy"
+                              ? "bg-pink-228 text-white"
+                              : "bg-spray text-ash-dark hover:text-wall"
                           }`}
                         >
                           {m.label}
@@ -654,7 +658,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                     </div>
                   </div>
 
-                  <div className="space-y-3 border-t border-hairline pt-3.5">
+                  <div className="space-y-3 border-t border-hairline-dark pt-3.5">
                     <ColorStrip
                       label="Fill"
                       value={config.fillColor}
@@ -683,7 +687,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                     ) : null}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4 border-t border-hairline pt-3.5">
+                  <div className="grid grid-cols-3 gap-4 border-t border-hairline-dark pt-3.5">
                     <TactileSlider
                       label="Outline"
                       value={config.outlineWidth}
@@ -710,8 +714,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                     />
                   </div>
 
-                  <div className="space-y-2.5 border-t border-hairline pt-3.5">
-                    <span className="block text-[12px] text-pewter">
+                  <div className="space-y-2.5 border-t border-hairline-dark pt-3.5">
+                    <span className="block text-[12px] text-ash-dark">
                       Texture
                     </span>
                     <div className="grid grid-cols-5 gap-1.5">
@@ -730,8 +734,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                           }
                           className={`press-btn rounded-[7px] py-1.5 text-[12px] font-medium ${
                             config.grit === g.id
-                              ? "bg-cobalt text-white"
-                              : "bg-titanium text-pewter hover:text-alloy"
+                              ? "bg-pink-228 text-white"
+                              : "bg-spray text-ash-dark hover:text-wall"
                           }`}
                         >
                           {g.label}
@@ -763,8 +767,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                         onClick={() => updateConfig({ substrate: sub.id })}
                         className={`press-btn rounded-[8px] py-2 text-[12px] font-medium ${
                           config.substrate === sub.id
-                            ? "bg-cobalt text-white"
-                            : "bg-titanium text-pewter hover:text-alloy"
+                            ? "bg-pink-228 text-white"
+                            : "bg-spray text-ash-dark hover:text-wall"
                         }`}
                       >
                         {sub.label}
@@ -774,7 +778,7 @@ export function StudioClient({ preset }: StudioClientProps) {
 
                   {config.substrate === "diecut" ||
                   config.substrate === "holo" ? (
-                    <div className="space-y-4 border-t border-hairline pt-3.5">
+                    <div className="space-y-4 border-t border-hairline-dark pt-3.5">
                       <TactileSlider
                         label="Border width"
                         value={config.dieCutWidth}
@@ -793,7 +797,7 @@ export function StudioClient({ preset }: StudioClientProps) {
 
                   {config.substrate === "label228" ||
                   config.substrate === "eggshell" ? (
-                    <div className="space-y-3.5 border-t border-hairline pt-3.5">
+                    <div className="space-y-3.5 border-t border-hairline-dark pt-3.5">
                       <input
                         aria-label="Label header text"
                         type="text"
@@ -802,7 +806,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                         onChange={(e) =>
                           updateConfig({ labelTopText: e.target.value })
                         }
-                        className="h-9 w-full rounded-[8px] border border-hairline bg-titanium px-3 font-mono text-[12px] text-alloy focus:border-cobalt focus:outline-none"
+                        className="h-9 w-full rounded-[8px] border border-hairline-dark bg-spray px-3 font-mono text-[12px] text-wall focus:border-pink-vivid focus:outline-none"
                       />
                       <ColorStrip
                         label="Header"
@@ -825,8 +829,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                         onClick={() => updateConfig({ ornament: orn.id })}
                         className={`press-btn rounded-[8px] py-2 text-[12px] font-medium ${
                           config.ornament === orn.id
-                            ? "bg-cobalt text-white"
-                            : "bg-titanium text-pewter hover:text-alloy"
+                            ? "bg-pink-228 text-white"
+                            : "bg-spray text-ash-dark hover:text-wall"
                         }`}
                       >
                         {orn.label}
@@ -835,7 +839,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                   </div>
 
                   {config.ornament !== "none" ? (
-                    <div className="border-t border-hairline pt-3.5">
+                    <div className="border-t border-hairline-dark pt-3.5">
                       <ColorStrip
                         label="Accent"
                         value={config.ornamentColor}
@@ -858,8 +862,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                         onClick={() => setBackdrop(bd.id)}
                         className={`press-btn flex flex-col items-center gap-2 rounded-[10px] p-2.5 ${
                           active
-                            ? "bg-cobalt-soft ring-1 ring-cobalt text-alloy"
-                            : "bg-titanium text-pewter hover:text-alloy"
+                            ? "bg-pink-soft ring-1 ring-pink-vivid text-wall"
+                            : "bg-spray text-ash-dark hover:text-wall"
                         }`}
                       >
                         <span
@@ -879,14 +883,14 @@ export function StudioClient({ preset }: StudioClientProps) {
               {openPanel === "tray" ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-medium text-alloy">
+                    <span className="text-[13px] font-medium text-wall">
                       Saved slaps ({tray.length})
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={handleSaveToTray}
-                        className="press-btn inline-flex items-center gap-1.5 rounded-[8px] bg-cobalt px-3 py-1.5 text-[12px] font-medium text-white hover:bg-cobalt-hover"
+                        className="press-btn inline-flex items-center gap-1.5 rounded-[8px] bg-pink-228 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-pink-vivid"
                       >
                         <GuidanceIcon name="more-add-plus" size={14} />
                         <span>Save current</span>
@@ -899,7 +903,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                             e.preventDefault();
                             navigateWithTransition("/tools/sheet");
                           }}
-                          className="press-btn inline-flex items-center gap-1.5 rounded-[8px] bg-titanium px-3 py-1.5 text-[12px] font-medium text-alloy hover:bg-steel-hover"
+                          className="press-btn inline-flex items-center gap-1.5 rounded-[8px] bg-spray px-3 py-1.5 text-[12px] font-medium text-wall hover:bg-spray-hover"
                         >
                           <GuidanceIcon name="printer" size={14} />
                           <span>Print Sheet</span>
@@ -909,7 +913,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                   </div>
 
                   {tray.length === 0 ? (
-                    <p className="py-3 text-center text-[12px] text-pewter">
+                    <p className="py-3 text-center text-[12px] text-ash-dark">
                       No slaps saved yet. Save one to build a printable sheet.
                     </p>
                   ) : (
@@ -917,7 +921,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                       {tray.map((item) => (
                         <div
                           key={item.id}
-                          className="group relative flex h-16 w-24 shrink-0 items-center justify-center rounded-[8px] bg-titanium p-1.5"
+                          className="group relative flex h-16 w-24 shrink-0 items-center justify-center rounded-[8px] bg-spray p-1.5"
                         >
                           <button
                             type="button"
@@ -938,7 +942,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                             type="button"
                             onClick={() => removeFromTray(item.id)}
                             aria-label={`Remove ${item.text}`}
-                            className="absolute top-1 right-1 rounded-[4px] bg-titanium/90 p-0.5 text-pewter opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-alloy transition-opacity duration-150"
+                            className="absolute top-1 right-1 rounded-[4px] bg-spray/90 p-0.5 text-ash-dark opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-wall transition-opacity duration-150"
                           >
                             <GuidanceIcon name="bin" size={11} />
                           </button>
@@ -953,11 +957,11 @@ export function StudioClient({ preset }: StudioClientProps) {
         </AnimatePresence>
       </div>
 
-      {/* Floating Bottom Command Dock (Streamline Guidance 1px Icons) */}
+      {/* Floating Bottom Command Dock */}
       <div className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4 pointer-events-none">
         <nav
           aria-label="Studio tools"
-          className="pointer-events-auto titanium-dock flex items-center gap-1 rounded-[14px] p-1.5"
+          className="pointer-events-auto spray-dock flex items-center gap-1 rounded-[14px] p-1.5"
         >
           {DOCK_ITEMS.map((item) => {
             const active = openPanel === item.id;
@@ -969,14 +973,14 @@ export function StudioClient({ preset }: StudioClientProps) {
                 onClick={() => togglePanel(item.id)}
                 className={`press-btn relative flex items-center gap-2 rounded-[10px] px-3 sm:px-3.5 py-2 text-[12px] font-medium transition-colors duration-150 ${
                   active
-                    ? "bg-cobalt text-white"
-                    : "text-pewter hover:bg-steel-hover hover:text-alloy"
+                    ? "bg-pink-228 text-white"
+                    : "text-ash-dark hover:bg-spray-hover hover:text-wall"
                 }`}
               >
                 <GuidanceIcon name={item.icon} size={17} />
                 <span className="hidden sm:inline">{item.label}</span>
                 {item.id === "tray" && tray.length > 0 && !active ? (
-                  <span className="font-mono text-[10px] text-cobalt">
+                  <span className="font-mono text-[10px] text-pink-vivid">
                     {tray.length}
                   </span>
                 ) : null}
