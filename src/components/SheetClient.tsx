@@ -68,7 +68,7 @@ export function SheetClient() {
         createdAt: Date.now() + idx,
       });
     });
-    pushToast("Loaded 4 sample slaps");
+    pushToast("Loaded 4 starter slaps");
   };
 
   const handleExportPdf = async () => {
@@ -80,9 +80,9 @@ export function SheetClient() {
         rows: effectiveRows,
         showCutGuides,
       });
-      pushToast("Exported PDF sheet");
+      pushToast("PDF sheet saved");
     } catch {
-      pushToast("Export failed", "Add at least one slap first.");
+      pushToast("Tray is empty", "Stash at least one slap first.");
     } finally {
       setExporting(false);
     }
@@ -99,10 +99,11 @@ export function SheetClient() {
             <GuidanceIcon name="printer" size={24} />
           </span>
           <h1 className="font-display text-[34px] leading-none text-spray">
-            print sheet
+            slap sheet
           </h1>
           <p className="mt-2.5 text-[14px] text-ash">
-            Save slaps from any studio to arrange them on A4, Letter, or 4x6 Label 228 sheets.
+            Stash slaps from the studio and lay them out on A4, Letter, or 4x6
+            thermal 228 labels ready to print.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
             <button
@@ -114,7 +115,7 @@ export function SheetClient() {
               className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-4 text-[13px] font-semibold text-white"
             >
               <GuidanceIcon name="more-add-plus" size={15} />
-              <span>Load Samples</span>
+              <span>Load Starter Pack</span>
             </button>
             <Link
               href="/"
@@ -278,7 +279,7 @@ export function SheetClient() {
 
                   {tray.length === 0 ? (
                     <p className="py-3 text-center text-[12px] text-ash-dark">
-                      No saved slaps.
+                      Your tray is empty.
                     </p>
                   ) : (
                     <div className="space-y-1.5 max-h-[220px] overflow-y-auto">

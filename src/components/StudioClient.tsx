@@ -300,7 +300,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       dataUrl,
       createdAt: Date.now(),
     });
-    pushToast("Saved to tray");
+    pushToast("Stashed in tray");
   };
 
   const handleCopyQuick = async () => {
@@ -322,9 +322,9 @@ export function StudioClient({ preset }: StudioClientProps) {
     const url = `${window.location.origin}/studio/${preset.slug}?r=${encoded}`;
     try {
       await navigator.clipboard.writeText(url);
-      pushToast("Copied remix link");
+      pushToast("Remix link copied");
     } catch {
-      pushToast("Copy URL to share");
+      pushToast("Copy the address bar to share");
     }
   };
 
@@ -640,7 +640,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                       rows={2}
                       value={config.text}
                       onChange={(e) => updateConfig({ text: e.target.value })}
-                      placeholder="Type sticker text (Enter for new line)..."
+                      placeholder="Write your tag (Enter for new line)..."
                       className="flex-1 resize-none rounded-[8px] border border-hairline-dark bg-spray px-3 py-2 text-[15px] font-medium text-wall placeholder:text-ash-dark/50 focus:border-pink-vivid focus:outline-none"
                     />
                     <button
@@ -1065,7 +1065,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[13px] font-medium text-wall">
-                      Saved slaps ({tray.length})
+                      Your tray ({tray.length})
                     </span>
                     <div className="flex items-center gap-2">
                       <button
@@ -1074,7 +1074,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                         className="press-btn inline-flex items-center gap-1.5 rounded-[8px] bg-pink-228 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-pink-vivid"
                       >
                         <GuidanceIcon name="more-add-plus" size={14} />
-                        <span>Save current</span>
+                        <span>Stash slap</span>
                       </button>
                       {tray.length > 0 ? (
                         <Link
@@ -1087,7 +1087,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                           className="press-btn inline-flex items-center gap-1.5 rounded-[8px] bg-spray px-3 py-1.5 text-[12px] font-medium text-wall hover:bg-spray-hover"
                         >
                           <GuidanceIcon name="printer" size={14} />
-                          <span>Print Sheet</span>
+                          <span>Slap Sheet</span>
                         </Link>
                       ) : null}
                     </div>
@@ -1095,7 +1095,7 @@ export function StudioClient({ preset }: StudioClientProps) {
 
                   {tray.length === 0 ? (
                     <p className="py-3 text-center text-[12px] text-ash-dark">
-                      No slaps saved yet. Save one to build a printable sheet.
+                      Tray is empty. Stash a slap here to pack a print sheet.
                     </p>
                   ) : (
                     <div className="snap-rail flex items-center gap-2 pb-1">

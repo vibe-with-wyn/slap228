@@ -27,9 +27,9 @@ const ibmMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Slap228 | Street Typography & Sticker Studio",
+  title: "Slap228 | Street Sticker Press",
   description:
-    "Zero-account typography sticker studio for graffiti throw-ups, barrio gothic, Y2K liquid chrome, handstyles, eggshell slaps, and Label 228 sheets.",
+    "Make throw-ups, handstyles, blackletter, Y2K chrome, eggshell tags, and 228 slap sheets right in your browser. No account, no watermark.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

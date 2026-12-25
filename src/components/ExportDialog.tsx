@@ -49,7 +49,7 @@ export function ExportDialog({
       pushToast(title);
       onClose();
     } catch {
-      pushToast("Export failed", "Try downloading PNG instead.");
+      pushToast("Couldn't export", "Grab the PNG download instead.");
     } finally {
       setBusy(null);
     }
@@ -68,18 +68,18 @@ export function ExportDialog({
         "Copied PNG"
       );
     } else if (key === "png") {
-      runAction("png", () => exportPng300Dpi(config, lx, ly), "Downloaded PNG");
+      runAction("png", () => exportPng300Dpi(config, lx, ly), "Saved PNG");
     } else if (key === "webp") {
       runAction(
         "webp",
         () => exportChatStickerWebP(config, lx, ly),
-        "Downloaded WebP"
+        "Saved WebP"
       );
     } else if (key === "svg") {
       runAction(
         "svg",
         () => exportCutReadySvg(config, lx, ly),
-        "Downloaded SVG"
+        "Saved SVG"
       );
     } else if (key === "tray") {
       onSaveToTray();
@@ -101,7 +101,7 @@ export function ExportDialog({
       icon: "send",
       title: "Copy PNG",
       busyTitle: "Copying...",
-      hint: "Paste into Stories or Discord",
+      hint: "Drop straight into Stories, IG, or Discord",
       tag: "PNG",
       primary: true,
     },
@@ -110,7 +110,7 @@ export function ExportDialog({
       icon: "down-arrow",
       title: "Download PNG",
       busyTitle: "Saving...",
-      hint: "Transparent, 300 DPI print ready",
+      hint: "Transparent 300 DPI cut-ready vinyl file",
       tag: "300 DPI",
     },
     {
@@ -118,7 +118,7 @@ export function ExportDialog({
       icon: "image",
       title: "Chat sticker",
       busyTitle: "Saving...",
-      hint: "512x512 WebP for WhatsApp or Telegram",
+      hint: "512x512 WebP sized for Telegram and WhatsApp",
       tag: "WEBP",
     },
     {
@@ -126,15 +126,15 @@ export function ExportDialog({
       icon: "paper",
       title: "Download SVG",
       busyTitle: "Saving...",
-      hint: "Scalable file for Cricut and layout apps",
+      hint: "Vector wrapper for Cricut, Silhouette, or layout",
       tag: "SVG",
     },
     {
       key: "tray",
       icon: "more-add-plus",
-      title: "Save to tray",
+      title: "Stash in tray",
       busyTitle: "Saving...",
-      hint: "Queue for printable PDF sheet",
+      hint: "Hold it here for a printable slap sheet",
       tag: "SHEET",
     },
   ];

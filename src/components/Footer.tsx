@@ -29,9 +29,9 @@ export function Footer() {
               <span className="text-pink-228">228</span>
             </Link>
             <p className="text-[13px] leading-relaxed text-ash">
-              Free browser sticker studio for street, hip-hop, gothic, Y2K, and
-              handwritten typography. Every render and export runs locally on
-              your device with zero sign-up.
+              Browser sticker press for tags, throw-ups, chrome type, and 228
+              slaps. Everything renders on your own machine, straight to print
+              or chat, no login walls.
             </p>
           </div>
 
@@ -47,7 +47,7 @@ export function Footer() {
                   onClick={(e) => handleNav(e, "/")}
                   className="hover:text-pink-228 transition-colors duration-150"
                 >
-                  Typography Styles
+                  Slap Styles
                 </Link>
               </li>
               <li>
@@ -56,7 +56,7 @@ export function Footer() {
                   onClick={(e) => handleNav(e, "/tools/diecut")}
                   className="hover:text-pink-228 transition-colors duration-150"
                 >
-                  Die-Cut Upload
+                  Die-Cut Drop
                 </Link>
               </li>
               <li>
@@ -65,7 +65,7 @@ export function Footer() {
                   onClick={(e) => handleNav(e, "/tools/sheet")}
                   className="hover:text-pink-228 transition-colors duration-150"
                 >
-                  Print Sheet Packager
+                  Slap Sheet
                 </Link>
               </li>
             </ul>
@@ -88,17 +88,15 @@ export function Footer() {
                   <GuidanceIcon name="up-right-arrow" size={12} />
                 </a>
               </li>
-              <li>UI Display: Dirtyline 36daysoftype 2022</li>
-              <li>Exports: 300 DPI PNG, 512px WebP, SVG, PDF</li>
+              <li>Typeface: Dirtyline 36daysoftype 2022</li>
+              <li>Formats: 300 DPI PNG, 512px WebP, SVG, PDF</li>
             </ul>
           </div>
         </div>
 
         <div className="mt-10 flex flex-col gap-2 border-t border-hairline pt-6 text-[12px] text-ash sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Slap228. Built for print and digital slaps.</p>
-          <p className="font-mono text-[11px]">
-            Client-side only / Local browser tray
-          </p>
+          <p>© 2026 Slap228. Stay up.</p>
+          <p className="font-mono text-[11px]">Runs local / No account</p>
         </div>
       </div>
     </footer>

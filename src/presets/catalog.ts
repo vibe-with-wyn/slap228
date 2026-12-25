@@ -5,11 +5,11 @@ export const CATEGORY_META: {
   label: string;
 }[] = [
   { id: "all", label: "All Styles" },
-  { id: "hiphop", label: "Hip-Hop & Graffiti" },
-  { id: "gothic", label: "Gothic & Dark" },
-  { id: "y2k", label: "Y2K & Cyber" },
-  { id: "handwritten", label: "Handwritten & Raw" },
-  { id: "vintage", label: "Vintage & Streetwear" },
+  { id: "hiphop", label: "Graffiti & Hip-Hop" },
+  { id: "gothic", label: "Blackletter & Dark" },
+  { id: "y2k", label: "Y2K & Chrome" },
+  { id: "handwritten", label: "Handstyles & Zine" },
+  { id: "vintage", label: "Bootleg & Retro" },
 ];
 
 export const SAMPLE_WORDS = [
@@ -34,7 +34,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "throwup-bubble",
     name: "Throw-Up Bubble",
     category: "hiphop",
-    shortNote: "Fat silver/acid fill, heavy 3D block shadow, glossy shine",
+    shortNote: "Puffed bubble fill with acid lime ink and a thick 3D drop",
     defaultText: "STAY UP",
     featured: true,
     config: {
@@ -76,7 +76,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "wildstyle-burner",
     name: "Wildstyle Burner",
     category: "hiphop",
-    shortNote: "Dripping wet paint, heavy neon gradient, deep wall shadow",
+    shortNote: "Wet spray-can drips and neon hot-pink fade over deep black shadow",
     defaultText: "BURNER",
     config: {
       fontFamily: "Rubik Wet Paint",
@@ -208,7 +208,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "barrio-blackletter",
     name: "Barrio Blackletter",
     category: "gothic",
-    shortNote: "West Coast Old English, barbed wire frame, gold/ink contrast",
+    shortNote: "Old English blackletter wrapped in street barbed wire",
     defaultText: "Eastside",
     featured: true,
     config: {
@@ -250,7 +250,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "deathcore-spike",
     name: "Metal Spike",
     category: "gothic",
-    shortNote: "Jagged underground metal type with xerox grit and crimson bleed",
+    shortNote: "Razor-sharp metal lettering with photocopier grit and blood drips",
     defaultText: "VOIDWALK",
     config: {
       fontFamily: "Metal Mania",
@@ -291,7 +291,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "cybersigil-chrome",
     name: "Cybersigil Chrome",
     category: "gothic",
-    shortNote: "Condensed gothic set inside liquid metal spikes and thorns",
+    shortNote: "Sharp cybersigil chrome wings framing condensed gothic type",
     defaultText: "SERAPH",
     config: {
       fontFamily: "Pirata One",
@@ -336,7 +336,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "y2k-liquid-chrome",
     name: "Y2K Liquid Chrome",
     category: "y2k",
-    shortNote: "Stretched cyber display, live MatCap chrome bevel, 4-point stars",
+    shortNote: "Wide Y2K liquid chrome with tilted star orbit",
     defaultText: "CHROME",
     featured: true,
     config: {
@@ -378,7 +378,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "glossy-holo-bubble",
     name: "Holo 3D Bubble",
     category: "y2k",
-    shortNote: "Iridescent foil vinyl die-cut with bouncy candy-chrome shine",
+    shortNote: "Prismatic holo foil vinyl with puffed bubble chrome",
     defaultText: "HYPER",
     config: {
       fontFamily: "Bungee",
@@ -419,7 +419,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "acid-vhs-glitch",
     name: "Acid VHS Glitch",
     category: "y2k",
-    shortNote: "Distorted rave type with RGB chromatic split and CRT scanlines",
+    shortNote: "Glitched-out rave lettering with VHS tracking tear and scanlines",
     defaultText: "SIGNAL",
     config: {
       fontFamily: "Rubik Glitch",
@@ -507,7 +507,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "skate-punk-scratch",
     name: "Skate Punk Scratch",
     category: "handwritten",
-    shortNote: "Raw hand-scratched marker with xerox photocopier grit",
+    shortNote: "Scratched skate-deck marker with heavy zine toner grain",
     defaultText: "NO RULES",
     config: {
       fontFamily: "Rock Salt",
@@ -548,7 +548,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "zine-ransom-cutout",
     name: "Zine Ransom Cutout",
     category: "handwritten",
-    shortNote: "Hand-cut paper blocks with alternating underground fonts",
+    shortNote: "Cut-and-paste punk zine ransom blocks in mixed typefaces",
     defaultText: "RAW CUT",
     featured: true,
     config: {
@@ -594,7 +594,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "groovy-70s-puff",
     name: "70s Groovy Puff",
     category: "vintage",
-    shortNote: "Warm sunset gradient, wavy retro bounce, heavy vinyl offset",
+    shortNote: "70s wavy puff lettering in warm sunset fade",
     defaultText: "Soul Club",
     config: {
       fontFamily: "Shrikhand",
@@ -635,7 +635,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "varsity-street-block",
     name: "Varsity Street Block",
     category: "vintage",
-    shortNote: "Heavy arched athletic slab with double keyline and halftone",
+    shortNote: "Arched varsity block with double border and screen-print halftone",
     defaultText: "NYC 228",
     config: {
       fontFamily: "Graduate",
@@ -676,7 +676,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     slug: "neo-tokyo-brutalist",
     name: "Neo-Tokyo Brutalist",
     category: "vintage",
-    shortNote: "Ultra-heavy wide gothic slab with industrial shipping barcode",
+    shortNote: "Heavy wide Tokyo slab stamped with a freight barcode",
     defaultText: "SECTOR 9",
     config: {
       fontFamily: "Dela Gothic One",

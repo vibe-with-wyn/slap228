@@ -16,8 +16,8 @@ export async function generateMetadata({
   const { style } = await params;
   const preset = getPresetBySlug(style);
   return {
-    title: `${preset.name} Sticker Maker | Slap228`,
-    description: `${preset.shortNote}. Customize and export high-resolution transparent PNG, 512px WebP, SVG, and printable Label 228 sheets.`,
+    title: `${preset.name} | Slap228`,
+    description: `${preset.shortNote}. Tweak the type, throw on chrome or foil, and export print-ready PNG, WebP, SVG, or 228 sheets.`,
   };
 }
 

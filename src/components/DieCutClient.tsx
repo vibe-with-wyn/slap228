@@ -101,7 +101,7 @@ export function DieCutClient() {
 
   const loadFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
-      pushToast("Unsupported file", "Choose a PNG, WebP, or SVG image.");
+      pushToast("Wrong file type", "Use a PNG, WebP, or SVG.");
       return;
     }
     const url = URL.createObjectURL(file);
@@ -157,12 +157,12 @@ export function DieCutClient() {
     a.download = `slap228-diecut-${fileName.replace(/\.[^.]+$/, "") || "graphic"}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1200);
-    pushToast("Downloaded PNG");
+    pushToast("Saved PNG");
   };
 
   const copyPng = async () => {
     if (!image || !navigator.clipboard || typeof ClipboardItem === "undefined") {
-      pushToast("Clipboard unavailable", "Download PNG instead.");
+      pushToast("Clipboard blocked", "Grab the PNG download instead.");
       return;
     }
     const out = document.createElement("canvas");
@@ -204,7 +204,7 @@ export function DieCutClient() {
       dataUrl: out.toDataURL("image/png"),
       createdAt: Date.now(),
     });
-    pushToast("Saved to tray");
+    pushToast("Stashed in tray");
   };
 
   return (
@@ -247,10 +247,11 @@ export function DieCutClient() {
             <GuidanceIcon name="up-arrow" size={24} />
           </span>
           <h1 className="font-display text-[34px] leading-none text-spray">
-            die-cut upload
+            die-cut slap
           </h1>
           <p className="mt-2.5 text-[14px] text-ash">
-            Drop a transparent PNG, WebP, or SVG to press onto vinyl, holo foil, or Label 228.
+            Drop your own PNG, WebP, or SVG. Wrap it in a thick vinyl cutline,
+            holo foil, or a 228 postal slap.
           </p>
           <button
             type="button"
@@ -261,7 +262,7 @@ export function DieCutClient() {
             className="press-btn mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-5 text-[13px] font-semibold text-white"
           >
             <GuidanceIcon name="image" size={16} />
-            <span>Choose Image</span>
+            <span>Pick Artwork</span>
           </button>
         </div>
       ) : (
