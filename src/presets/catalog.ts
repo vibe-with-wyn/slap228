@@ -13,16 +13,16 @@ export const CATEGORY_META: {
 ];
 
 export const SAMPLE_WORDS = [
+  "ALL CITY",
+  "FAT CAP",
+  "NO BUFF",
+  "BOOM BAP",
+  "DEADSTOCK",
+  "GET UP",
+  "CRATE DIG",
+  "BOOTLEG",
+  "WHOLE CAR",
   "STAY UP",
-  "NO CAP",
-  "RAW 228",
-  "OUTLAW",
-  "CYBER",
-  "HEAVY",
-  "CONCRETE",
-  "CHROME",
-  "NIGHTSHIFT",
-  "OFFLINE",
 ];
 
 export const STYLE_PRESETS: StylePreset[] = [
@@ -35,7 +35,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Throw-Up Bubble",
     category: "hiphop",
     shortNote: "Puffed bubble fill with acid lime ink and a thick 3D drop",
-    defaultText: "STAY UP",
+    defaultText: "ALL CITY",
     featured: true,
     config: {
       fontFamily: "Rubik Bubbles",
@@ -77,7 +77,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Wildstyle Burner",
     category: "hiphop",
     shortNote: "Wet spray-can drips and neon hot-pink fade over deep black shadow",
-    defaultText: "BURNER",
+    defaultText: "NO BUFF",
     config: {
       fontFamily: "Rubik Wet Paint",
       fontWeight: 400,
@@ -209,7 +209,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Barrio Blackletter",
     category: "gothic",
     shortNote: "Old English blackletter wrapped in street barbed wire",
-    defaultText: "Eastside",
+    defaultText: "Westside",
     featured: true,
     config: {
       fontFamily: "UnifrakturMaguntia",
@@ -251,7 +251,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Metal Spike",
     category: "gothic",
     shortNote: "Razor-sharp metal lettering with photocopier grit and blood drips",
-    defaultText: "VOIDWALK",
+    defaultText: "MOSHPIT",
     config: {
       fontFamily: "Metal Mania",
       fontWeight: 400,
@@ -292,7 +292,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Cybersigil Chrome",
     category: "gothic",
     shortNote: "Sharp cybersigil chrome wings framing condensed gothic type",
-    defaultText: "SERAPH",
+    defaultText: "VENOM",
     config: {
       fontFamily: "Pirata One",
       fontWeight: 400,
@@ -337,7 +337,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Y2K Liquid Chrome",
     category: "y2k",
     shortNote: "Wide Y2K liquid chrome with tilted star orbit",
-    defaultText: "CHROME",
+    defaultText: "CLUB 99",
     featured: true,
     config: {
       fontFamily: "Syne",
@@ -379,7 +379,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Holo 3D Bubble",
     category: "y2k",
     shortNote: "Prismatic holo foil vinyl with puffed bubble chrome",
-    defaultText: "HYPER",
+    defaultText: "BOUNCE",
     config: {
       fontFamily: "Bungee",
       fontWeight: 400,
@@ -420,7 +420,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Acid VHS Glitch",
     category: "y2k",
     shortNote: "Glitched-out rave lettering with VHS tracking tear and scanlines",
-    defaultText: "SIGNAL",
+    defaultText: "DUBPLATE",
     config: {
       fontFamily: "Rubik Glitch",
       fontWeight: 400,
@@ -450,7 +450,7 @@ export const STYLE_PRESETS: StylePreset[] = [
       labelTopText: "VHS DUB",
       ornament: "barcode-stamp",
       ornamentColor: "#B7FF00",
-      ornamentText: "SLAP-228 // PRESS EDITION // 300 DPI",
+      ornamentText: "SIDE A // BOOTLEG DUB // 1998",
       grit: "vhs",
       gritIntensity: 78,
       chromeGloss: 30,
@@ -466,7 +466,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Eggshell Marker Slap",
     category: "handwritten",
     shortNote: "Fat Sharpie tag on classic Hello My Name Is destructible vinyl",
-    defaultText: "SLAP228",
+    defaultText: "GET UP",
     config: {
       fontFamily: "Permanent Marker",
       fontWeight: 400,
@@ -508,7 +508,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Skate Punk Scratch",
     category: "handwritten",
     shortNote: "Scratched skate-deck marker with heavy zine toner grain",
-    defaultText: "NO RULES",
+    defaultText: "WALLRIDE",
     config: {
       fontFamily: "Rock Salt",
       fontWeight: 400,
@@ -549,7 +549,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Zine Ransom Cutout",
     category: "handwritten",
     shortNote: "Cut-and-paste punk zine ransom blocks in mixed typefaces",
-    defaultText: "RAW CUT",
+    defaultText: "ANTI POP",
     featured: true,
     config: {
       fontFamily: "Archivo Black",
@@ -595,7 +595,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "70s Groovy Puff",
     category: "vintage",
     shortNote: "70s wavy puff lettering in warm sunset fade",
-    defaultText: "Soul Club",
+    defaultText: "LOWRIDER",
     config: {
       fontFamily: "Shrikhand",
       fontWeight: 400,
@@ -636,7 +636,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Varsity Street Block",
     category: "vintage",
     shortNote: "Arched varsity block with double border and screen-print halftone",
-    defaultText: "NYC 228",
+    defaultText: "BRONX 73",
     config: {
       fontFamily: "Graduate",
       fontWeight: 400,
@@ -677,7 +677,7 @@ export const STYLE_PRESETS: StylePreset[] = [
     name: "Neo-Tokyo Brutalist",
     category: "vintage",
     shortNote: "Heavy wide Tokyo slab stamped with a freight barcode",
-    defaultText: "SECTOR 9",
+    defaultText: "SHIBUYA",
     config: {
       fontFamily: "Dela Gothic One",
       fontWeight: 400,
@@ -707,7 +707,7 @@ export const STYLE_PRESETS: StylePreset[] = [
       labelTopText: "NEO TOKYO 228",
       ornament: "barcode-stamp",
       ornamentColor: "#111113",
-      ornamentText: "SLAP-228 // PRESS EDITION // 300 DPI",
+      ornamentText: "TOKYO // STREET PRESS // 1988",
       grit: "xerox",
       gritIntensity: 26,
       chromeGloss: 15,

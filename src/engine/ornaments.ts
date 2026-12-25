@@ -335,7 +335,7 @@ export function drawOrnamentLayer(
     const bx = cx - barW / 2;
     const by = y + h + s * 0.16;
     const caption = (
-      ornamentText ?? "SLAP-228 // PRESS EDITION // 300 DPI"
+      ornamentText ?? "ALL CITY // STREET PRESS // 228"
     )
       .trim()
       .toUpperCase();

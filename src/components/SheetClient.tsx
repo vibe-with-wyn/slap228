@@ -94,36 +94,60 @@ export function SheetClient() {
       className="relative flex flex-1 flex-col items-center justify-center min-h-[calc(100vh-56px)] stage-brick px-6 pb-24 pt-10"
     >
       {tray.length === 0 ? (
-        <div className="flex flex-col items-center text-center rounded-[18px] bg-brick border border-hairline px-10 py-14 max-w-md">
-          <span className="flex h-14 w-14 items-center justify-center rounded-[12px] bg-spray text-pink-vivid mb-5">
-            <GuidanceIcon name="printer" size={24} />
-          </span>
-          <h1 className="font-display text-[34px] leading-none text-spray">
-            slap sheet
-          </h1>
-          <p className="mt-2.5 text-[14px] text-ash">
+        <div className="w-full max-w-[540px] rounded-[12px] bg-brick border border-hairline px-8 py-9 sm:px-10 sm:py-10 text-left">
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="font-display lowercase text-[38px] sm:text-[44px] leading-[1.04] tracking-[0.01em] text-spray">
+              slap sheet
+            </h1>
+            <GuidanceIcon
+              name="printer"
+              size={22}
+              className="mt-1 shrink-0 text-spray/60"
+            />
+          </div>
+
+          <p className="mt-3 max-w-[42ch] text-[14px] leading-relaxed text-ash">
             Stash slaps from the studio and lay them out on A4, Letter, or 4x6
             thermal 228 labels ready to print.
           </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleLoadSamplePack();
-              }}
-              className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-4 text-[13px] font-semibold text-white"
-            >
-              <GuidanceIcon name="more-add-plus" size={15} />
-              <span>Load Starter Pack</span>
-            </button>
-            <Link
-              href="/"
-              className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-mortar px-4 text-[13px] font-medium text-spray hover:bg-mortar-hover"
-            >
-              <span>Browse Styles</span>
-              <GuidanceIcon name="up-right-arrow" size={14} />
-            </Link>
+
+          {/* Minimalist cut-guide sheet schematic */}
+          <div
+            aria-hidden="true"
+            className="mt-6 grid grid-cols-3 gap-2 rounded-[8px] border border-hairline bg-wall/70 p-2.5"
+          >
+            <div className="h-9 rounded-[4px] border border-dashed border-pink-228/55 bg-brick" />
+            <div className="h-9 rounded-[4px] border border-dashed border-mortar-line bg-brick" />
+            <div className="h-9 rounded-[4px] border border-dashed border-mortar-line bg-brick" />
+            <div className="h-9 rounded-[4px] border border-dashed border-mortar-line bg-brick" />
+            <div className="h-9 rounded-[4px] border border-dashed border-mortar-line bg-brick" />
+            <div className="h-9 rounded-[4px] border border-dashed border-mortar-line bg-brick" />
+          </div>
+
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-6">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleLoadSamplePack();
+                }}
+                className="press-btn inline-flex h-10 items-center gap-2 rounded-[8px] bg-pink-228 hover:bg-pink-vivid px-4 text-[13px] font-semibold text-white"
+              >
+                <GuidanceIcon name="more-add-plus" size={15} />
+                <span>Load Starter Pack</span>
+              </button>
+              <Link
+                href="/"
+                className="press-btn inline-flex h-10 items-center gap-2 rounded-[8px] bg-mortar px-4 text-[13px] font-medium text-spray hover:bg-mortar-hover"
+              >
+                <span>Browse Styles</span>
+                <GuidanceIcon name="up-right-arrow" size={14} />
+              </Link>
+            </div>
+            <span className="font-mono text-[11px] text-ash">
+              A4 / Letter / 228
+            </span>
           </div>
         </div>
       ) : (

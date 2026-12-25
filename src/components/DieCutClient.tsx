@@ -237,33 +237,94 @@ export function DieCutClient() {
 
       {!image ? (
         <div
-          className={`flex flex-col items-center text-center rounded-[18px] px-10 py-14 max-w-md border transition-colors duration-200 ${
+          onClick={(e) => {
+            e.stopPropagation();
+            fileInputRef.current?.click();
+          }}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          className={`group relative w-full max-w-[540px] cursor-pointer rounded-[12px] border px-8 py-9 sm:px-10 sm:py-10 text-left transition-colors duration-200 ${
             dragOver
               ? "bg-pink-soft border-pink-vivid"
-              : "bg-brick border-hairline"
+              : "bg-brick border-hairline hover:border-spray/30"
           }`}
         >
-          <span className="flex h-14 w-14 items-center justify-center rounded-[12px] bg-spray text-pink-vivid mb-5">
-            <GuidanceIcon name="up-arrow" size={24} />
-          </span>
-          <h1 className="font-display text-[34px] leading-none text-spray">
-            die-cut slap
-          </h1>
-          <p className="mt-2.5 text-[14px] text-ash">
+          {/* Precision vinyl-plotter corner registration marks */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-3 left-3 h-3 w-3 border-t border-l transition-colors duration-200 ${
+              dragOver
+                ? "border-pink-vivid"
+                : "border-spray/25 group-hover:border-pink-228"
+            }`}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-3 right-3 h-3 w-3 border-t border-r transition-colors duration-200 ${
+              dragOver
+                ? "border-pink-vivid"
+                : "border-spray/25 group-hover:border-pink-228"
+            }`}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-3 left-3 h-3 w-3 border-b border-l transition-colors duration-200 ${
+              dragOver
+                ? "border-pink-vivid"
+                : "border-spray/25 group-hover:border-pink-228"
+            }`}
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-3 right-3 h-3 w-3 border-b border-r transition-colors duration-200 ${
+              dragOver
+                ? "border-pink-vivid"
+                : "border-spray/25 group-hover:border-pink-228"
+            }`}
+          />
+
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="font-display lowercase text-[38px] sm:text-[44px] leading-[1.04] tracking-[0.01em] text-spray">
+              die-cut slap
+            </h1>
+            <GuidanceIcon
+              name="up-arrow"
+              size={22}
+              className={`mt-1 shrink-0 transition-colors duration-200 ${
+                dragOver
+                  ? "text-pink-vivid"
+                  : "text-spray/60 group-hover:text-pink-228"
+              }`}
+            />
+          </div>
+
+          <p className="mt-3 max-w-[40ch] text-[14px] leading-relaxed text-ash">
             Drop your own PNG, WebP, or SVG. Wrap it in a thick vinyl cutline,
             holo foil, or a 228 postal slap.
           </p>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              fileInputRef.current?.click();
-            }}
-            className="press-btn mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-5 text-[13px] font-semibold text-white"
-          >
-            <GuidanceIcon name="image" size={16} />
-            <span>Pick Artwork</span>
-          </button>
+
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-6">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                fileInputRef.current?.click();
+              }}
+              className="press-btn inline-flex h-10 items-center gap-2 rounded-[8px] bg-pink-228 hover:bg-pink-vivid px-5 text-[13px] font-semibold text-white"
+            >
+              <GuidanceIcon name="image" size={16} />
+              <span>Pick Artwork</span>
+            </button>
+            <span className="font-mono text-[11px] text-ash">
+              PNG / WebP / SVG
+            </span>
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-center rounded-[16px] bg-spray-stage p-8 max-w-[920px] w-full">

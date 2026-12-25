@@ -680,7 +680,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                           maxLength={44}
                           value={
                             config.ornamentText ??
-                            "SLAP-228 // PRESS EDITION // 300 DPI"
+                            "ALL CITY // STREET PRESS // 228"
                           }
                           onChange={(e) =>
                             updateConfig({ ornamentText: e.target.value })
@@ -1007,7 +1007,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                           maxLength={44}
                           value={
                             config.ornamentText ??
-                            "SLAP-228 // PRESS EDITION // 300 DPI"
+                            "ALL CITY // STREET PRESS // 228"
                           }
                           onChange={(e) =>
                             updateConfig({ ornamentText: e.target.value })

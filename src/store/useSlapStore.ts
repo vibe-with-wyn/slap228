@@ -30,7 +30,7 @@ interface SlapStoreState {
 export const useSlapStore = create<SlapStoreState>()(
   persist(
     (set, get) => ({
-      previewText: "STAY UP",
+      previewText: "ALL CITY",
       setPreviewText: (text) => set({ previewText: text }),
 
       tray: [],
