@@ -1,0 +1,998 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import type {
+  BackdropType,
+  GritType,
+  MaterialType,
+  OrnamentType,
+  StickerConfig,
+  StylePreset,
+  SubstrateType,
+  WarpType,
+} from "@/presets/types";
+import { STYLE_PRESETS, presetToConfig } from "@/presets/catalog";
+import { CURATED_FONTS } from "@/presets/fonts";
+import {
+  decodeConfigFromParam,
+  encodeConfigToParam,
+  useSlapStore,
+} from "@/store/useSlapStore";
+import {
+  copyPngToClipboard,
+  renderThumbnailDataUrl,
+} from "@/export/exporters";
+import { StudioCanvas } from "./StudioCanvas";
+import { ExportDialog } from "./ExportDialog";
+import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
+import { runViewTransition } from "@/lib/viewTransition";
+
+interface StudioClientProps {
+  preset: StylePreset;
+}
+
+type DockPanel =
+  | "text"
+  | "style"
+  | "finish"
+  | "accents"
+  | "surface"
+  | "tray"
+  | null;
+
+const DOCK_ITEMS: {
+  id: Exclude<DockPanel, null>;
+  label: string;
+  icon: GuidanceIconName;
+}[] = [
+  { id: "text", label: "Text", icon: "pen" },
+  { id: "style", label: "Style", icon: "tools" },
+  { id: "finish", label: "Finish", icon: "card" },
+  { id: "accents", label: "Accents", icon: "high-voltage" },
+  { id: "surface", label: "Surface", icon: "eye" },
+  { id: "tray", label: "Tray", icon: "folder" },
+];
+
+const SUBSTRATES: { id: SubstrateType; label: string }[] = [
+  { id: "diecut", label: "Die-Cut" },
+  { id: "label228", label: "Label 228" },
+  { id: "eggshell", label: "Eggshell" },
+  { id: "holo", label: "Holo Foil" },
+  { id: "clear", label: "Clear" },
+];
+
+const BACKDROPS: { id: BackdropType; label: string; swatch: string }[] = [
+  { id: "mat", label: "Titanium", swatch: "#101216" },
+  { id: "paper", label: "Paper", swatch: "#EBE9E2" },
+  { id: "pole", label: "Metal", swatch: "#2A313E" },
+  { id: "laptop", label: "Desk", swatch: "#181C24" },
+];
+
+const MATERIALS: { id: MaterialType; label: string }[] = [
+  { id: "solid", label: "Solid" },
+  { id: "gradient", label: "Gradient" },
+  { id: "chrome", label: "Chrome" },
+  { id: "gold", label: "Gold" },
+  { id: "airbrush", label: "Airbrush" },
+  { id: "holoInk", label: "Holo Ink" },
+  { id: "ransom", label: "Ransom" },
+];
+
+const WARPS: { id: WarpType; label: string }[] = [
+  { id: "none", label: "None" },
+  { id: "arch", label: "Arch" },
+  { id: "wave", label: "Wave" },
+  { id: "bulge", label: "Bulge" },
+  { id: "flag", label: "Flag" },
+  { id: "slant", label: "Slant" },
+];
+
+const GRITS: { id: GritType; label: string }[] = [
+  { id: "none", label: "Clean" },
+  { id: "xerox", label: "Xerox" },
+  { id: "halftone", label: "Halftone" },
+  { id: "vhs", label: "VHS" },
+  { id: "weathered", label: "Scuffed" },
+];
+
+const ORNAMENTS: { id: OrnamentType; label: string }[] = [
+  { id: "none", label: "None" },
+  { id: "y2k-stars", label: "Y2K Orbit" },
+  { id: "cybersigil", label: "Cybersigil" },
+  { id: "drips", label: "Drips" },
+  { id: "crown", label: "Crown" },
+  { id: "barbed-wire", label: "Barbed Wire" },
+  { id: "splatter", label: "Splatter" },
+  { id: "barcode-stamp", label: "Barcode" },
+];
+
+const SWATCHES = [
+  "#E6E8EC",
+  "#101216",
+  "#2D5BFF",
+  "#DF2927",
+  "#D8FF2A",
+  "#00F5D4",
+  "#FF2E63",
+  "#FFB703",
+];
+
+function TactileSlider({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  unit = "",
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  unit?: string;
+  onChange: (val: number) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-[12px]">
+        <span className="text-pewter">{label}</span>
+        <span className="font-mono text-[11px] text-alloy">
+          {Number.isInteger(step) ? value : value.toFixed(2)}
+          {unit}
+        </span>
+      </div>
+      <input
+        type="range"
+        className="cobalt-range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(parseFloat(e.target.value))}
+      />
+    </div>
+  );
+}
+
+function ColorStrip({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-[12px] text-pewter shrink-0">{label}</span>
+      <div className="flex items-center gap-1.5">
+        {SWATCHES.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            onClick={() => onChange(hex)}
+            aria-label={`Set ${label} to ${hex}`}
+            style={{ backgroundColor: hex }}
+            className={`h-5 w-5 rounded-full border press-btn ${
+              value.toLowerCase() === hex.toLowerCase()
+                ? "border-cobalt ring-2 ring-cobalt/40 scale-110"
+                : "border-white/15"
+            }`}
+          />
+        ))}
+        <input
+          type="color"
+          aria-label={`Custom ${label}`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-5 w-6 cursor-pointer rounded-[4px] border border-hairline bg-transparent p-0"
+        />
+      </div>
+    </div>
+  );
+}
+
+export function StudioClient({ preset }: StudioClientProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const previewText = useSlapStore((s) => s.previewText);
+  const setPreviewText = useSlapStore((s) => s.setPreviewText);
+  const tray = useSlapStore((s) => s.tray);
+  const addToTray = useSlapStore((s) => s.addToTray);
+  const removeFromTray = useSlapStore((s) => s.removeFromTray);
+  const pushToast = useSlapStore((s) => s.pushToast);
+
+  const [config, setConfig] = useState<StickerConfig>(() => {
+    const remix = decodeConfigFromParam(searchParams.get("r"));
+    const base = presetToConfig(preset, previewText);
+    return remix ? { ...base, ...remix } : base;
+  });
+
+  const [past, setPast] = useState<StickerConfig[]>([]);
+  const [future, setFuture] = useState<StickerConfig[]>([]);
+  const [openPanel, setOpenPanel] = useState<DockPanel>(null);
+  const [presetMenuOpen, setPresetMenuOpen] = useState(false);
+  const [backdrop, setBackdrop] = useState<BackdropType>("mat");
+  const [exportOpen, setExportOpen] = useState(false);
+
+  const lightRef = useRef<{ x: number; y: number }>({ x: 0.22, y: 0.25 });
+
+  const updateConfig = useCallback(
+    (patch: Partial<StickerConfig>) => {
+      setConfig((prev) => {
+        setPast((p) => [...p.slice(-24), prev]);
+        setFuture([]);
+        return { ...prev, ...patch };
+      });
+      if (patch.text !== undefined) {
+        setPreviewText(patch.text);
+      }
+    },
+    [setPreviewText]
+  );
+
+  const undo = useCallback(() => {
+    setPast((p) => {
+      if (p.length === 0) return p;
+      const previous = p[p.length - 1];
+      setConfig((cur) => {
+        setFuture((f) => [cur, ...f.slice(0, 24)]);
+        return previous;
+      });
+      return p.slice(0, -1);
+    });
+  }, []);
+
+  const redo = useCallback(() => {
+    setFuture((f) => {
+      if (f.length === 0) return f;
+      const next = f[0];
+      setConfig((cur) => {
+        setPast((p) => [...p.slice(-24), cur]);
+        return next;
+      });
+      return f.slice(1);
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenPanel(null);
+        setPresetMenuOpen(false);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
+      ) {
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [undo, redo]);
+
+  const handleSaveToTray = () => {
+    const dataUrl = renderThumbnailDataUrl(
+      config,
+      lightRef.current.x,
+      lightRef.current.y
+    );
+    addToTray({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: `${preset.name} / ${config.text.slice(0, 14)}`,
+      presetId: preset.id,
+      text: config.text,
+      config,
+      dataUrl,
+      createdAt: Date.now(),
+    });
+    pushToast("Saved to tray");
+  };
+
+  const handleCopyQuick = async () => {
+    try {
+      const ok = await copyPngToClipboard(
+        config,
+        lightRef.current.x,
+        lightRef.current.y
+      );
+      if (ok) pushToast("Copied PNG");
+      else setExportOpen(true);
+    } catch {
+      setExportOpen(true);
+    }
+  };
+
+  const handleShareRemix = async () => {
+    const encoded = encodeConfigToParam(config);
+    const url = `${window.location.origin}/studio/${preset.slug}?r=${encoded}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      pushToast("Copied remix link");
+    } catch {
+      pushToast("Copy URL to share");
+    }
+  };
+
+  const navigateWithTransition = (href: string) => {
+    setPresetMenuOpen(false);
+    runViewTransition(() => router.push(href));
+  };
+
+  const togglePanel = (panel: Exclude<DockPanel, null>) => {
+    setPresetMenuOpen(false);
+    setOpenPanel((cur) => (cur === panel ? null : panel));
+  };
+
+  return (
+    <div className="relative flex flex-1 flex-col min-h-[calc(100vh-56px)] overflow-hidden">
+      {/* 100% Full-Bleed Live WebGL2 Canvas */}
+      <StudioCanvas
+        config={config}
+        backdrop={backdrop}
+        lightRef={lightRef}
+        dockOpen={openPanel !== null}
+        onStageClick={() => {
+          setOpenPanel(null);
+          setPresetMenuOpen(false);
+        }}
+      />
+
+      {/* Floating Top-Left: Back + Visual Preset Switcher (Zero Native Select) */}
+      <div className="fixed top-18 left-4 sm:left-6 z-30 flex items-center gap-2">
+        <div className="titanium-dock flex items-center rounded-[10px] p-1">
+          <Link
+            href="/"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey) return;
+              e.preventDefault();
+              navigateWithTransition("/");
+            }}
+            aria-label="Back to styles"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-pewter hover:bg-steel-hover hover:text-alloy"
+          >
+            <GuidanceIcon name="right-arrow" size={16} />
+          </Link>
+
+          <span className="mx-1 h-4 w-[1px] bg-hairline" />
+
+          <button
+            type="button"
+            onClick={() => {
+              setOpenPanel(null);
+              setPresetMenuOpen((v) => !v);
+            }}
+            className="press-btn flex h-8 items-center gap-2 rounded-[7px] px-2.5 text-[13px] font-medium text-alloy hover:bg-steel-hover"
+          >
+            <span>{preset.name}</span>
+            <GuidanceIcon
+              name="down-arrow"
+              size={13}
+              className={`text-pewter transition-transform duration-150 ${
+                presetMenuOpen ? "rotate-180 text-cobalt" : ""
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Preset Switcher Popover */}
+        <AnimatePresence>
+          {presetMenuOpen ? (
+            <motion.div
+              initial={{ opacity: 0, y: -6, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.97 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute top-12 left-0 w-[260px] max-h-[60vh] overflow-y-auto titanium-dock rounded-[12px] p-1.5"
+            >
+              {STYLE_PRESETS.map((p) => {
+                const active = p.slug === preset.slug;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => navigateWithTransition(`/studio/${p.slug}`)}
+                    className={`press-btn flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-[13px] ${
+                      active
+                        ? "bg-cobalt-soft text-alloy font-medium"
+                        : "text-pewter hover:bg-steel-hover hover:text-alloy"
+                    }`}
+                  >
+                    <span>{p.name}</span>
+                    {active ? (
+                      <span className="h-1.5 w-1.5 rounded-full bg-cobalt" />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+
+      {/* Floating Top-Right: History, Share, Copy & Cobalt Export */}
+      <div className="fixed top-18 right-4 sm:right-6 z-30 flex items-center gap-2">
+        <div className="titanium-dock hidden sm:flex items-center rounded-[10px] p-1">
+          <button
+            type="button"
+            onClick={undo}
+            disabled={past.length === 0}
+            aria-label="Undo"
+            title="Undo (Ctrl+Z)"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-alloy hover:bg-steel-hover disabled:opacity-30"
+          >
+            <GuidanceIcon name="left-angle-arrow" size={15} className="-scale-x-100" />
+          </button>
+          <button
+            type="button"
+            onClick={redo}
+            disabled={future.length === 0}
+            aria-label="Redo"
+            title="Redo (Ctrl+Shift+Z)"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-alloy hover:bg-steel-hover disabled:opacity-30"
+          >
+            <GuidanceIcon name="left-angle-arrow" size={15} />
+          </button>
+          <span className="mx-1 h-4 w-[1px] bg-hairline" />
+          <button
+            type="button"
+            onClick={handleShareRemix}
+            aria-label="Copy share link"
+            title="Share remix link"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-pewter hover:bg-steel-hover hover:text-alloy"
+          >
+            <GuidanceIcon name="share" size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyQuick}
+            aria-label="Copy PNG"
+            title="Copy transparent PNG"
+            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-pewter hover:bg-steel-hover hover:text-alloy"
+          >
+            <GuidanceIcon name="send" size={15} />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setOpenPanel(null);
+            setExportOpen(true);
+          }}
+          className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-cobalt hover:bg-cobalt-hover px-4 text-[13px] font-semibold text-white shadow-lg shadow-cobalt/25"
+        >
+          <GuidanceIcon name="down-arrow" size={15} />
+          <span>Export</span>
+        </button>
+      </div>
+
+      {/* Floating Popover Above Bottom Command Dock */}
+      <div className="fixed inset-x-0 bottom-22 z-30 flex justify-center px-4 pointer-events-none">
+        <AnimatePresence mode="wait">
+          {openPanel ? (
+            <motion.div
+              key={openPanel}
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.97 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-auto titanium-dock w-full max-w-[540px] max-h-[54vh] overflow-y-auto rounded-[14px] p-4 sm:p-5"
+            >
+              {/* TEXT & VISUAL FONT SPECIMEN PICKER */}
+              {openPanel === "text" ? (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <textarea
+                      aria-label="Sticker text"
+                      rows={1}
+                      value={config.text}
+                      onChange={(e) => updateConfig({ text: e.target.value })}
+                      placeholder="Type sticker text..."
+                      className="flex-1 resize-none rounded-[8px] border border-hairline bg-titanium px-3 py-2 text-[15px] font-medium text-alloy placeholder:text-pewter/50 focus:border-cobalt focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      aria-pressed={config.uppercase}
+                      onClick={() =>
+                        updateConfig({ uppercase: !config.uppercase })
+                      }
+                      className={`press-btn h-10 rounded-[8px] px-3 font-mono text-[11px] font-medium ${
+                        config.uppercase
+                          ? "bg-cobalt text-white"
+                          : "bg-titanium text-pewter hover:text-alloy"
+                      }`}
+                    >
+                      CAPS
+                    </button>
+                  </div>
+
+                  {/* Visual Font Specimen Picker (No Native Select) */}
+                  <div className="space-y-2">
+                    <span className="block text-[12px] text-pewter">Font</span>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[168px] overflow-y-auto pr-1">
+                      {CURATED_FONTS.map((font) => {
+                        const active = config.fontFamily === font.family;
+                        return (
+                          <button
+                            key={font.id}
+                            type="button"
+                            onClick={() =>
+                              updateConfig({
+                                fontFamily: font.family,
+                                fontWeight: font.weights[0],
+                              })
+                            }
+                            style={{ fontFamily: `"${font.family}", sans-serif` }}
+                            className={`press-btn truncate rounded-[8px] px-2.5 py-2 text-left text-[14px] transition-colors duration-150 ${
+                              active
+                                ? "bg-cobalt text-white"
+                                : "bg-titanium text-alloy hover:bg-steel-hover"
+                            }`}
+                          >
+                            {font.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Clean 6-Option Warp Row */}
+                  <div className="space-y-2">
+                    <span className="block text-[12px] text-pewter">Warp</span>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                      {WARPS.map((w) => {
+                        const active = config.warp === w.id;
+                        return (
+                          <button
+                            key={w.id}
+                            type="button"
+                            onClick={() =>
+                              updateConfig({
+                                warp: w.id,
+                                warpStrength:
+                                  w.id === "none"
+                                    ? 0
+                                    : Math.max(24, config.warpStrength),
+                              })
+                            }
+                            className={`press-btn rounded-[7px] py-1.5 text-[12px] font-medium ${
+                              active
+                                ? "bg-cobalt text-white"
+                                : "bg-titanium text-pewter hover:text-alloy"
+                            }`}
+                          >
+                            {w.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-5 gap-y-3 pt-1">
+                    {config.warp !== "none" ? (
+                      <TactileSlider
+                        label="Warp amount"
+                        value={config.warpStrength}
+                        min={0}
+                        max={100}
+                        unit="%"
+                        onChange={(v) => updateConfig({ warpStrength: v })}
+                      />
+                    ) : null}
+                    <TactileSlider
+                      label="Spacing"
+                      value={config.letterSpacing}
+                      min={-12}
+                      max={24}
+                      unit="px"
+                      onChange={(v) => updateConfig({ letterSpacing: v })}
+                    />
+                    <TactileSlider
+                      label="Width"
+                      value={config.scaleX}
+                      min={0.65}
+                      max={1.7}
+                      step={0.05}
+                      unit="x"
+                      onChange={(v) => updateConfig({ scaleX: v })}
+                    />
+                    <TactileSlider
+                      label="Slant"
+                      value={config.skewX}
+                      min={-24}
+                      max={24}
+                      unit="deg"
+                      onChange={(v) => updateConfig({ skewX: v })}
+                    />
+                    <TactileSlider
+                      label="Rotation"
+                      value={config.rotation}
+                      min={-18}
+                      max={18}
+                      unit="deg"
+                      onChange={(v) => updateConfig({ rotation: v })}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {/* STYLE / SHADER / COLOR / TEXTURE */}
+              {openPanel === "style" ? (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <span className="block text-[12px] text-pewter">Fill</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {MATERIALS.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => updateConfig({ material: m.id })}
+                          className={`press-btn rounded-[7px] px-3 py-1.5 text-[12px] font-medium ${
+                            config.material === m.id
+                              ? "bg-cobalt text-white"
+                              : "bg-titanium text-pewter hover:text-alloy"
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 border-t border-hairline pt-3.5">
+                    <ColorStrip
+                      label="Fill"
+                      value={config.fillColor}
+                      onChange={(v) => updateConfig({ fillColor: v })}
+                    />
+                    {config.material !== "solid" ? (
+                      <ColorStrip
+                        label="Fill 2"
+                        value={config.fillColor2}
+                        onChange={(v) => updateConfig({ fillColor2: v })}
+                      />
+                    ) : null}
+                    {config.outlineWidth > 0 ? (
+                      <ColorStrip
+                        label="Outline"
+                        value={config.outlineColor}
+                        onChange={(v) => updateConfig({ outlineColor: v })}
+                      />
+                    ) : null}
+                    {config.extrudeDepth > 0 ? (
+                      <ColorStrip
+                        label="Shadow"
+                        value={config.extrudeColor}
+                        onChange={(v) => updateConfig({ extrudeColor: v })}
+                      />
+                    ) : null}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-4 border-t border-hairline pt-3.5">
+                    <TactileSlider
+                      label="Outline"
+                      value={config.outlineWidth}
+                      min={0}
+                      max={28}
+                      unit="px"
+                      onChange={(v) => updateConfig({ outlineWidth: v })}
+                    />
+                    <TactileSlider
+                      label="3D depth"
+                      value={config.extrudeDepth}
+                      min={0}
+                      max={34}
+                      unit="px"
+                      onChange={(v) => updateConfig({ extrudeDepth: v })}
+                    />
+                    <TactileSlider
+                      label="Gloss"
+                      value={config.chromeGloss}
+                      min={0}
+                      max={100}
+                      unit="%"
+                      onChange={(v) => updateConfig({ chromeGloss: v })}
+                    />
+                  </div>
+
+                  <div className="space-y-2.5 border-t border-hairline pt-3.5">
+                    <span className="block text-[12px] text-pewter">
+                      Texture
+                    </span>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {GRITS.map((g) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() =>
+                            updateConfig({
+                              grit: g.id,
+                              gritIntensity:
+                                g.id === "none"
+                                  ? 0
+                                  : Math.max(30, config.gritIntensity),
+                            })
+                          }
+                          className={`press-btn rounded-[7px] py-1.5 text-[12px] font-medium ${
+                            config.grit === g.id
+                              ? "bg-cobalt text-white"
+                              : "bg-titanium text-pewter hover:text-alloy"
+                          }`}
+                        >
+                          {g.label}
+                        </button>
+                      ))}
+                    </div>
+                    {config.grit !== "none" ? (
+                      <TactileSlider
+                        label="Intensity"
+                        value={config.gritIntensity}
+                        min={0}
+                        max={100}
+                        unit="%"
+                        onChange={(v) => updateConfig({ gritIntensity: v })}
+                      />
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* FINISH / SUBSTRATE / BORDER */}
+              {openPanel === "finish" ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {SUBSTRATES.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => updateConfig({ substrate: sub.id })}
+                        className={`press-btn rounded-[8px] py-2 text-[12px] font-medium ${
+                          config.substrate === sub.id
+                            ? "bg-cobalt text-white"
+                            : "bg-titanium text-pewter hover:text-alloy"
+                        }`}
+                      >
+                        {sub.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {config.substrate === "diecut" ||
+                  config.substrate === "holo" ? (
+                    <div className="space-y-4 border-t border-hairline pt-3.5">
+                      <TactileSlider
+                        label="Border width"
+                        value={config.dieCutWidth}
+                        min={6}
+                        max={44}
+                        unit="px"
+                        onChange={(v) => updateConfig({ dieCutWidth: v })}
+                      />
+                      <ColorStrip
+                        label="Border"
+                        value={config.dieCutColor}
+                        onChange={(v) => updateConfig({ dieCutColor: v })}
+                      />
+                    </div>
+                  ) : null}
+
+                  {config.substrate === "label228" ||
+                  config.substrate === "eggshell" ? (
+                    <div className="space-y-3.5 border-t border-hairline pt-3.5">
+                      <input
+                        aria-label="Label header text"
+                        type="text"
+                        maxLength={24}
+                        value={config.labelTopText}
+                        onChange={(e) =>
+                          updateConfig({ labelTopText: e.target.value })
+                        }
+                        className="h-9 w-full rounded-[8px] border border-hairline bg-titanium px-3 font-mono text-[12px] text-alloy focus:border-cobalt focus:outline-none"
+                      />
+                      <ColorStrip
+                        label="Header"
+                        value={config.labelAccentColor}
+                        onChange={(v) => updateConfig({ labelAccentColor: v })}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* GRAPHIC ACCENTS */}
+              {openPanel === "accents" ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {ORNAMENTS.map((orn) => (
+                      <button
+                        key={orn.id}
+                        type="button"
+                        onClick={() => updateConfig({ ornament: orn.id })}
+                        className={`press-btn rounded-[8px] py-2 text-[12px] font-medium ${
+                          config.ornament === orn.id
+                            ? "bg-cobalt text-white"
+                            : "bg-titanium text-pewter hover:text-alloy"
+                        }`}
+                      >
+                        {orn.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {config.ornament !== "none" ? (
+                    <div className="border-t border-hairline pt-3.5">
+                      <ColorStrip
+                        label="Accent"
+                        value={config.ornamentColor}
+                        onChange={(v) => updateConfig({ ornamentColor: v })}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* PREVIEW SURFACE */}
+              {openPanel === "surface" ? (
+                <div className="grid grid-cols-4 gap-2">
+                  {BACKDROPS.map((bd) => {
+                    const active = backdrop === bd.id;
+                    return (
+                      <button
+                        key={bd.id}
+                        type="button"
+                        onClick={() => setBackdrop(bd.id)}
+                        className={`press-btn flex flex-col items-center gap-2 rounded-[10px] p-2.5 ${
+                          active
+                            ? "bg-cobalt-soft ring-1 ring-cobalt text-alloy"
+                            : "bg-titanium text-pewter hover:text-alloy"
+                        }`}
+                      >
+                        <span
+                          style={{ backgroundColor: bd.swatch }}
+                          className="h-8 w-full rounded-[6px] border border-white/15"
+                        />
+                        <span className="text-[12px] font-medium">
+                          {bd.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {/* LOCAL TRAY */}
+              {openPanel === "tray" ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] font-medium text-alloy">
+                      Saved slaps ({tray.length})
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleSaveToTray}
+                        className="press-btn inline-flex items-center gap-1.5 rounded-[8px] bg-cobalt px-3 py-1.5 text-[12px] font-medium text-white hover:bg-cobalt-hover"
+                      >
+                        <GuidanceIcon name="more-add-plus" size={14} />
+                        <span>Save current</span>
+                      </button>
+                      {tray.length > 0 ? (
+                        <Link
+                          href="/tools/sheet"
+                          onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey) return;
+                            e.preventDefault();
+                            navigateWithTransition("/tools/sheet");
+                          }}
+                          className="press-btn inline-flex items-center gap-1.5 rounded-[8px] bg-titanium px-3 py-1.5 text-[12px] font-medium text-alloy hover:bg-steel-hover"
+                        >
+                          <GuidanceIcon name="printer" size={14} />
+                          <span>Print Sheet</span>
+                        </Link>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {tray.length === 0 ? (
+                    <p className="py-3 text-center text-[12px] text-pewter">
+                      No slaps saved yet. Save one to build a printable sheet.
+                    </p>
+                  ) : (
+                    <div className="snap-rail flex items-center gap-2 pb-1">
+                      {tray.map((item) => (
+                        <div
+                          key={item.id}
+                          className="group relative flex h-16 w-24 shrink-0 items-center justify-center rounded-[8px] bg-titanium p-1.5"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfig(item.config);
+                              pushToast("Loaded", item.text);
+                            }}
+                            className="flex h-full w-full items-center justify-center"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={item.dataUrl}
+                              alt={item.text}
+                              className="max-h-full max-w-full object-contain"
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeFromTray(item.id)}
+                            aria-label={`Remove ${item.text}`}
+                            className="absolute top-1 right-1 rounded-[4px] bg-titanium/90 p-0.5 text-pewter opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-alloy transition-opacity duration-150"
+                          >
+                            <GuidanceIcon name="bin" size={11} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+
+      {/* Floating Bottom Command Dock (Streamline Guidance 1px Icons) */}
+      <div className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4 pointer-events-none">
+        <nav
+          aria-label="Studio tools"
+          className="pointer-events-auto titanium-dock flex items-center gap-1 rounded-[14px] p-1.5"
+        >
+          {DOCK_ITEMS.map((item) => {
+            const active = openPanel === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-expanded={active}
+                onClick={() => togglePanel(item.id)}
+                className={`press-btn relative flex items-center gap-2 rounded-[10px] px-3 sm:px-3.5 py-2 text-[12px] font-medium transition-colors duration-150 ${
+                  active
+                    ? "bg-cobalt text-white"
+                    : "text-pewter hover:bg-steel-hover hover:text-alloy"
+                }`}
+              >
+                <GuidanceIcon name={item.icon} size={17} />
+                <span className="hidden sm:inline">{item.label}</span>
+                {item.id === "tray" && tray.length > 0 && !active ? (
+                  <span className="font-mono text-[10px] text-cobalt">
+                    {tray.length}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <ExportDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        config={config}
+        lightRef={lightRef}
+        onSaveToTray={handleSaveToTray}
+      />
+    </div>
+  );
+}

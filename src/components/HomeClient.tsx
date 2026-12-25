@@ -1,0 +1,135 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { motion } from "motion/react";
+import {
+  CATEGORY_META,
+  SAMPLE_WORDS,
+  STYLE_PRESETS,
+} from "@/presets/catalog";
+import type { StyleCategory } from "@/presets/types";
+import { useSlapStore } from "@/store/useSlapStore";
+import { SpecimenCard } from "./SpecimenCard";
+import { GuidanceIcon } from "./GuidanceIcon";
+import { Footer } from "./Footer";
+
+export function HomeClient() {
+  const previewText = useSlapStore((s) => s.previewText);
+  const setPreviewText = useSlapStore((s) => s.setPreviewText);
+
+  const [category, setCategory] = useState<StyleCategory | "all">("all");
+  const [sampleIdx, setSampleIdx] = useState(0);
+
+  const filteredPresets = useMemo(() => {
+    if (category === "all") return STYLE_PRESETS;
+    return STYLE_PRESETS.filter((p) => p.category === category);
+  }, [category]);
+
+  const handleShuffle = () => {
+    const next = (sampleIdx + 1) % SAMPLE_WORDS.length;
+    setSampleIdx(next);
+    setPreviewText(SAMPLE_WORDS[next]);
+  };
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="mx-auto w-full max-w-[1480px] flex-1 px-5 sm:px-8">
+        {/* Monumental Direct-Edit Dirtyline Hero */}
+        <section className="pt-8 sm:pt-11 pb-6">
+          <div className="group relative flex items-end justify-between gap-4 border-b border-hairline focus-within:border-cobalt pb-3 transition-colors duration-200">
+            <label htmlFor="live-specimen-input" className="sr-only">
+              Type text to preview all sticker styles live
+            </label>
+            <input
+              id="live-specimen-input"
+              type="text"
+              value={previewText}
+              onChange={(e) => setPreviewText(e.target.value)}
+              maxLength={24}
+              placeholder="type your tag..."
+              className="w-full bg-transparent py-2 font-display text-[44px] sm:text-[64px] lg:text-[78px] leading-[1.18] tracking-[-0.02em] text-alloy placeholder:text-pewter/35 focus:outline-none focus-visible:outline-none"
+            />
+
+            <div className="flex shrink-0 items-center gap-1.5 pb-1">
+              {previewText.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setPreviewText("")}
+                  aria-label="Clear text"
+                  className="press-btn flex h-9 w-9 items-center justify-center rounded-[8px] text-pewter hover:bg-steel hover:text-alloy"
+                >
+                  <GuidanceIcon name="remove-x-cross" size={16} />
+                </button>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={handleShuffle}
+                aria-label="Shuffle sample word"
+                className="press-btn inline-flex h-9 items-center gap-2 rounded-[8px] bg-steel px-3.5 text-[13px] font-medium text-alloy hover:bg-cobalt hover:text-white"
+              >
+                <GuidanceIcon name="recycling" size={16} />
+                <span className="hidden sm:inline">Shuffle</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Clean Editorial Category Navigation */}
+          <div
+            role="tablist"
+            aria-label="Filter sticker styles"
+            className="snap-rail mt-5 flex items-center gap-6 sm:gap-8"
+          >
+            {CATEGORY_META.map((cat) => {
+              const active = category === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => setCategory(cat.id)}
+                  className={`relative shrink-0 pb-2.5 text-[13px] font-medium transition-colors duration-150 ${
+                    active ? "text-alloy" : "text-pewter hover:text-alloy"
+                  }`}
+                >
+                  <span>{cat.label}</span>
+                  {active ? (
+                    <motion.span
+                      layoutId="home-cat-bar"
+                      transition={{
+                        duration: 0.22,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      className="absolute inset-x-0 bottom-0 h-[2px] bg-cobalt"
+                    />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Borderless Floating Sticker Wall */}
+        <section aria-label="Sticker styles" className="mt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {filteredPresets.map((preset, index) => {
+              const featured =
+                category === "all" && (index === 0 || index === 15);
+              return (
+                <SpecimenCard
+                  key={preset.id}
+                  preset={preset}
+                  liveText={previewText}
+                  featured={featured}
+                />
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      <Footer />
+    </div>
+  );
+}
