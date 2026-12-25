@@ -150,7 +150,13 @@ export function drawLabel228Substrate(
   const cardH = height - padY * 2;
   const radius = Math.round(Math.min(cardW, cardH) * 0.032);
   const accent = config.labelAccentColor || "#DF2927";
-  const topTitle = (config.labelTopText || "PRIORITY SLAP 228").toUpperCase();
+  const topTitle = (config.labelTopText ?? "PRIORITY SLAP 228").toUpperCase();
+  const codeText = (config.labelCodeText ?? "LABEL 228").toUpperCase();
+  const fromText = config.labelFromText ?? "FROM:";
+  const toText = config.labelToText ?? "TO:";
+  const footerText = (
+    config.labelFooterText ?? "PRIORITY LABEL 228"
+  ).toUpperCase();
 
   ctx.save();
 
@@ -191,48 +197,70 @@ export function drawLabel228Substrate(
 
   // Header typography (left banner clamped cleanly so it never collides with serial stamp)
   ctx.fillStyle = "#FAF8F3";
-  ctx.font = `900 ${Math.round(headerH * 0.39)}px "Archivo", "Arial Black", sans-serif`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(
-    topTitle,
-    innerX + innerW * 0.032,
-    innerY + headerH * 0.44,
-    innerW * 0.58
-  );
+  if (topTitle.trim().length > 0) {
+    ctx.font = `900 ${Math.round(headerH * 0.39)}px "Archivo", "Arial Black", sans-serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      topTitle,
+      innerX + innerW * 0.032,
+      innerY + headerH * 0.44,
+      codeText.trim().length > 0 ? innerW * 0.58 : innerW * 0.92
+    );
+  }
 
   // Right postal form code
-  ctx.font = `600 ${Math.round(headerH * 0.19)}px "IBM Plex Mono", monospace`;
-  ctx.textAlign = "right";
-  ctx.fillText(
-    "LABEL 228",
-    innerX + innerW * 0.968,
-    innerY + headerH * 0.44,
-    innerW * 0.34
-  );
+  if (codeText.trim().length > 0) {
+    ctx.font = `600 ${Math.round(headerH * 0.19)}px "IBM Plex Mono", monospace`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      codeText,
+      innerX + innerW * 0.968,
+      innerY + headerH * 0.44,
+      innerW * 0.34
+    );
+  }
 
   // Crisp inner postal frame border
   ctx.strokeStyle = accent;
   ctx.lineWidth = Math.max(3, Math.round(cardW * 0.005));
   ctx.strokeRect(innerX, innerY, innerW, innerH);
 
-  // Clean blank TO / FROM ruling lines in upper-left of writing zone
+  // Clean customizable FROM / TO lines in upper-left of writing zone
   const writeTop = innerY + headerH + innerH * 0.04;
-  ctx.fillStyle = "rgba(17, 17, 19, 0.42)";
+  ctx.fillStyle = "rgba(17, 17, 19, 0.52)";
   ctx.font = `600 ${Math.max(11, Math.round(cardH * 0.022))}px "IBM Plex Mono", monospace`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("FROM:", innerX + innerW * 0.035, writeTop);
-  ctx.fillText("TO:", innerX + innerW * 0.035, writeTop + cardH * 0.036);
+  if (fromText.trim().length > 0) {
+    ctx.fillText(fromText, innerX + innerW * 0.035, writeTop, innerW * 0.55);
+  }
+  if (toText.trim().length > 0) {
+    ctx.fillText(
+      toText,
+      innerX + innerW * 0.035,
+      writeTop + cardH * 0.036,
+      innerW * 0.55
+    );
+  }
 
-  // Faint horizontal ruling lines
+  // Faint horizontal ruling lines only when a prompt label ends with ":"
   ctx.strokeStyle = "rgba(17, 17, 19, 0.14)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(innerX + innerW * 0.12, writeTop + cardH * 0.026);
-  ctx.lineTo(innerX + innerW * 0.44, writeTop + cardH * 0.026);
-  ctx.moveTo(innerX + innerW * 0.09, writeTop + cardH * 0.062);
-  ctx.lineTo(innerX + innerW * 0.44, writeTop + cardH * 0.062);
+  if (fromText.trim().endsWith(":")) {
+    const labelW = ctx.measureText(fromText).width;
+    const startX = Math.min(innerX + innerW * 0.42, innerX + innerW * 0.035 + labelW + 8);
+    ctx.moveTo(startX, writeTop + cardH * 0.026);
+    ctx.lineTo(innerX + innerW * 0.44, writeTop + cardH * 0.026);
+  }
+  if (toText.trim().endsWith(":")) {
+    const labelW = ctx.measureText(toText).width;
+    const startX = Math.min(innerX + innerW * 0.42, innerX + innerW * 0.035 + labelW + 8);
+    ctx.moveTo(startX, writeTop + cardH * 0.062);
+    ctx.lineTo(innerX + innerW * 0.44, writeTop + cardH * 0.062);
+  }
   ctx.stroke();
 
   // Bottom thermal footer bar
@@ -244,11 +272,18 @@ export function drawLabel228Substrate(
   ctx.lineTo(innerX + innerW, footerY);
   ctx.stroke();
 
-  ctx.fillStyle = accent;
-  ctx.font = `700 ${Math.max(10, Math.round(cardH * 0.02))}px "IBM Plex Mono", monospace`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText("PRIORITY LABEL 228", innerX + innerW * 0.03, footerY + innerH * 0.044);
+  if (footerText.trim().length > 0) {
+    ctx.fillStyle = accent;
+    ctx.font = `700 ${Math.max(10, Math.round(cardH * 0.02))}px "IBM Plex Mono", monospace`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      footerText,
+      innerX + innerW * 0.03,
+      footerY + innerH * 0.044,
+      innerW * 0.66
+    );
+  }
 
   // Faux mini postal bars bottom-right
   const barX = innerX + innerW * 0.72;
@@ -280,7 +315,15 @@ export function drawEggshellSubstrate(
   const cardH = height - padY * 2;
   const radius = Math.round(Math.min(cardW, cardH) * 0.065);
   const accent = config.labelAccentColor || "#DF2927";
-  const topTitle = (config.labelTopText || "HELLO MY NAME IS").toUpperCase();
+  const rawTop = (config.labelTopText ?? "HELLO").toUpperCase();
+  const hasExplicitSub = config.labelSubText !== undefined;
+  let topWord = rawTop;
+  let subWords = hasExplicitSub ? (config.labelSubText ?? "").toUpperCase() : "";
+  if (!hasExplicitSub) {
+    const words = rawTop.split(" ").filter(Boolean);
+    topWord = words[0] || "";
+    subWords = words.slice(1).join(" ");
+  }
 
   ctx.save();
 
@@ -302,21 +345,34 @@ export function drawEggshellSubstrate(
   ctx.fillStyle = accent;
   ctx.fillRect(padX, padY, cardW, cardH);
 
-  // Large "HELLO" + "my name is" header text
+  // Customizable "HELLO" + "MY NAME IS" header text
   const headerH = Math.round(cardH * 0.27);
   ctx.fillStyle = "#FAF8F3";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  const words = topTitle.split(" ");
-  const topWord = words[0] || "HELLO";
-  const subWords = words.slice(1).join(" ") || "MY NAME IS";
+  const hasTop = topWord.trim().length > 0;
+  const hasSub = subWords.trim().length > 0;
 
-  ctx.font = `900 ${Math.round(headerH * 0.54)}px "Archivo", "Arial Black", sans-serif`;
-  ctx.fillText(topWord, padX + cardW / 2, padY + headerH * 0.42);
+  if (hasTop) {
+    ctx.font = `900 ${Math.round(headerH * (hasSub ? 0.54 : 0.62))}px "Archivo", "Arial Black", sans-serif`;
+    ctx.fillText(
+      topWord,
+      padX + cardW / 2,
+      padY + headerH * (hasSub ? 0.42 : 0.52),
+      cardW * 0.9
+    );
+  }
 
-  ctx.font = `700 ${Math.round(headerH * 0.22)}px "Archivo", sans-serif`;
-  ctx.fillText(subWords, padX + cardW / 2, padY + headerH * 0.8);
+  if (hasSub) {
+    ctx.font = `700 ${Math.round(headerH * 0.22)}px "Archivo", sans-serif`;
+    ctx.fillText(
+      subWords,
+      padX + cardW / 2,
+      padY + headerH * (hasTop ? 0.8 : 0.52),
+      cardW * 0.9
+    );
+  }
 
   // White matte writable belly
   const bellyInset = Math.round(cardW * 0.024);

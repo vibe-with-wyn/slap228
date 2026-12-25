@@ -78,9 +78,15 @@ export interface StickerConfig {
   dieCutWidth: number; // 0 to 44
   labelAccentColor: string;
   labelTopText: string;
+  labelSubText?: string;
+  labelCodeText?: string;
+  labelFromText?: string;
+  labelToText?: string;
+  labelFooterText?: string;
 
   ornament: OrnamentType;
   ornamentColor: string;
+  ornamentText?: string;
 
   grit: GritType;
   gritIntensity: number; // 0 to 100

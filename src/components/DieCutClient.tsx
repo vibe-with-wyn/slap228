@@ -60,6 +60,11 @@ export function DieCutClient() {
     dieCutWidth: 26,
     labelAccentColor: "#E32299",
     labelTopText: "PRIORITY SLAP 228",
+    labelSubText: "MY NAME IS",
+    labelCodeText: "LABEL 228",
+    labelFromText: "FROM:",
+    labelToText: "TO:",
+    labelFooterText: "PRIORITY LABEL 228",
     grit: "none",
     gritIntensity: 30,
     paddingScale: 0.72,
@@ -285,7 +290,20 @@ export function DieCutClient() {
                       <button
                         key={s.id}
                         type="button"
-                        onClick={() => setOpts((o) => ({ ...o, substrate: s.id }))}
+                        onClick={() =>
+                          setOpts((o) => ({
+                            ...o,
+                            substrate: s.id,
+                            labelTopText:
+                              s.id === "eggshell" &&
+                              o.labelTopText === "PRIORITY SLAP 228"
+                                ? "HELLO"
+                                : s.id === "label228" &&
+                                  o.labelTopText === "HELLO"
+                                ? "PRIORITY SLAP 228"
+                                : o.labelTopText,
+                          }))
+                        }
                         className={`press-btn rounded-[8px] py-2 text-[12px] font-medium ${
                           opts.substrate === s.id
                             ? "bg-pink-228 text-white"
@@ -343,17 +361,130 @@ export function DieCutClient() {
                         </div>
                       </div>
                     </div>
+                  ) : opts.substrate === "label228" ? (
+                    <div className="grid grid-cols-2 gap-2 border-t border-hairline-dark pt-3.5">
+                      <label className="space-y-1">
+                        <span className="block text-[11px] text-ash-dark">
+                          Banner
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={28}
+                          value={opts.labelTopText}
+                          onChange={(e) =>
+                            setOpts((o) => ({
+                              ...o,
+                              labelTopText: e.target.value,
+                            }))
+                          }
+                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block text-[11px] text-ash-dark">
+                          Code
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={16}
+                          value={opts.labelCodeText}
+                          onChange={(e) =>
+                            setOpts((o) => ({
+                              ...o,
+                              labelCodeText: e.target.value,
+                            }))
+                          }
+                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block text-[11px] text-ash-dark">
+                          From
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={24}
+                          value={opts.labelFromText}
+                          onChange={(e) =>
+                            setOpts((o) => ({
+                              ...o,
+                              labelFromText: e.target.value,
+                            }))
+                          }
+                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block text-[11px] text-ash-dark">
+                          To
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={24}
+                          value={opts.labelToText}
+                          onChange={(e) =>
+                            setOpts((o) => ({
+                              ...o,
+                              labelToText: e.target.value,
+                            }))
+                          }
+                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
+                        />
+                      </label>
+                      <label className="col-span-2 space-y-1">
+                        <span className="block text-[11px] text-ash-dark">
+                          Footer
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={32}
+                          value={opts.labelFooterText}
+                          onChange={(e) =>
+                            setOpts((o) => ({
+                              ...o,
+                              labelFooterText: e.target.value,
+                            }))
+                          }
+                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
+                        />
+                      </label>
+                    </div>
                   ) : (
-                    <div className="border-t border-hairline-dark pt-3.5">
-                      <input
-                        aria-label="Label header text"
-                        type="text"
-                        value={opts.labelTopText}
-                        onChange={(e) =>
-                          setOpts((o) => ({ ...o, labelTopText: e.target.value }))
-                        }
-                        className="h-9 w-full rounded-[8px] border border-hairline-dark bg-spray px-3 font-mono text-[12px] text-wall focus:border-pink-vivid focus:outline-none"
-                      />
+                    <div className="grid grid-cols-2 gap-2 border-t border-hairline-dark pt-3.5">
+                      <label className="space-y-1">
+                        <span className="block text-[11px] text-ash-dark">
+                          Headline
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={20}
+                          value={opts.labelTopText}
+                          onChange={(e) =>
+                            setOpts((o) => ({
+                              ...o,
+                              labelTopText: e.target.value,
+                            }))
+                          }
+                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block text-[11px] text-ash-dark">
+                          Subtitle
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={28}
+                          value={opts.labelSubText}
+                          onChange={(e) =>
+                            setOpts((o) => ({
+                              ...o,
+                              labelSubText: e.target.value,
+                            }))
+                          }
+                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
+                        />
+                      </label>
                     </div>
                   )}
                 </div>

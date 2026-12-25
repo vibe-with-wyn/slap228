@@ -341,6 +341,150 @@ export function StudioClient({ preset }: StudioClientProps) {
     setOpenPanel((cur) => (cur === panel ? null : panel));
   };
 
+  const handleSubstrateChange = (sub: SubstrateType) => {
+    if (sub === "eggshell") {
+      updateConfig({
+        substrate: sub,
+        ...(config.labelSubText === undefined &&
+        config.labelTopText !== "HELLO"
+          ? { labelTopText: "HELLO", labelSubText: "MY NAME IS" }
+          : {}),
+      });
+      return;
+    }
+    if (sub === "label228") {
+      updateConfig({
+        substrate: sub,
+        ...(config.labelTopText === "HELLO"
+          ? { labelTopText: "PRIORITY SLAP 228" }
+          : {}),
+        labelCodeText: config.labelCodeText ?? "LABEL 228",
+        labelFromText: config.labelFromText ?? "FROM:",
+        labelToText: config.labelToText ?? "TO:",
+        labelFooterText: config.labelFooterText ?? "PRIORITY LABEL 228",
+      });
+      return;
+    }
+    updateConfig({ substrate: sub });
+  };
+
+  const renderLabelTextInputs = () => {
+    if (config.substrate === "label228") {
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Banner</span>
+            <input
+              type="text"
+              maxLength={28}
+              value={config.labelTopText}
+              onChange={(e) => updateConfig({ labelTopText: e.target.value })}
+              placeholder="PRIORITY SLAP 228"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Code</span>
+            <input
+              type="text"
+              maxLength={16}
+              value={config.labelCodeText ?? "LABEL 228"}
+              onChange={(e) => updateConfig({ labelCodeText: e.target.value })}
+              placeholder="LABEL 228"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">From</span>
+            <input
+              type="text"
+              maxLength={24}
+              value={config.labelFromText ?? "FROM:"}
+              onChange={(e) => updateConfig({ labelFromText: e.target.value })}
+              placeholder="FROM:"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">To</span>
+            <input
+              type="text"
+              maxLength={24}
+              value={config.labelToText ?? "TO:"}
+              onChange={(e) => updateConfig({ labelToText: e.target.value })}
+              placeholder="TO:"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <label className="col-span-2 space-y-1">
+            <span className="block text-[11px] text-ash-dark">Footer</span>
+            <input
+              type="text"
+              maxLength={32}
+              value={config.labelFooterText ?? "PRIORITY LABEL 228"}
+              onChange={(e) =>
+                updateConfig({ labelFooterText: e.target.value })
+              }
+              placeholder="PRIORITY LABEL 228"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+        </div>
+      );
+    }
+
+    if (config.substrate === "eggshell") {
+      const fallbackWords = config.labelTopText.split(" ").filter(Boolean);
+      const topVal =
+        config.labelSubText !== undefined
+          ? config.labelTopText
+          : fallbackWords[0] ?? "";
+      const subVal =
+        config.labelSubText !== undefined
+          ? config.labelSubText
+          : fallbackWords.slice(1).join(" ");
+
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Headline</span>
+            <input
+              type="text"
+              maxLength={20}
+              value={topVal}
+              onChange={(e) =>
+                updateConfig({
+                  labelTopText: e.target.value,
+                  labelSubText: subVal,
+                })
+              }
+              placeholder="HELLO"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Subtitle</span>
+            <input
+              type="text"
+              maxLength={28}
+              value={subVal}
+              onChange={(e) =>
+                updateConfig({
+                  labelTopText: topVal,
+                  labelSubText: e.target.value,
+                })
+              }
+              placeholder="MY NAME IS"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+        </div>
+      );
+    }
+
+    return null;
+  };
+
   return (
     <div className="relative flex flex-1 flex-col min-h-[calc(100vh-56px)] overflow-hidden">
       {/* 100% Full-Bleed Live WebGL2 Canvas */}
@@ -490,13 +634,13 @@ export function StudioClient({ preset }: StudioClientProps) {
               {/* TEXT & VISUAL FONT SPECIMEN PICKER */}
               {openPanel === "text" ? (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-start gap-2">
                     <textarea
                       aria-label="Sticker text"
-                      rows={1}
+                      rows={2}
                       value={config.text}
                       onChange={(e) => updateConfig({ text: e.target.value })}
-                      placeholder="Type sticker text..."
+                      placeholder="Type sticker text (Enter for new line)..."
                       className="flex-1 resize-none rounded-[8px] border border-hairline-dark bg-spray px-3 py-2 text-[15px] font-medium text-wall placeholder:text-ash-dark/50 focus:border-pink-vivid focus:outline-none"
                     />
                     <button
@@ -514,6 +658,39 @@ export function StudioClient({ preset }: StudioClientProps) {
                       CAPS
                     </button>
                   </div>
+
+                  {config.substrate === "label228" ||
+                  config.substrate === "eggshell" ? (
+                    <div className="space-y-2 border-t border-hairline-dark pt-3">
+                      <span className="block text-[12px] text-ash-dark">
+                        Card text
+                      </span>
+                      {renderLabelTextInputs()}
+                    </div>
+                  ) : null}
+
+                  {config.ornament === "barcode-stamp" ? (
+                    <div className="space-y-1.5 border-t border-hairline-dark pt-3">
+                      <label className="block space-y-1">
+                        <span className="block text-[12px] text-ash-dark">
+                          Barcode caption
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={44}
+                          value={
+                            config.ornamentText ??
+                            "SLAP-228 // PRESS EDITION // 300 DPI"
+                          }
+                          onChange={(e) =>
+                            updateConfig({ ornamentText: e.target.value })
+                          }
+                          placeholder="Leave blank for bars only"
+                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+                        />
+                      </label>
+                    </div>
+                  ) : null}
 
                   {/* Visual Font Specimen Picker */}
                   <div className="space-y-2">
@@ -754,7 +931,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                       <button
                         key={sub.id}
                         type="button"
-                        onClick={() => updateConfig({ substrate: sub.id })}
+                        onClick={() => handleSubstrateChange(sub.id)}
                         className={`press-btn rounded-[8px] py-2 text-[12px] font-medium ${
                           config.substrate === sub.id
                             ? "bg-pink-228 text-white"
@@ -788,16 +965,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                   {config.substrate === "label228" ||
                   config.substrate === "eggshell" ? (
                     <div className="space-y-3.5 border-t border-hairline-dark pt-3.5">
-                      <input
-                        aria-label="Label header text"
-                        type="text"
-                        maxLength={24}
-                        value={config.labelTopText}
-                        onChange={(e) =>
-                          updateConfig({ labelTopText: e.target.value })
-                        }
-                        className="h-9 w-full rounded-[8px] border border-hairline-dark bg-spray px-3 font-mono text-[12px] text-wall focus:border-pink-vivid focus:outline-none"
-                      />
+                      {renderLabelTextInputs()}
                       <ColorStrip
                         label="Header"
                         value={config.labelAccentColor}
@@ -827,6 +995,29 @@ export function StudioClient({ preset }: StudioClientProps) {
                       </button>
                     ))}
                   </div>
+
+                  {config.ornament === "barcode-stamp" ? (
+                    <div className="border-t border-hairline-dark pt-3.5">
+                      <label className="block space-y-1">
+                        <span className="block text-[11px] text-ash-dark">
+                          Barcode caption
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={44}
+                          value={
+                            config.ornamentText ??
+                            "SLAP-228 // PRESS EDITION // 300 DPI"
+                          }
+                          onChange={(e) =>
+                            updateConfig({ ornamentText: e.target.value })
+                          }
+                          placeholder="Leave blank for bars only"
+                          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+                        />
+                      </label>
+                    </div>
+                  ) : null}
 
                   {config.ornament !== "none" ? (
                     <div className="border-t border-hairline-dark pt-3.5">

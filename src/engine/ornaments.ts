@@ -55,7 +55,8 @@ export function drawOrnamentLayer(
   outlineColor: string,
   bbox: BBox,
   seedText: string,
-  layer: "back" | "front"
+  layer: "back" | "front",
+  ornamentText?: string
 ) {
   if (ornament === "none") return;
 
@@ -328,18 +329,24 @@ export function drawOrnamentLayer(
     }
     ctx.globalAlpha = 1;
   } else if (ornament === "barcode-stamp" && layer === "front") {
-    // Brutalist Neo-Tokyo barcode strip and registration marks below text
+    // Brutalist Neo-Tokyo barcode strip and customizable serial stamp below text
     const barW = Math.min(w * 0.78, 340);
     const barH = Math.max(22, s * 0.18);
     const bx = cx - barW / 2;
     const by = y + h + s * 0.16;
+    const caption = (
+      ornamentText ?? "SLAP-228 // PRESS EDITION // 300 DPI"
+    )
+      .trim()
+      .toUpperCase();
+    const boxH = caption.length > 0 ? barH + 26 : barH + 14;
 
     // Backing strip for legibility
     ctx.fillStyle = color === "#111113" ? "#F6F4EE" : "#111113";
-    ctx.fillRect(bx - 12, by - 8, barW + 24, barH + 26);
+    ctx.fillRect(bx - 12, by - 8, barW + 24, boxH);
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
-    ctx.strokeRect(bx - 12, by - 8, barW + 24, barH + 26);
+    ctx.strokeRect(bx - 12, by - 8, barW + 24, boxH);
 
     // Barcode vertical bars
     ctx.fillStyle = color;
@@ -352,11 +359,13 @@ export function drawOrnamentLayer(
       cur += bw + (rng() > 0.5 ? 4 : 2.5);
     }
 
-    // Technical stamp text
-    ctx.font = `600 ${Math.max(10, Math.round(s * 0.075))}px "IBM Plex Mono", monospace`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ctx.fillText("SLAP-228 // PRESS EDITION // 300 DPI", cx, by + barH + 4);
+    // Customizable technical stamp text
+    if (caption.length > 0) {
+      ctx.font = `600 ${Math.max(10, Math.round(s * 0.075))}px "IBM Plex Mono", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText(caption, cx, by + barH + 4, barW + 14);
+    }
 
     // Corner registration crosshairs
     const markSize = 10;

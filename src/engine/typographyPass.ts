@@ -552,7 +552,8 @@ export function renderTypographyPass(
     config.outlineColor,
     bbox,
     config.text,
-    "back"
+    "back",
+    config.ornamentText
   );
 
   if (config.material === "ransom") {
@@ -628,7 +629,8 @@ export function renderTypographyPass(
     config.outlineColor,
     bbox,
     config.text,
-    "front"
+    "front",
+    config.ornamentText
   );
 
   artCtx.restore();

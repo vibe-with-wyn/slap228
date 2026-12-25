@@ -14,6 +14,11 @@ export interface DieCutImageOptions {
   dieCutWidth: number;
   labelAccentColor: string;
   labelTopText: string;
+  labelSubText: string;
+  labelCodeText: string;
+  labelFromText: string;
+  labelToText: string;
+  labelFooterText: string;
   grit: GritType;
   gritIntensity: number;
   paddingScale: number;
@@ -98,6 +103,11 @@ export function buildDieCutImagePass(
     dieCutWidth: opts.dieCutWidth,
     labelAccentColor: opts.labelAccentColor,
     labelTopText: opts.labelTopText,
+    labelSubText: opts.labelSubText,
+    labelCodeText: opts.labelCodeText,
+    labelFromText: opts.labelFromText,
+    labelToText: opts.labelToText,
+    labelFooterText: opts.labelFooterText,
     ornament: "none",
     ornamentColor: "#111113",
     grit: opts.grit,
