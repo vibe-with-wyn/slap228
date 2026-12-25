@@ -1,24 +1,33 @@
 # Slap228
 
-Zero-account browser typography and sticker studio for hip-hop, graffiti, gothic, Y2K chrome, handwritten, and streetwear slaps.
+A browser sticker press for tags, throw-ups, chrome type, and 228 slaps.
 
-## Features
-- 16 curated street-culture typography presets with live preview wall
-- Client-side WebGL2 shader pipeline (liquid chrome, metallic gold, holographic foil, xerox, halftone, VHS glitch)
-- Smooth rounded die-cut vinyl contours, Label 228, and Eggshell substrates
-- Full-bleed Studio with floating command dock, visual font specimen picker, undo/redo, and remix URL sharing
-- Die-Cut Upload tool (`/tools/diecut`) and printable A4 / Letter / 4x6 PDF Sheet Packager (`/tools/sheet`)
-- 100% client-side exports: 300 DPI PNG, clipboard PNG copy, 512x512 WebP, SVG, and PDF
+## Why I built this
 
-## Development
+Honestly? I was bored, and most sticker and graffiti generators online are kind of embarrassing.
 
-```bash
-npm install
-npm run dev
-```
+Half of them give you three stiff "urban" fonts from 2006 that look like a gas station energy drink, slap a giant watermark over your word, and then beg you to make an account just to download one PNG. Meanwhile, anyone who has ever racked a stack of free USPS Label 228s, dug through 90s rap bootlegs, or messed with Y2K chrome flyers knows what real slaps are supposed to look like.
 
-Open `http://localhost:3000`.
+I kept running into those gaps, so I threw Slap228 together. Type your tag, pick a lane, mess with the foil, chrome, or grit until it sits right, and leave with a print-ready file. No login wall, no watermark, and nothing gets sent to somebody else's server.
+
+## What it does
+
+Open the front page, type your word once, and watch it render across 16 street-culture styles at the same time: bubble throw-ups, wet wildstyle drips, mop handstyles on a 4x6 Label 228, 90s bootleg gold bling, West Coast blackletter with barbed wire, metal spikes, cybersigil chrome, Y2K liquid chrome, holo 3D bubbles, acid VHS glitch, eggshell "Hello My Name Is" slaps, skate punk scratch, punk zine ransom blocks, 70s puff, varsity block, and Neo-Tokyo brutalist slabs.
+
+Click any style to jump into the studio. The chrome, metallic gold, holo foil, xerox toner, halftone, and VHS glitch run in real WebGL2 right on your machine, so the light actually shifts across the metal when you move your cursor. Every word on the sticker is editable too: the main tag, Label 228 banner, code, From/To lines, footer, Eggshell headline and subtitle, and barcode captions. Clear any field if you want it stripped back.
+
+If you already have your own artwork, drop a PNG, WebP, or SVG into the Die-Cut page (`/tools/diecut`) to wrap it in a smooth vinyl cutline, holo foil, or a 228 card. When you want to print a whole batch, stash slaps in your local browser tray and pack them onto A4, Letter, or 4x6 thermal 228 PDF sheets (`/tools/sheet`) with optional cut guides.
+
+When you're done, copy a transparent PNG straight to your clipboard for IG Stories or Discord, download a 300 DPI print-ready PNG, grab a 512x512 WebP for Telegram or WhatsApp, export an SVG wrapper for Cricut or Silhouette, or copy a remix URL that packs your whole setup into the link.
+
+## Setup and instructions
+
+If you want to run it locally, check the scripts, or look through how the project is put together, all the actual setup instructions live in [SETUP.md](./SETUP.md).
 
 ## Credits
-- UI Icons: Streamline Guidance (CC BY 4.0) via `@iconify-json/guidance`
-- UI Display Typeface: Dirtyline 36daysoftype 2022 (`public/fonts/DIRTYLINE_LICENSE.txt`)
+
+- UI icons: [Streamline Guidance](https://www.streamlinehq.com/icons/guidance) (CC BY 4.0)
+- UI display font: Dirtyline 36daysoftype 2022 (`public/fonts/DIRTYLINE_LICENSE.txt`)
+- Sticker typefaces: loaded on demand from Google Fonts
+
+Stay up.
