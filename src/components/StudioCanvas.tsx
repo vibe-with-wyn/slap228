@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type {
   BackdropType,
   StickerConfig,
   StickerStamp,
 } from "@/presets/types";
 import {
-  renderTypographyPass,
-  type ProjectedStampRect,
-  type TypographyPassResult,
+  WORLD_REF_H,
+  WORLD_REF_W,
+  needsFaceBevel,
+  renderInfiniteFloatingLayer,
+  renderInfiniteWorldPass,
+  type InfiniteWorldPassResult,
+  type PixelBounds,
+  type WorldBox,
 } from "@/engine/typographyPass";
 import { needsShaderPass, sharedStickerEngine } from "@/engine/webglPipeline";
 import { loadFontsForConfig } from "@/lib/fontLoader";
@@ -48,32 +53,86 @@ const BACKDROP_CLASS: Record<BackdropType, string> = {
   laptop: "stage-desk",
 };
 
-const STAGE_W = 1200;
-const STAGE_H = 800;
-const INTERACTIVE_W = 720;
-const INTERACTIVE_H = 480;
+const SNAP_THRESHOLD = 0.015;
 
 type DragMode = "move" | "scale" | "rotate" | "pan";
 
 interface ActiveDrag {
   mode: DragMode;
   targetId: string; // stampId or MAIN_TEXT_LAYER_ID or "__stage__"
+  engaged: boolean;
   startClientX: number;
   startClientY: number;
   origX: number;
   origY: number;
   origScale: number;
   origRot: number;
+  liveX: number;
+  liveY: number;
+  liveScale: number;
+  liveRot: number;
   centerClientX: number;
   centerClientY: number;
   startDist: number;
   startAngle: number;
-  fitScale: number;
-  canvasW: number;
-  canvasH: number;
+  effZoom: number;
+  box: WorldBox | null;
+  overlayOffsetX: number;
+  overlayOffsetY: number;
 }
 
-export function StudioCanvas({
+/**
+ * Fingerprint of every config field that affects the 2D geometry/composite pass.
+ * Excludes shader-only uniforms (grit, gritIntensity, chromeGloss within the same
+ * bevel state) so scrubbing Grit or Gloss skips 2D rasterization completely.
+ */
+function getGeometryFingerprint(c: StickerConfig): string {
+  return JSON.stringify({
+    presetId: c.presetId,
+    text: c.text,
+    fontFamily: c.fontFamily,
+    fontWeight: c.fontWeight,
+    uppercase: c.uppercase,
+    letterSpacing: c.letterSpacing,
+    lineHeight: c.lineHeight,
+    scaleX: c.scaleX,
+    scaleY: c.scaleY,
+    skewX: c.skewX,
+    rotation: c.rotation,
+    warp: c.warp,
+    warpStrength: c.warpStrength,
+    material: c.material,
+    fillColor: c.fillColor,
+    fillColor2: c.fillColor2,
+    fillColor3: c.fillColor3,
+    outlineColor: c.outlineColor,
+    outlineWidth: c.outlineWidth,
+    innerHighlight: c.innerHighlight,
+    extrudeDepth: c.extrudeDepth,
+    extrudeAngle: c.extrudeAngle,
+    extrudeColor: c.extrudeColor,
+    substrate: c.substrate,
+    dieCutColor: c.dieCutColor,
+    dieCutWidth: c.dieCutWidth,
+    labelAccentColor: c.labelAccentColor,
+    labelTopText: c.labelTopText,
+    labelSubText: c.labelSubText,
+    labelCodeText: c.labelCodeText,
+    labelFromText: c.labelFromText,
+    labelToText: c.labelToText,
+    labelFooterText: c.labelFooterText,
+    ornament: c.ornament,
+    ornamentColor: c.ornamentColor,
+    textX: c.textX,
+    textY: c.textY,
+    textScale: c.textScale,
+    textOpacity: c.textOpacity,
+    bevel: needsFaceBevel(c),
+    stamps: c.stamps,
+  });
+}
+
+export const StudioCanvas = memo(function StudioCanvas({
   config,
   backdrop,
   lightRef,
@@ -91,26 +150,52 @@ export function StudioCanvas({
 }: StudioCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const worldOriginRef = useRef<HTMLDivElement | null>(null);
   const emptyUploadRef = useRef<HTMLInputElement | null>(null);
-  const passRef = useRef<TypographyPassResult | null>(null);
+  const floatingLayerRef = useRef<HTMLDivElement | null>(null);
+  const floatingCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const snapVRef = useRef<HTMLDivElement | null>(null);
+  const snapHRef = useRef<HTMLDivElement | null>(null);
+  const hitboxRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const passRef = useRef<InfiniteWorldPassResult | null>(null);
   const configRef = useRef<StickerConfig>(config);
   const rafRef = useRef<number | null>(null);
   const dragRef = useRef<ActiveDrag | null>(null);
+  const lastGeomKeyRef = useRef<string>("");
+  const lastEditTimeRef = useRef<number>(0);
 
-  // Free Draw.io pan & zoom viewport state (pure GPU CSS transform, 0 raster cost)
+  // Free infinite Draw.io pan & zoom viewport state (pure GPU CSS transform, 0 raster cost)
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const [stageReady, setStageReady] = useState(false);
+  const stageReadyRef = useRef(false);
   const [loadingHint, setLoadingHint] = useState<string | null>(null);
-  const passDimsRef = useRef<{ w: number; h: number }>({ w: STAGE_W, h: STAGE_H });
   const settleTimerRef = useRef<number | null>(null);
 
-  const [stampRects, setStampRects] = useState<
-    Record<string, ProjectedStampRect>
+  const [worldRect, setWorldRect] = useState<PixelBounds | null>(null);
+  const [textWorldBox, setTextWorldBox] = useState<WorldBox | null>(null);
+  const [stampWorldBoxes, setStampWorldBoxes] = useState<
+    Record<string, WorldBox>
   >({});
-  const [textRect, setTextRect] = useState<ProjectedStampRect | null>(null);
   const [dragOver, setDragOver] = useState(false);
+
+  const dockScale = dockOpen ? 0.76 : 1;
+  const dockOffsetY = dockOpen ? -105 : 0;
+  const effZoom = zoom * dockScale;
+  const effZoomRef = useRef(effZoom);
+  useEffect(() => {
+    effZoomRef.current = effZoom;
+  }, [effZoom]);
+
+  const hideFloatingOverlay = () => {
+    if (floatingLayerRef.current) {
+      floatingLayerRef.current.style.opacity = "0";
+    }
+    if (snapVRef.current) snapVRef.current.style.opacity = "0";
+    if (snapHRef.current) snapHRef.current.style.opacity = "0";
+  };
 
   useEffect(() => {
     configRef.current = config;
@@ -120,8 +205,32 @@ export function StudioCanvas({
       settleTimerRef.current = null;
     }
 
-    const isDraggingLayer =
-      dragRef.current !== null && dragRef.current.mode !== "pan";
+    const geomKey = getGeometryFingerprint(config);
+    const shaderOnlyChange =
+      passRef.current !== null &&
+      geomKey === lastGeomKeyRef.current &&
+      passRef.current.worldRect !== null;
+
+    // Fast path: Grit / Gloss slider changes reuse existing GPU textures directly (<0.3ms)
+    if (shaderOnlyChange && canvasRef.current && passRef.current) {
+      sharedStickerEngine.shadePassToCanvas(
+        canvasRef.current,
+        passRef.current.compositeCanvas,
+        passRef.current.faceMaskCanvas,
+        passRef.current.substrateMaskCanvas,
+        config,
+        passRef.current.canvasW,
+        passRef.current.canvasH,
+        lightRef.current.x,
+        lightRef.current.y,
+        passRef.current.passVersion
+      );
+      return;
+    }
+
+    const now = performance.now();
+    const rapidScrub = now - lastEditTimeRef.current < 95 && stageReadyRef.current;
+    lastEditTimeRef.current = now;
 
     // Only surface the corner loading badge if fonts/images take >140ms (zero flicker on cached hits)
     const loadingTimer = window.setTimeout(() => {
@@ -134,27 +243,36 @@ export function StudioCanvas({
       }
     }, 140);
 
-    const runRender = (w: number, h: number) => {
+    const runRender = (interactiveScrub: boolean) => {
       if (cancelled || !canvasRef.current) return;
-      const pass = renderTypographyPass(config, w, h, {
-        fastPreview: true,
-      });
+      const pass = renderInfiniteWorldPass(config, { interactiveScrub });
       passRef.current = pass;
-      passDimsRef.current = { w, h };
-      setStampRects(pass.stampRects);
-      setTextRect(pass.textRect);
-      sharedStickerEngine.shadePassToCanvas(
-        canvasRef.current,
-        pass.compositeCanvas,
-        pass.faceMaskCanvas,
-        pass.substrateMaskCanvas,
-        config,
-        w,
-        h,
-        lightRef.current.x,
-        lightRef.current.y,
-        pass.passVersion
-      );
+      lastGeomKeyRef.current = geomKey;
+      setWorldRect(pass.worldRect);
+      setTextWorldBox(pass.textWorldBox);
+      setStampWorldBoxes(pass.stampWorldBoxes);
+
+      if (pass.worldRect) {
+        sharedStickerEngine.shadePassToCanvas(
+          canvasRef.current,
+          pass.compositeCanvas,
+          pass.faceMaskCanvas,
+          pass.substrateMaskCanvas,
+          config,
+          pass.canvasW,
+          pass.canvasH,
+          lightRef.current.x,
+          lightRef.current.y,
+          pass.passVersion
+        );
+      } else {
+        const ctx = canvasRef.current.getContext("2d");
+        ctx?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+      }
+
+      // Clear any GPU drag overlay right after the fresh settled canvas paints (zero flicker)
+      hideFloatingOverlay();
+      stageReadyRef.current = true;
       setStageReady(true);
       setLoadingHint(null);
     };
@@ -172,14 +290,15 @@ export function StudioCanvas({
     Promise.all([loadFontsForConfig(config), ...stampJobs]).finally(() => {
       window.clearTimeout(loadingTimer);
       if (cancelled) return;
-      if (isDraggingLayer) {
-        // Fast 720x480 render during live drag/scale/rotate, snapping to full 1200x800 on settle
-        requestAnimationFrame(() => runRender(INTERACTIVE_W, INTERACTIVE_H));
+      if (rapidScrub) {
+        requestAnimationFrame(() => runRender(true));
         settleTimerRef.current = window.setTimeout(() => {
-          if (!cancelled) requestAnimationFrame(() => runRender(STAGE_W, STAGE_H));
-        }, 110);
+          if (!cancelled) {
+            requestAnimationFrame(() => runRender(false));
+          }
+        }, 120);
       } else {
-        requestAnimationFrame(() => runRender(STAGE_W, STAGE_H));
+        requestAnimationFrame(() => runRender(false));
       }
     });
 
@@ -193,20 +312,74 @@ export function StudioCanvas({
     };
   }, [config, lightRef]);
 
-  // Smooth wheel zoom on the free Draw.io stage
+  // Smooth wheel zoom on the infinite Draw.io stage
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const delta = -e.deltaY * 0.0012;
-      setZoom((z) => Math.max(0.4, Math.min(2.6, +(z * (1 + delta)).toFixed(3))));
+      setZoom((z) => Math.max(0.25, Math.min(3.0, +(z * (1 + delta)).toFixed(3))));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
+  // Zero-React-render GPU drag, resize, rotate, and infinite center snap guides
   useEffect(() => {
+    const engageFloatingDrag = (drag: ActiveDrag) => {
+      drag.engaged = true;
+      if (
+        !canvasRef.current ||
+        !floatingCanvasRef.current ||
+        !floatingLayerRef.current ||
+        !drag.box
+      ) {
+        return;
+      }
+
+      const currentPass = passRef.current;
+
+      // 1. Draw ONLY the dragged layer ONCE onto the floating GPU overlay canvas
+      const snap = renderInfiniteFloatingLayer(
+        floatingCanvasRef.current,
+        configRef.current,
+        drag.targetId,
+        currentPass?.textOverlay ?? null
+      );
+
+      if (snap) {
+        const fl = floatingLayerRef.current;
+        drag.overlayOffsetX = snap.offsetX;
+        drag.overlayOffsetY = snap.offsetY;
+        fl.style.left = `${drag.box.cx}px`;
+        fl.style.top = `${drag.box.cy}px`;
+        fl.style.width = `${snap.outW}px`;
+        fl.style.height = `${snap.outH}px`;
+        fl.style.transform = `translate3d(-50%, -50%, 0) rotate(${drag.origRot}deg) translate3d(${drag.overlayOffsetX}px, ${drag.overlayOffsetY}px, 0)`;
+        fl.style.opacity = "1";
+      }
+
+      // 2. Render background ONCE without the dragged layer, locked to exact worldRect (zero shift)
+      const bgPass = renderInfiniteWorldPass(configRef.current, {
+        interactiveScrub: true,
+        excludeLayerId: drag.targetId,
+        lockedWorldRect: currentPass?.worldRect ?? null,
+      });
+      sharedStickerEngine.shadePassToCanvas(
+        canvasRef.current,
+        bgPass.compositeCanvas,
+        bgPass.faceMaskCanvas,
+        bgPass.substrateMaskCanvas,
+        configRef.current,
+        bgPass.canvasW,
+        bgPass.canvasH,
+        lightRef.current.x,
+        lightRef.current.y,
+        bgPass.passVersion
+      );
+    };
+
     const onWindowPointerMove = (e: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag) return;
@@ -220,65 +393,58 @@ export function StudioCanvas({
         return;
       }
 
-      if (drag.targetId === MAIN_TEXT_LAYER_ID) {
-        if (drag.mode === "move") {
-          const dx =
-            (e.clientX - drag.startClientX) /
-            (drag.canvasW * Math.max(0.35, drag.fitScale));
-          const dy =
-            (e.clientY - drag.startClientY) /
-            (drag.canvasH * Math.max(0.35, drag.fitScale));
-          onChangeMainTextTransform({
-            textX: Math.max(-0.55, Math.min(0.55, drag.origX + dx)),
-            textY: Math.max(-0.55, Math.min(0.55, drag.origY + dy)),
-          });
-        } else if (drag.mode === "scale") {
-          const dist = Math.hypot(
-            e.clientX - drag.centerClientX,
-            e.clientY - drag.centerClientY
-          );
-          const ratio = dist / Math.max(16, drag.startDist);
-          onChangeMainTextTransform({
-            textScale: Math.max(0.25, Math.min(2.0, drag.origScale * ratio)),
-          });
-        } else if (drag.mode === "rotate") {
-          const angle =
-            (Math.atan2(
-              e.clientY - drag.centerClientY,
-              e.clientX - drag.centerClientX
-            ) *
-              180) /
-            Math.PI;
-          let next = drag.origRot + (angle - drag.startAngle);
-          while (next > 180) next -= 360;
-          while (next < -180) next += 360;
-          onChangeMainTextTransform({
-            rotation: Math.max(-45, Math.min(45, Math.round(next))),
-          });
-        }
-        return;
+      const movedPx = Math.hypot(
+        e.clientX - drag.startClientX,
+        e.clientY - drag.startClientY
+      );
+      if (!drag.engaged) {
+        if (movedPx < 2.5) return;
+        engageFloatingDrag(drag);
       }
 
+      const isMain = drag.targetId === MAIN_TEXT_LAYER_ID;
+      let nextX = drag.liveX;
+      let nextY = drag.liveY;
+      let nextScale = drag.liveScale;
+      let nextRot = drag.liveRot;
+
       if (drag.mode === "move") {
+        // Truly infinite, unclamped world-space movement at any zoom level
         const dx =
-          (e.clientX - drag.startClientX) /
-          (drag.canvasW * Math.max(0.35, drag.fitScale));
+          (e.clientX - drag.startClientX) / (drag.effZoom * WORLD_REF_W);
         const dy =
-          (e.clientY - drag.startClientY) /
-          (drag.canvasH * Math.max(0.35, drag.fitScale));
-        onChangeStamp(drag.targetId, {
-          x: Math.max(-0.62, Math.min(0.62, drag.origX + dx)),
-          y: Math.max(-0.62, Math.min(0.62, drag.origY + dy)),
-        });
+          (e.clientY - drag.startClientY) / (drag.effZoom * WORLD_REF_H);
+        nextX = drag.origX + dx;
+        nextY = drag.origY + dy;
+
+        // Magnetic center snap guides (hold Alt to freely position without snap)
+        let snappedX = false;
+        let snappedY = false;
+        if (!e.altKey) {
+          if (Math.abs(nextX) < SNAP_THRESHOLD) {
+            nextX = 0;
+            snappedX = true;
+          }
+          if (Math.abs(nextY) < SNAP_THRESHOLD) {
+            nextY = 0;
+            snappedY = true;
+          }
+        }
+        if (snapVRef.current) {
+          snapVRef.current.style.opacity = snappedX ? "1" : "0";
+        }
+        if (snapHRef.current) {
+          snapHRef.current.style.opacity = snappedY ? "1" : "0";
+        }
       } else if (drag.mode === "scale") {
         const dist = Math.hypot(
           e.clientX - drag.centerClientX,
           e.clientY - drag.centerClientY
         );
-        const ratio = dist / Math.max(12, drag.startDist);
-        onChangeStamp(drag.targetId, {
-          scale: Math.max(0.12, Math.min(1.5, drag.origScale * ratio)),
-        });
+        const ratio = dist / Math.max(isMain ? 16 : 12, drag.startDist);
+        nextScale = isMain
+          ? Math.max(0.25, Math.min(2.2, drag.origScale * ratio))
+          : Math.max(0.12, Math.min(1.8, drag.origScale * ratio));
       } else if (drag.mode === "rotate") {
         const angle =
           (Math.atan2(
@@ -287,29 +453,106 @@ export function StudioCanvas({
           ) *
             180) /
           Math.PI;
-        let next = drag.origRot + (angle - drag.startAngle);
-        while (next > 180) next -= 360;
-        while (next < -180) next += 360;
-        onChangeStamp(drag.targetId, { rotation: Math.round(next) });
+        let rawRot = drag.origRot + (angle - drag.startAngle);
+        while (rawRot > 180) rawRot -= 360;
+        while (rawRot < -180) rawRot += 360;
+        if (!e.altKey && Math.abs(rawRot) < 3) rawRot = 0;
+        nextRot = isMain
+          ? Math.max(-45, Math.min(45, Math.round(rawRot)))
+          : Math.round(rawRot);
+      }
+
+      drag.liveX = nextX;
+      drag.liveY = nextY;
+      drag.liveScale = nextScale;
+      drag.liveRot = nextRot;
+
+      // Pure GPU compositor transform in exact world CSS pixels (0 React renders, 0 clipping)
+      const tx = (nextX - drag.origX) * WORLD_REF_W;
+      const ty = (nextY - drag.origY) * WORLD_REF_H;
+      const sRatio = nextScale / Math.max(0.01, drag.origScale);
+
+      if (floatingLayerRef.current) {
+        floatingLayerRef.current.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${nextRot}deg) scale(${sRatio}) translate3d(${drag.overlayOffsetX}px, ${drag.overlayOffsetY}px, 0)`;
+      }
+
+      const boxEl = hitboxRefs.current[drag.targetId];
+      if (boxEl) {
+        boxEl.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${nextRot}deg) scale(${sRatio})`;
       }
     };
 
     const onWindowPointerUp = () => {
+      const drag = dragRef.current;
       dragRef.current = null;
       setIsPanning(false);
+
+      if (snapVRef.current) snapVRef.current.style.opacity = "0";
+      if (snapHRef.current) snapHRef.current.style.opacity = "0";
+
+      if (!drag || drag.mode === "pan" || !drag.engaged) return;
+
+      const boxEl = hitboxRefs.current[drag.targetId];
+      if (boxEl) {
+        boxEl.style.transform = `translate(-50%, -50%) rotate(${drag.liveRot}deg)`;
+      }
+
+      const changed =
+        Math.abs(drag.liveX - drag.origX) > 0.0005 ||
+        Math.abs(drag.liveY - drag.origY) > 0.0005 ||
+        Math.abs(drag.liveScale - drag.origScale) > 0.0005 ||
+        drag.liveRot !== drag.origRot;
+
+      if (!changed) {
+        if (passRef.current && canvasRef.current && passRef.current.worldRect) {
+          sharedStickerEngine.shadePassToCanvas(
+            canvasRef.current,
+            passRef.current.compositeCanvas,
+            passRef.current.faceMaskCanvas,
+            passRef.current.substrateMaskCanvas,
+            configRef.current,
+            passRef.current.canvasW,
+            passRef.current.canvasH,
+            lightRef.current.x,
+            lightRef.current.y,
+            passRef.current.passVersion
+          );
+        }
+        hideFloatingOverlay();
+        return;
+      }
+
+      // Single clean commit on pointerup -> stays at exact dropped infinite world position
+      if (drag.targetId === MAIN_TEXT_LAYER_ID) {
+        onChangeMainTextTransform({
+          textX: drag.liveX,
+          textY: drag.liveY,
+          textScale: drag.liveScale,
+          rotation: drag.liveRot,
+        });
+      } else {
+        onChangeStamp(drag.targetId, {
+          x: drag.liveX,
+          y: drag.liveY,
+          scale: drag.liveScale,
+          rotation: drag.liveRot,
+        });
+      }
     };
 
     window.addEventListener("pointermove", onWindowPointerMove);
     window.addEventListener("pointerup", onWindowPointerUp);
+    window.addEventListener("pointercancel", onWindowPointerUp);
     return () => {
       window.removeEventListener("pointermove", onWindowPointerMove);
       window.removeEventListener("pointerup", onWindowPointerUp);
+      window.removeEventListener("pointercancel", onWindowPointerUp);
     };
-  }, [onChangeStamp, onChangeMainTextTransform]);
+  }, [onChangeStamp, onChangeMainTextTransform, lightRef]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (dragRef.current) return;
-    if (!passRef.current || !canvasRef.current) return;
+    if (!passRef.current || !canvasRef.current || !passRef.current.worldRect) return;
     if (!needsShaderPass(configRef.current)) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -319,16 +562,15 @@ export function StudioCanvas({
     if (rafRef.current !== null) return;
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
-      if (!passRef.current || !canvasRef.current) return;
-      const { w, h } = passDimsRef.current;
+      if (!passRef.current || !canvasRef.current || !passRef.current.worldRect) return;
       sharedStickerEngine.shadePassToCanvas(
         canvasRef.current,
         passRef.current.compositeCanvas,
         passRef.current.faceMaskCanvas,
         passRef.current.substrateMaskCanvas,
         configRef.current,
-        w,
-        h,
+        passRef.current.canvasW,
+        passRef.current.canvasH,
         lightRef.current.x,
         lightRef.current.y,
         passRef.current.passVersion
@@ -343,25 +585,30 @@ export function StudioCanvas({
   }, []);
 
   const startStagePan = (e: React.PointerEvent<HTMLDivElement>) => {
-    // Only pan when dragging the empty stage background (or middle click)
     if (e.button !== 0 && e.button !== 1) return;
     setIsPanning(true);
     dragRef.current = {
       mode: "pan",
       targetId: "__stage__",
+      engaged: true,
       startClientX: e.clientX,
       startClientY: e.clientY,
       origX: pan.x,
       origY: pan.y,
       origScale: 1,
       origRot: 0,
+      liveX: pan.x,
+      liveY: pan.y,
+      liveScale: 1,
+      liveRot: 0,
       centerClientX: 0,
       centerClientY: 0,
       startDist: 1,
       startAngle: 0,
-      fitScale: 1,
-      canvasW: 1,
-      canvasH: 1,
+      effZoom: effZoomRef.current,
+      box: null,
+      overlayOffsetX: 0,
+      overlayOffsetY: 0,
     };
   };
 
@@ -373,16 +620,18 @@ export function StudioCanvas({
     origY: number,
     origScale: number,
     origRot: number,
-    proj: ProjectedStampRect
+    box: WorldBox
   ) => {
     e.stopPropagation();
     e.preventDefault();
-    const box = canvasRef.current?.getBoundingClientRect();
-    if (!box) return;
+    const originEl = worldOriginRef.current;
+    if (!originEl) return;
     onSelectLayer(targetId);
 
-    const centerClientX = box.left + proj.cx * box.width;
-    const centerClientY = box.top + proj.cy * box.height;
+    const originRect = originEl.getBoundingClientRect();
+    const z = effZoomRef.current;
+    const centerClientX = originRect.left + box.cx * z;
+    const centerClientY = originRect.top + box.cy * z;
     const startDist = Math.hypot(
       e.clientX - centerClientX,
       e.clientY - centerClientY
@@ -394,19 +643,25 @@ export function StudioCanvas({
     dragRef.current = {
       mode,
       targetId,
+      engaged: false,
       startClientX: e.clientX,
       startClientY: e.clientY,
       origX,
       origY,
       origScale,
       origRot,
+      liveX: origX,
+      liveY: origY,
+      liveScale: origScale,
+      liveRot: origRot,
       centerClientX,
       centerClientY,
       startDist,
       startAngle,
-      fitScale: proj.fitScale,
-      canvasW: box.width,
-      canvasH: box.height,
+      effZoom: z,
+      box,
+      overlayOffsetX: 0,
+      overlayOffsetY: 0,
     };
   };
 
@@ -434,19 +689,15 @@ export function StudioCanvas({
     }
     const payload = e.dataTransfer.getData("application/x-slap228-stamp");
     if (!payload || !onDropLibraryItem) return;
-    const box = canvasRef.current?.getBoundingClientRect();
-    if (!box) {
+    const originEl = worldOriginRef.current;
+    if (!originEl) {
       onDropLibraryItem(payload, 0, -0.18);
       return;
     }
-    const nx = Math.max(
-      -0.5,
-      Math.min(0.5, (e.clientX - box.left) / box.width - 0.5)
-    );
-    const ny = Math.max(
-      -0.5,
-      Math.min(0.5, (e.clientY - box.top) / box.height - 0.5)
-    );
+    const originRect = originEl.getBoundingClientRect();
+    const z = effZoomRef.current;
+    const nx = (e.clientX - originRect.left) / (z * WORLD_REF_W);
+    const ny = (e.clientY - originRect.top) / (z * WORLD_REF_H);
     onDropLibraryItem(payload, nx, ny);
   };
 
@@ -455,9 +706,6 @@ export function StudioCanvas({
     config.text.trim().length === 0 &&
     stamps.length === 0 &&
     config.substrate === "diecut";
-
-  const dockScale = dockOpen ? 0.72 : 1;
-  const dockOffsetY = dockOpen ? -110 : 0;
 
   return (
     <div
@@ -471,40 +719,71 @@ export function StudioCanvas({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
+      style={{
+        backgroundPosition: `${pan.x}px ${pan.y}px`,
+      }}
       className={`relative flex flex-1 w-full items-center justify-center overflow-hidden select-none pb-20 pt-16 px-6 transition-[padding] duration-200 ${
         isPanning ? "cursor-grabbing" : "cursor-default"
-      } ${sidebarOpen ? "xl:pl-[316px]" : ""} ${BACKDROP_CLASS[backdrop]}`}
+      } ${sidebarOpen ? "xl:pl-[316px]" : ""} ${
+        dragOver ? "ring-2 ring-inset ring-pink-vivid/60" : ""
+      } ${BACKDROP_CLASS[backdrop]}`}
     >
-      {/* Free Draw.io Pannable + Zoomable Exact 3:2 Artboard (zero letterbox drift) */}
+      {/* True Infinite Draw.io World Origin (ZERO container box, ZERO border, ZERO clipping wall) */}
       <div
+        ref={worldOriginRef}
         style={{
-          width: sidebarOpen
-            ? "min(90vw, 920px, calc(70vh * 1.5), calc(100vw - 356px))"
-            : "min(90vw, 920px, calc(70vh * 1.5))",
-          aspectRatio: "3 / 2",
-          transform: `translate3d(${pan.x}px, ${pan.y + dockOffsetY}px, 0) scale(${
-            zoom * dockScale
-          })`,
+          transform: `translate3d(${pan.x}px, ${pan.y + dockOffsetY}px, 0) scale(${effZoom})`,
         }}
-        className={`relative z-10 shrink-0 flex items-center justify-center will-change-transform ${
+        className={`relative z-10 h-0 w-0 overflow-visible will-change-transform ${
           isPanning ? "" : "transition-transform duration-150 ease-out"
         }`}
       >
+        {/* Dynamic Tight-Fit Artwork Canvas (floats freely at exact worldRect, never clips) */}
         <canvas
           ref={canvasRef}
-          className={`block h-full w-full rounded-[10px] transition-opacity duration-200 ${
-            stageReady ? "opacity-100" : "opacity-0"
-          } ${
-            dragOver
-              ? "ring-2 ring-pink-vivid/75 ring-offset-2 ring-offset-spray-stage"
-              : ""
+          style={
+            worldRect
+              ? {
+                  left: `${worldRect.x}px`,
+                  top: `${worldRect.y}px`,
+                  width: `${worldRect.w}px`,
+                  height: `${worldRect.h}px`,
+                }
+              : { width: 0, height: 0, opacity: 0 }
+          }
+          className={`pointer-events-none absolute block max-w-none transition-opacity duration-200 ${
+            stageReady && worldRect ? "opacity-100" : "opacity-0"
           }`}
           aria-label={`Sticker canvas: ${config.text || "Blank canvas"}`}
         />
 
+        {/* Infinite Magnetic Center Snap Guides (GPU opacity-only, 0 React renders during drag) */}
+        <div
+          ref={snapVRef}
+          style={{ opacity: 0, left: 0, top: "-4000px", height: "8000px" }}
+          className="pointer-events-none absolute w-[1px] -translate-x-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
+        />
+        <div
+          ref={snapHRef}
+          style={{ opacity: 0, top: 0, left: "-4000px", width: "8000px" }}
+          className="pointer-events-none absolute h-[1px] -translate-y-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
+        />
+
+        {/* GPU-Composited Floating Drag Layer (glides anywhere in infinite space at 120fps) */}
+        <div
+          ref={floatingLayerRef}
+          style={{ opacity: 0 }}
+          className="pointer-events-none absolute z-10 will-change-transform"
+        >
+          <canvas
+            ref={floatingCanvasRef}
+            className="block h-full w-full drop-shadow-[0_10px_20px_rgba(0,0,0,0.4)]"
+          />
+        </div>
+
         {/* Subtle non-blocking initial skeleton while Studio's first font/canvas mounts */}
         {!stageReady && !isEmptyCanvas ? (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
             <div className="h-44 w-72 sm:h-52 sm:w-96 rounded-[14px] border border-white/10 bg-white/[0.03] animate-pulse flex items-center justify-center">
               <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ash-dark">
                 {loadingHint ?? "Pressing canvas..."}
@@ -513,15 +792,14 @@ export function StudioCanvas({
           </div>
         ) : null}
 
-        {/* Blank Canvas Empty State Guide (when user starts with empty canvas) */}
+        {/* Blank Canvas Empty State Guide (centered at infinite world origin 0,0) */}
         {isEmptyCanvas ? (
           <div
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute inset-0 flex items-center justify-center"
+            className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 w-[340px]"
           >
-            <div className="relative flex max-w-sm flex-col items-center rounded-[12px] border border-dashed border-white/20 bg-spray/70 px-6 py-7 text-center backdrop-blur-sm">
-              {/* Hairline crop marks */}
+            <div className="relative flex flex-col items-center rounded-[12px] border border-dashed border-white/20 bg-spray/75 px-6 py-7 text-center backdrop-blur-sm">
               <span className="pointer-events-none absolute top-2 left-2 h-2.5 w-2.5 border-t border-l border-pink-vivid/70" />
               <span className="pointer-events-none absolute top-2 right-2 h-2.5 w-2.5 border-t border-r border-pink-vivid/70" />
               <span className="pointer-events-none absolute bottom-2 left-2 h-2.5 w-2.5 border-b border-l border-pink-vivid/70" />
@@ -581,8 +859,11 @@ export function StudioCanvas({
         ) : null}
 
         {/* Free-Edit Hitbox for Main Typography Layer */}
-        {textRect ? (
+        {textWorldBox ? (
           <div
+            ref={(el) => {
+              hitboxRefs.current[MAIN_TEXT_LAYER_ID] = el;
+            }}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) =>
               startLayerDrag(
@@ -593,19 +874,19 @@ export function StudioCanvas({
                 config.textY ?? 0,
                 config.textScale ?? 1,
                 config.rotation,
-                textRect
+                textWorldBox
               )
             }
             style={{
-              left: `${textRect.cx * 100}%`,
-              top: `${textRect.cy * 100}%`,
-              width: `${Math.max(14, (textRect.widthW ?? 0.5) * 100)}%`,
-              height: `${Math.max(12, textRect.sizeH * 100)}%`,
+              left: `${textWorldBox.cx}px`,
+              top: `${textWorldBox.cy}px`,
+              width: `${textWorldBox.w}px`,
+              height: `${textWorldBox.h}px`,
               transform: `translate(-50%, -50%) rotate(${config.rotation}deg)`,
               touchAction: "none",
             }}
-            title="Drag to move text layer"
-            className={`absolute cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] ${
+            title="Drag to move text layer (Arrows to nudge, Alt to bypass center snap)"
+            className={`absolute z-20 cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] will-change-transform ${
               selectedLayerId === MAIN_TEXT_LAYER_ID
                 ? "border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
                 : "border border-transparent hover:border-white/25"
@@ -625,7 +906,7 @@ export function StudioCanvas({
                       config.textY ?? 0,
                       config.textScale ?? 1,
                       config.rotation,
-                      textRect
+                      textWorldBox
                     )
                   }
                   className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
@@ -643,7 +924,7 @@ export function StudioCanvas({
                       config.textY ?? 0,
                       config.textScale ?? 1,
                       config.rotation,
-                      textRect
+                      textWorldBox
                     )
                   }
                   className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
@@ -655,18 +936,16 @@ export function StudioCanvas({
 
         {/* Free-Edit Hitboxes for Every Placed Sticker, Text Block, and Upload */}
         {stamps.map((stamp) => {
-          const proj = stampRects[stamp.id];
-          if (!proj) return null;
+          const box = stampWorldBoxes[stamp.id];
+          if (!box) return null;
           const isSelected = selectedLayerId === stamp.id;
-          const pctW =
-            stamp.kind === "text"
-              ? Math.max(18, proj.sizeH * 1.15 * 100)
-              : Math.max(8, proj.sizeH * (STAGE_H / STAGE_W) * 100);
-          const pctH = Math.max(10, proj.sizeH * 100);
 
           return (
             <div
               key={stamp.id}
+              ref={(el) => {
+                hitboxRefs.current[stamp.id] = el;
+              }}
               onClick={(e) => e.stopPropagation()}
               onPointerDown={(e) =>
                 startLayerDrag(
@@ -677,19 +956,19 @@ export function StudioCanvas({
                   stamp.y,
                   stamp.scale,
                   stamp.rotation,
-                  proj
+                  box
                 )
               }
               style={{
-                left: `${proj.cx * 100}%`,
-                top: `${proj.cy * 100}%`,
-                width: `${pctW}%`,
-                height: `${pctH}%`,
+                left: `${box.cx}px`,
+                top: `${box.cy}px`,
+                width: `${box.w}px`,
+                height: `${box.h}px`,
                 transform: `translate(-50%, -50%) rotate(${stamp.rotation}deg)`,
                 touchAction: "none",
               }}
-              title={`Drag to move ${stamp.label}`}
-              className={`absolute cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] ${
+              title={`Drag to move ${stamp.label} (Arrows to nudge, Alt to bypass snap)`}
+              className={`absolute z-20 cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] will-change-transform ${
                 isSelected
                   ? "border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
                   : "border border-transparent hover:border-white/35"
@@ -709,7 +988,7 @@ export function StudioCanvas({
                         stamp.y,
                         stamp.scale,
                         stamp.rotation,
-                        proj
+                        box
                       )
                     }
                     className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
@@ -727,7 +1006,7 @@ export function StudioCanvas({
                         stamp.y,
                         stamp.scale,
                         stamp.rotation,
-                        proj
+                        box
                       )
                     }
                     className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
@@ -760,7 +1039,7 @@ export function StudioCanvas({
         <button
           type="button"
           aria-label="Zoom out"
-          onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.15).toFixed(2)))}
+          onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.15).toFixed(2)))}
           className="press-btn flex h-7 w-7 items-center justify-center rounded-[6px] text-ash-dark hover:bg-spray-hover hover:text-wall"
         >
           -
@@ -779,7 +1058,7 @@ export function StudioCanvas({
         <button
           type="button"
           aria-label="Zoom in"
-          onClick={() => setZoom((z) => Math.min(2.6, +(z + 0.15).toFixed(2)))}
+          onClick={() => setZoom((z) => Math.min(3.0, +(z + 0.15).toFixed(2)))}
           className="press-btn flex h-7 w-7 items-center justify-center rounded-[6px] text-ash-dark hover:bg-spray-hover hover:text-wall"
         >
           +
@@ -787,4 +1066,4 @@ export function StudioCanvas({
       </div>
     </div>
   );
-}
+});

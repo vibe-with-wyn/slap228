@@ -62,6 +62,8 @@ export interface StickerStamp {
   accentColor: string;
   layer: "back" | "front";
   flipX?: boolean;
+  flipY?: boolean;
+  opacity?: number; // 0.1..1 (default 1)
   customSrc?: string;
   /** Optional text stamp properties when kind === "text" */
   text?: string;
@@ -120,6 +122,7 @@ export interface StickerConfig {
   textX?: number;
   textY?: number;
   textScale?: number;
+  textOpacity?: number; // 0.1..1 (default 1)
 
   stamps?: StickerStamp[];
 }

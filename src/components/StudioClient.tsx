@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -174,7 +174,7 @@ const SWATCHES = [
   "#FFB703",
 ];
 
-function TactileSlider({
+const TactileSlider = memo(function TactileSlider({
   label,
   value,
   min,
@@ -211,9 +211,9 @@ function TactileSlider({
       />
     </div>
   );
-}
+});
 
-function ColorStrip({
+const ColorStrip = memo(function ColorStrip({
   label,
   value,
   onChange,
@@ -249,7 +249,7 @@ function ColorStrip({
       </div>
     </div>
   );
-}
+});
 
 export function StudioClient({ preset }: StudioClientProps) {
   const router = useRouter();
@@ -339,12 +339,19 @@ export function StudioClient({ preset }: StudioClientProps) {
   }, []);
 
   const lightRef = useRef<{ x: number; y: number }>({ x: 0.22, y: 0.25 });
+  const lastHistoryPushRef = useRef<number>(0);
 
   const updateConfig = useCallback(
     (patch: Partial<StickerConfig>) => {
+      const now = performance.now();
+      const shouldPushHistory = now - lastHistoryPushRef.current > 350;
+      lastHistoryPushRef.current = now;
+
       setConfig((prev) => {
-        setPast((p) => [...p.slice(-24), prev]);
-        setFuture([]);
+        if (shouldPushHistory) {
+          setPast((p) => [...p.slice(-24), prev]);
+          setFuture([]);
+        }
         return { ...prev, ...patch };
       });
       if (patch.text !== undefined) {
@@ -399,7 +406,13 @@ export function StudioClient({ preset }: StudioClientProps) {
       ) {
         e.preventDefault();
         if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
-          setConfig((prev) => ({ ...prev, text: "", textX: 0, textY: 0, textScale: 1 }));
+          setConfig((prev) => ({
+            ...prev,
+            text: "",
+            textX: 0,
+            textY: 0,
+            textScale: 1,
+          }));
         } else {
           setConfig((prev) => ({
             ...prev,
@@ -407,6 +420,41 @@ export function StudioClient({ preset }: StudioClientProps) {
           }));
         }
         setSelectedLayerId(null);
+        return;
+      }
+      if (
+        selectedLayerId &&
+        (e.key === "ArrowLeft" ||
+          e.key === "ArrowRight" ||
+          e.key === "ArrowUp" ||
+          e.key === "ArrowDown")
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 0.04 : 0.01;
+        const dx =
+          e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy =
+          e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
+          setConfig((prev) => ({
+            ...prev,
+            textX: (prev.textX ?? 0) + dx,
+            textY: (prev.textY ?? 0) + dy,
+          }));
+        } else {
+          setConfig((prev) => ({
+            ...prev,
+            stamps: (prev.stamps ?? []).map((s) =>
+              s.id === selectedLayerId
+                ? {
+                    ...s,
+                    x: s.x + dx,
+                    y: s.y + dy,
+                  }
+                : s
+            ),
+          }));
+        }
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -421,82 +469,106 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const addBuiltInStamp = useCallback(
     (def: BuiltInStickerDef, pos?: { x: number; y: number }) => {
-      const existing = config.stamps ?? [];
-      const stagger = (existing.length % 4) * 0.06;
-      const stamp: StickerStamp = {
-        id: `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-        kind: def.id,
-        label: def.label,
-        x: pos ? pos.x : -0.22 + stagger,
-        y: pos ? pos.y : -0.22 + (existing.length % 3) * 0.04,
-        scale: def.defaultScale,
-        rotation: 0,
-        color: def.defaultColor,
-        accentColor: def.defaultAccent,
-        layer: def.defaultLayer,
-      };
-      updateConfig({ stamps: [...existing, stamp] });
-      setSelectedLayerId(stamp.id);
+      const id = `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+      setConfig((prev) => {
+        setPast((p) => [...p.slice(-24), prev]);
+        setFuture([]);
+        const existing = prev.stamps ?? [];
+        const stagger = (existing.length % 4) * 0.06;
+        const stamp: StickerStamp = {
+          id,
+          kind: def.id,
+          label: def.label,
+          x: pos ? pos.x : -0.22 + stagger,
+          y: pos ? pos.y : -0.22 + (existing.length % 3) * 0.04,
+          scale: def.defaultScale,
+          rotation: 0,
+          color: def.defaultColor,
+          accentColor: def.defaultAccent,
+          layer: def.defaultLayer,
+        };
+        return { ...prev, stamps: [...existing, stamp] };
+      });
+      setSelectedLayerId(id);
       pushToast(`Added ${def.label}`);
     },
-    [config.stamps, updateConfig, pushToast]
+    [pushToast]
   );
 
   const addTextStamp = useCallback(() => {
-    const existing = config.stamps ?? [];
-    const stamp: StickerStamp = {
-      id: `tx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-      kind: "text",
-      label: "STAY UP",
-      text: "STAY UP",
-      fontFamily: config.fontFamily || "Rubik Bubbles",
-      outlineWidth: 10,
-      x: 0,
-      y: existing.length === 0 && config.text.trim().length === 0 ? 0 : 0.24,
-      scale: 0.34,
-      rotation: 0,
-      color: "#FFFFFF",
-      accentColor: "#090809",
-      layer: "front",
-    };
-    updateConfig({ stamps: [...existing, stamp] });
-    setSelectedLayerId(stamp.id);
+    const id = `tx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    setConfig((prev) => {
+      setPast((p) => [...p.slice(-24), prev]);
+      setFuture([]);
+      const existing = prev.stamps ?? [];
+      const stamp: StickerStamp = {
+        id,
+        kind: "text",
+        label: "STAY UP",
+        text: "STAY UP",
+        fontFamily: prev.fontFamily || "Rubik Bubbles",
+        outlineWidth: 10,
+        x: 0,
+        y: existing.length === 0 && prev.text.trim().length === 0 ? 0 : 0.24,
+        scale: 0.34,
+        rotation: 0,
+        color: "#FFFFFF",
+        accentColor: "#090809",
+        layer: "front",
+      };
+      return { ...prev, stamps: [...existing, stamp] };
+    });
+    setSelectedLayerId(id);
     pushToast("Added text layer");
-  }, [config.stamps, config.fontFamily, config.text, updateConfig, pushToast]);
+  }, [pushToast]);
 
   const addUploadedStamp = useCallback(
     (item: UploadedComponentItem, pos?: { x: number; y: number }) => {
-      const existing = config.stamps ?? [];
-      const isBlank = existing.length === 0 && config.text.trim().length === 0;
-      const stamp: StickerStamp = {
-        id: `up-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-        kind: "upload",
-        label: item.label,
-        x: pos ? pos.x : isBlank ? 0 : 0.22,
-        y: pos ? pos.y : isBlank ? 0 : -0.18,
-        scale: isBlank ? 0.58 : 0.36,
-        rotation: 0,
-        color: "#FFFFFF",
-        accentColor: "#111113",
-        layer: "front",
-        customSrc: item.src,
-      };
+      const id = `up-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
       void preloadUploadedStampImage(item.src).catch(() => null);
-      updateConfig({ stamps: [...existing, stamp] });
-      setSelectedLayerId(stamp.id);
+      setConfig((prev) => {
+        setPast((p) => [...p.slice(-24), prev]);
+        setFuture([]);
+        const existing = prev.stamps ?? [];
+        const isBlank = existing.length === 0 && prev.text.trim().length === 0;
+        const stamp: StickerStamp = {
+          id,
+          kind: "upload",
+          label: item.label,
+          x: pos ? pos.x : isBlank ? 0 : 0.22,
+          y: pos ? pos.y : isBlank ? 0 : -0.18,
+          scale: isBlank ? 0.58 : 0.36,
+          rotation: 0,
+          color: "#FFFFFF",
+          accentColor: "#111113",
+          layer: "front",
+          customSrc: item.src,
+        };
+        return { ...prev, stamps: [...existing, stamp] };
+      });
+      setSelectedLayerId(id);
       pushToast(`Stamped ${item.label}`);
     },
-    [config.stamps, config.text, updateConfig, pushToast]
+    [pushToast]
   );
 
   const handleUpdateStamp = useCallback(
     (id: string, patch: Partial<StickerStamp>) => {
-      setConfig((prev) => ({
-        ...prev,
-        stamps: (prev.stamps ?? []).map((s) =>
-          s.id === id ? { ...s, ...patch } : s
-        ),
-      }));
+      const now = performance.now();
+      const shouldPushHistory = now - lastHistoryPushRef.current > 350;
+      lastHistoryPushRef.current = now;
+      setConfig((prev) => {
+        if (shouldPushHistory) {
+          setPast((p) => [...p.slice(-24), prev]);
+          setFuture([]);
+        }
+        return {
+          ...prev,
+          stamps: (prev.stamps ?? []).map((s) =>
+            s.id === id ? { ...s, ...patch } : s
+          ),
+        };
+      });
     },
     []
   );
@@ -524,37 +596,50 @@ export function StudioClient({ preset }: StudioClientProps) {
       textScale?: number;
       rotation?: number;
     }) => {
-      setConfig((prev) => ({ ...prev, ...patch }));
+      const now = performance.now();
+      const shouldPushHistory = now - lastHistoryPushRef.current > 350;
+      lastHistoryPushRef.current = now;
+      setConfig((prev) => {
+        if (shouldPushHistory) {
+          setPast((p) => [...p.slice(-24), prev]);
+          setFuture([]);
+        }
+        return { ...prev, ...patch };
+      });
     },
     []
   );
 
-  const handleDuplicateStamp = useCallback(
-    (id: string) => {
-      const existing = config.stamps ?? [];
+  const handleDuplicateStamp = useCallback((id: string) => {
+    const newId = `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    setConfig((prev) => {
+      const existing = prev.stamps ?? [];
       const src = existing.find((s) => s.id === id);
-      if (!src) return;
+      if (!src) return prev;
+      setPast((p) => [...p.slice(-24), prev]);
+      setFuture([]);
       const copy: StickerStamp = {
         ...src,
-        id: `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        id: newId,
         x: Math.min(0.45, src.x + 0.08),
         y: Math.min(0.45, src.y + 0.08),
       };
-      updateConfig({ stamps: [...existing, copy] });
-      setSelectedLayerId(copy.id);
-    },
-    [config.stamps, updateConfig]
-  );
+      return { ...prev, stamps: [...existing, copy] };
+    });
+    setSelectedLayerId(newId);
+  }, []);
 
-  const handleDeleteStamp = useCallback(
-    (id: string) => {
-      updateConfig({
-        stamps: (config.stamps ?? []).filter((s) => s.id !== id),
-      });
-      if (selectedLayerId === id) setSelectedLayerId(null);
-    },
-    [config.stamps, selectedLayerId, updateConfig]
-  );
+  const handleDeleteStamp = useCallback((id: string) => {
+    setConfig((prev) => {
+      setPast((p) => [...p.slice(-24), prev]);
+      setFuture([]);
+      return {
+        ...prev,
+        stamps: (prev.stamps ?? []).filter((s) => s.id !== id),
+      };
+    });
+    setSelectedLayerId((cur) => (cur === id ? null : cur));
+  }, []);
 
   const handleUploadComponentFiles = useCallback(
     (files: FileList, autoStamp = false) => {
@@ -619,15 +704,40 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const handleApplyTemplate = useCallback(
     (nextPreset: StylePreset) => {
-      updateConfig({
-        presetId: nextPreset.id,
-        ...nextPreset.config,
-        stamps: config.stamps,
+      setConfig((prev) => {
+        setPast((p) => [...p.slice(-24), prev]);
+        setFuture([]);
+        return {
+          ...prev,
+          presetId: nextPreset.id,
+          ...nextPreset.config,
+          stamps: prev.stamps,
+        };
       });
       setFontTab(getFontEntry(nextPreset.config.fontFamily)?.vibe ?? "graffiti");
       pushToast(`Applied ${nextPreset.name}`);
     },
-    [config.stamps, updateConfig, pushToast]
+    [pushToast]
+  );
+
+  const handleCloseSidebar = useCallback(() => setSidebarOpen(false), []);
+  const handleOpenSidebar = useCallback(() => setSidebarOpen(true), []);
+  const handleStageClick = useCallback(() => {
+    setOpenPanel(null);
+    setPresetMenuOpen(false);
+  }, []);
+  const handleQuickUploadFiles = useCallback(
+    (files: FileList) => handleUploadComponentFiles(files, true),
+    [handleUploadComponentFiles]
+  );
+  const handlePanelUploadFiles = useCallback(
+    (files: FileList) => handleUploadComponentFiles(files, false),
+    [handleUploadComponentFiles]
+  );
+  const handleRemoveUpload = useCallback(
+    (id: string) =>
+      setUploadedComponents((prev) => prev.filter((u) => u.id !== id)),
+    []
   );
 
   const handleSaveToTray = () => {
@@ -1020,38 +1130,33 @@ export function StudioClient({ preset }: StudioClientProps) {
         onChangeStamp={handleUpdateStamp}
         onChangeMainTextTransform={handleUpdateMainTextTransform}
         onDropLibraryItem={handleDropLibraryItem}
-        onQuickUploadFile={(files) => handleUploadComponentFiles(files, true)}
+        onQuickUploadFile={handleQuickUploadFiles}
         onAddQuickText={addTextStamp}
-        onOpenComponents={() => setSidebarOpen(true)}
-        onStageClick={() => {
-          setOpenPanel(null);
-          setPresetMenuOpen(false);
-        }}
+        onOpenComponents={handleOpenSidebar}
+        onStageClick={handleStageClick}
       />
 
       {/* Draw.io-Style Component Library Sidebar (lazy chunk, only loaded when open) */}
       {sidebarOpen ? (
         <ComponentLibraryPanel
           open={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
+          onClose={handleCloseSidebar}
           config={config}
           selectedLayerId={selectedLayerId}
           onSelectLayer={setSelectedLayerId}
-          onAddBuiltInStamp={(def) => addBuiltInStamp(def)}
+          onAddBuiltInStamp={addBuiltInStamp}
           onAddTextStamp={addTextStamp}
-          onAddUploadedStamp={(item) => addUploadedStamp(item)}
+          onAddUploadedStamp={addUploadedStamp}
           onUpdateStamp={handleUpdateStamp}
           onMoveStampOrder={handleMoveStampOrder}
           onDuplicateStamp={handleDuplicateStamp}
           onDeleteStamp={handleDeleteStamp}
-          onUpdateMainText={(patch) => updateConfig(patch)}
+          onUpdateMainText={updateConfig}
           onApplyTemplate={handleApplyTemplate}
           onResetBlank={handleResetBlank}
           uploads={uploadedComponents}
-          onUploadFiles={(files) => handleUploadComponentFiles(files, false)}
-          onRemoveUpload={(id) =>
-            setUploadedComponents((prev) => prev.filter((u) => u.id !== id))
-          }
+          onUploadFiles={handlePanelUploadFiles}
+          onRemoveUpload={handleRemoveUpload}
         />
       ) : null}
 
@@ -1467,8 +1572,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                     <TactileSlider
                       label="Rotation"
                       value={config.rotation}
-                      min={-18}
-                      max={18}
+                      min={-45}
+                      max={45}
                       unit="deg"
                       onChange={(v) => updateConfig({ rotation: v })}
                     />
@@ -1646,6 +1751,13 @@ export function StudioClient({ preset }: StudioClientProps) {
                           updateConfig({ labelAccentColor: v })
                         }
                       />
+                      <button
+                        type="button"
+                        onClick={() => updateConfig({ substrate: "diecut" })}
+                        className="press-btn w-full rounded-[8px] border border-dashed border-hairline-dark bg-spray/70 py-2 font-mono text-[11px] text-wall hover:border-pink-vivid hover:text-pink-vivid"
+                      >
+                        Switch to Free Die-Cut (unlock full canvas)
+                      </button>
                     </div>
                   ) : null}
                 </div>

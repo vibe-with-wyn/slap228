@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Prevent stale Turbopack dev module-factory crashes when dependencies change
+    turbopackFileSystemCacheForDev: false,
+  },
   async headers() {
     return [
       {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type {
   StampCategory,
   StickerConfig,
@@ -61,7 +61,7 @@ const STAMP_SWATCHES = [
 
 const QUICK_TEXT_FONTS = CURATED_FONTS.slice(0, 18);
 
-export function ComponentLibraryPanel({
+export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   open,
   onClose,
   config,
@@ -604,7 +604,7 @@ export function ComponentLibraryPanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <label className="space-y-1">
               <div className="flex justify-between font-mono text-[9px] text-ash-dark">
                 <span>Size</span>
@@ -641,6 +641,25 @@ export function ComponentLibraryPanel({
                 }
               />
             </label>
+            <label className="space-y-1">
+              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                <span>Opacity</span>
+                <span className="text-wall">
+                  {Math.round((config.textOpacity ?? 1) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                className="pink-range"
+                min={0.15}
+                max={1}
+                step={0.05}
+                value={config.textOpacity ?? 1}
+                onChange={(e) =>
+                  onUpdateMainText({ textOpacity: parseFloat(e.target.value) })
+                }
+              />
+            </label>
           </div>
         </div>
       ) : null}
@@ -664,18 +683,39 @@ export function ComponentLibraryPanel({
                 }
                 className="press-btn rounded-[5px] bg-spray px-1.5 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
               >
-                {selectedStamp.layer === "front" ? "Send Back" : "Bring Front"}
+                {selectedStamp.layer === "front" ? "Back" : "Front"}
               </button>
               <button
                 type="button"
+                title="Flip horizontal"
                 onClick={() =>
                   onUpdateStamp(selectedStamp.id, {
                     flipX: !selectedStamp.flipX,
                   })
                 }
-                className="press-btn rounded-[5px] bg-spray px-1.5 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
+                className={`press-btn rounded-[5px] px-1.5 py-1 font-mono text-[9px] ${
+                  selectedStamp.flipX
+                    ? "bg-pink-228 text-white"
+                    : "bg-spray text-wall hover:bg-spray-hover"
+                }`}
               >
-                Flip
+                Flip H
+              </button>
+              <button
+                type="button"
+                title="Flip vertical"
+                onClick={() =>
+                  onUpdateStamp(selectedStamp.id, {
+                    flipY: !selectedStamp.flipY,
+                  })
+                }
+                className={`press-btn rounded-[5px] px-1.5 py-1 font-mono text-[9px] ${
+                  selectedStamp.flipY
+                    ? "bg-pink-228 text-white"
+                    : "bg-spray text-wall hover:bg-spray-hover"
+                }`}
+              >
+                Flip V
               </button>
               <button
                 type="button"
@@ -732,7 +772,7 @@ export function ComponentLibraryPanel({
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <label className="space-y-1">
               <div className="flex justify-between font-mono text-[9px] text-ash-dark">
                 <span>Size</span>
@@ -769,6 +809,27 @@ export function ComponentLibraryPanel({
                 onChange={(e) =>
                   onUpdateStamp(selectedStamp.id, {
                     rotation: parseInt(e.target.value, 10),
+                  })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                <span>Opacity</span>
+                <span className="text-wall">
+                  {Math.round((selectedStamp.opacity ?? 1) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                className="pink-range"
+                min={0.15}
+                max={1}
+                step={0.05}
+                value={selectedStamp.opacity ?? 1}
+                onChange={(e) =>
+                  onUpdateStamp(selectedStamp.id, {
+                    opacity: parseFloat(e.target.value),
                   })
                 }
               />
@@ -847,4 +908,4 @@ export function ComponentLibraryPanel({
       ) : null}
     </aside>
   );
-}
+});
