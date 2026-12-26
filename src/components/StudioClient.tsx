@@ -9,11 +9,12 @@ import type {
   MaterialType,
   OrnamentType,
   StickerConfig,
+  StickerStamp,
   StylePreset,
   SubstrateType,
   WarpType,
 } from "@/presets/types";
-import { STYLE_PRESETS, presetToConfig } from "@/presets/catalog";
+import { BLANK_CANVAS_PRESET, STYLE_PRESETS, presetToConfig } from "@/presets/catalog";
 import {
   CURATED_FONTS,
   FONT_CATEGORIES,
@@ -31,7 +32,17 @@ import {
   renderThumbnailDataUrl,
 } from "@/export/exporters";
 import { isCardSubstrate } from "@/engine/substrates";
-import { StudioCanvas } from "./StudioCanvas";
+import {
+  STICKER_LIBRARY,
+  preloadUploadedStampImage,
+  type BuiltInStickerDef,
+} from "@/engine/stickerLibrary";
+import { MAIN_TEXT_LAYER_ID, StudioCanvas } from "./StudioCanvas";
+import { CustomColorPicker } from "./CustomColorPicker";
+import {
+  ComponentLibraryPanel,
+  type UploadedComponentItem,
+} from "./ComponentLibraryPanel";
 import { ExportDialog } from "./ExportDialog";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
 import {
@@ -202,12 +213,11 @@ function ColorStrip({
             }`}
           />
         ))}
-        <input
-          type="color"
-          aria-label={`Custom ${label}`}
+        <CustomColorPicker
+          ariaLabel={`Custom ${label}`}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-5 w-6 cursor-pointer rounded-[4px] border border-hairline-dark bg-transparent p-0"
+          onChange={onChange}
+          align="right"
         />
       </div>
     </div>
@@ -222,12 +232,34 @@ export function StudioClient({ preset }: StudioClientProps) {
   const tray = useSlapStore((s) => s.tray);
   const addToTray = useSlapStore((s) => s.addToTray);
   const removeFromTray = useSlapStore((s) => s.removeFromTray);
+  const pendingUpload = useSlapStore((s) => s.pendingUpload);
+  const setPendingUpload = useSlapStore((s) => s.setPendingUpload);
   const pushToast = useSlapStore((s) => s.pushToast);
 
   const [config, setConfig] = useState<StickerConfig>(() => {
     const remix = decodeConfigFromParam(searchParams.get("r"));
     const base = presetToConfig(preset, previewText);
-    return remix ? { ...base, ...remix } : base;
+    const merged = remix ? { ...base, ...remix } : base;
+    if (pendingUpload) {
+      const initialStamp: StickerStamp = {
+        id: `up-${Date.now().toString(36)}`,
+        kind: "upload",
+        label: pendingUpload.label,
+        x: 0,
+        y: 0,
+        scale: 0.62,
+        rotation: 0,
+        color: "#FFFFFF",
+        accentColor: "#090809",
+        layer: "front",
+        customSrc: pendingUpload.src,
+      };
+      return {
+        ...merged,
+        stamps: [...(merged.stamps ?? []), initialStamp],
+      };
+    }
+    return merged;
   });
 
   const [past, setPast] = useState<StickerConfig[]>([]);
@@ -243,7 +275,40 @@ export function StudioClient({ preset }: StudioClientProps) {
   const [customFontList, setCustomFontList] = useState<CuratedFont[]>(() =>
     getCustomFonts()
   );
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(() => {
+    const initial = config.stamps?.[config.stamps.length - 1];
+    return initial ? initial.id : null;
+  });
+  const [uploadedComponents, setUploadedComponents] = useState<
+    UploadedComponentItem[]
+  >(() =>
+    pendingUpload
+      ? [
+          {
+            id: `u-init-${Date.now().toString(36)}`,
+            label: pendingUpload.label,
+            src: pendingUpload.src,
+          },
+        ]
+      : []
+  );
   const fontFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Consume transient handoff upload cleanly after mount
+  useEffect(() => {
+    if (!pendingUpload) return;
+    void preloadUploadedStampImage(pendingUpload.src).catch(() => null);
+    setPendingUpload(null);
+  }, [pendingUpload, setPendingUpload]);
+
+  // Auto-collapse component drawer on smaller viewports after mount
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      if (window.innerWidth < 1280) setSidebarOpen(false);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
 
   const lightRef = useRef<{ x: number; y: number }>({ x: 0.22, y: 0.25 });
 
@@ -290,6 +355,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       if (e.key === "Escape") {
         setOpenPanel(null);
         setPresetMenuOpen(false);
+        setSelectedLayerId(null);
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -297,6 +363,22 @@ export function StudioClient({ preset }: StudioClientProps) {
         target &&
         (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
       ) {
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedLayerId
+      ) {
+        e.preventDefault();
+        if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
+          setConfig((prev) => ({ ...prev, text: "", textX: 0, textY: 0, textScale: 1 }));
+        } else {
+          setConfig((prev) => ({
+            ...prev,
+            stamps: (prev.stamps ?? []).filter((s) => s.id !== selectedLayerId),
+          }));
+        }
+        setSelectedLayerId(null);
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -307,7 +389,218 @@ export function StudioClient({ preset }: StudioClientProps) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo]);
+  }, [undo, redo, selectedLayerId]);
+
+  const addBuiltInStamp = useCallback(
+    (def: BuiltInStickerDef, pos?: { x: number; y: number }) => {
+      const existing = config.stamps ?? [];
+      const stagger = (existing.length % 4) * 0.06;
+      const stamp: StickerStamp = {
+        id: `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        kind: def.id,
+        label: def.label,
+        x: pos ? pos.x : -0.22 + stagger,
+        y: pos ? pos.y : -0.22 + (existing.length % 3) * 0.04,
+        scale: def.defaultScale,
+        rotation: 0,
+        color: def.defaultColor,
+        accentColor: def.defaultAccent,
+        layer: def.defaultLayer,
+      };
+      updateConfig({ stamps: [...existing, stamp] });
+      setSelectedLayerId(stamp.id);
+      pushToast(`Added ${def.label}`);
+    },
+    [config.stamps, updateConfig, pushToast]
+  );
+
+  const addTextStamp = useCallback(() => {
+    const existing = config.stamps ?? [];
+    const stamp: StickerStamp = {
+      id: `tx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      kind: "text",
+      label: "STAY UP",
+      text: "STAY UP",
+      fontFamily: config.fontFamily || "Rubik Bubbles",
+      outlineWidth: 10,
+      x: 0,
+      y: existing.length === 0 && config.text.trim().length === 0 ? 0 : 0.24,
+      scale: 0.34,
+      rotation: 0,
+      color: "#FFFFFF",
+      accentColor: "#090809",
+      layer: "front",
+    };
+    updateConfig({ stamps: [...existing, stamp] });
+    setSelectedLayerId(stamp.id);
+    pushToast("Added text layer");
+  }, [config.stamps, config.fontFamily, config.text, updateConfig, pushToast]);
+
+  const addUploadedStamp = useCallback(
+    (item: UploadedComponentItem, pos?: { x: number; y: number }) => {
+      const existing = config.stamps ?? [];
+      const isBlank = existing.length === 0 && config.text.trim().length === 0;
+      const stamp: StickerStamp = {
+        id: `up-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        kind: "upload",
+        label: item.label,
+        x: pos ? pos.x : isBlank ? 0 : 0.22,
+        y: pos ? pos.y : isBlank ? 0 : -0.18,
+        scale: isBlank ? 0.58 : 0.36,
+        rotation: 0,
+        color: "#FFFFFF",
+        accentColor: "#111113",
+        layer: "front",
+        customSrc: item.src,
+      };
+      void preloadUploadedStampImage(item.src).catch(() => null);
+      updateConfig({ stamps: [...existing, stamp] });
+      setSelectedLayerId(stamp.id);
+      pushToast(`Stamped ${item.label}`);
+    },
+    [config.stamps, config.text, updateConfig, pushToast]
+  );
+
+  const handleUpdateStamp = useCallback(
+    (id: string, patch: Partial<StickerStamp>) => {
+      setConfig((prev) => ({
+        ...prev,
+        stamps: (prev.stamps ?? []).map((s) =>
+          s.id === id ? { ...s, ...patch } : s
+        ),
+      }));
+    },
+    []
+  );
+
+  const handleMoveStampOrder = useCallback(
+    (id: string, dir: "up" | "down") => {
+      setConfig((prev) => {
+        const list = [...(prev.stamps ?? [])];
+        const idx = list.findIndex((s) => s.id === id);
+        if (idx < 0) return prev;
+        const nextIdx = dir === "up" ? idx + 1 : idx - 1;
+        if (nextIdx < 0 || nextIdx >= list.length) return prev;
+        const [item] = list.splice(idx, 1);
+        list.splice(nextIdx, 0, item);
+        return { ...prev, stamps: list };
+      });
+    },
+    []
+  );
+
+  const handleUpdateMainTextTransform = useCallback(
+    (patch: {
+      textX?: number;
+      textY?: number;
+      textScale?: number;
+      rotation?: number;
+    }) => {
+      setConfig((prev) => ({ ...prev, ...patch }));
+    },
+    []
+  );
+
+  const handleDuplicateStamp = useCallback(
+    (id: string) => {
+      const existing = config.stamps ?? [];
+      const src = existing.find((s) => s.id === id);
+      if (!src) return;
+      const copy: StickerStamp = {
+        ...src,
+        id: `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        x: Math.min(0.45, src.x + 0.08),
+        y: Math.min(0.45, src.y + 0.08),
+      };
+      updateConfig({ stamps: [...existing, copy] });
+      setSelectedLayerId(copy.id);
+    },
+    [config.stamps, updateConfig]
+  );
+
+  const handleDeleteStamp = useCallback(
+    (id: string) => {
+      updateConfig({
+        stamps: (config.stamps ?? []).filter((s) => s.id !== id),
+      });
+      if (selectedLayerId === id) setSelectedLayerId(null);
+    },
+    [config.stamps, selectedLayerId, updateConfig]
+  );
+
+  const handleUploadComponentFiles = useCallback(
+    (files: FileList, autoStamp = false) => {
+      Array.from(files).forEach((file) => {
+        if (!file.type.startsWith("image/")) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const src = typeof reader.result === "string" ? reader.result : "";
+          if (!src) return;
+          const label =
+            file.name.replace(/\.[^.]+$/, "").slice(0, 20) || "Graphic";
+          const item: UploadedComponentItem = {
+            id: `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+            label,
+            src,
+          };
+          void preloadUploadedStampImage(src).catch(() => null);
+          setUploadedComponents((prev) => [item, ...prev]);
+          if (autoStamp) {
+            addUploadedStamp(item);
+          } else {
+            pushToast(`Added ${label} to Uploads`);
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    },
+    [addUploadedStamp, pushToast]
+  );
+
+  const handleResetBlank = useCallback(() => {
+    updateConfig({
+      presetId: BLANK_CANVAS_PRESET.id,
+      text: "",
+      textX: 0,
+      textY: 0,
+      textScale: 1,
+      ...BLANK_CANVAS_PRESET.config,
+      stamps: [],
+    });
+    setSelectedLayerId(null);
+    pushToast("Cleared to blank canvas");
+  }, [updateConfig, pushToast]);
+
+  const handleDropLibraryItem = useCallback(
+    (payload: string, normX: number, normY: number) => {
+      try {
+        const parsed = JSON.parse(payload) as { type: "builtin" | "upload"; id: string };
+        if (parsed.type === "builtin") {
+          const def = STICKER_LIBRARY.find((d) => d.id === parsed.id);
+          if (def) addBuiltInStamp(def, { x: normX, y: normY });
+        } else if (parsed.type === "upload") {
+          const item = uploadedComponents.find((u) => u.id === parsed.id);
+          if (item) addUploadedStamp(item, { x: normX, y: normY });
+        }
+      } catch {
+        // ignore invalid drag payload
+      }
+    },
+    [addBuiltInStamp, addUploadedStamp, uploadedComponents]
+  );
+
+  const handleApplyTemplate = useCallback(
+    (nextPreset: StylePreset) => {
+      updateConfig({
+        presetId: nextPreset.id,
+        ...nextPreset.config,
+        stamps: config.stamps,
+      });
+      setFontTab(getFontEntry(nextPreset.config.fontFamily)?.vibe ?? "graffiti");
+      pushToast(`Applied ${nextPreset.name}`);
+    },
+    [config.stamps, updateConfig, pushToast]
+  );
 
   const handleSaveToTray = () => {
     const dataUrl = renderThumbnailDataUrl(
@@ -682,20 +975,57 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   return (
     <div className="relative flex flex-1 flex-col min-h-[calc(100vh-56px)] overflow-hidden">
-      {/* 100% Full-Bleed Live WebGL2 Canvas */}
+      {/* 100% Full-Bleed Free Draw.io Live WebGL2 Canvas */}
       <StudioCanvas
         config={config}
         backdrop={backdrop}
         lightRef={lightRef}
         dockOpen={openPanel !== null}
+        sidebarOpen={sidebarOpen}
+        selectedLayerId={selectedLayerId}
+        onSelectLayer={setSelectedLayerId}
+        onChangeStamp={handleUpdateStamp}
+        onChangeMainTextTransform={handleUpdateMainTextTransform}
+        onDropLibraryItem={handleDropLibraryItem}
+        onQuickUploadFile={(files) => handleUploadComponentFiles(files, true)}
+        onAddQuickText={addTextStamp}
+        onOpenComponents={() => setSidebarOpen(true)}
         onStageClick={() => {
           setOpenPanel(null);
           setPresetMenuOpen(false);
         }}
       />
 
-      {/* Floating Top-Left: Back + Visual Preset Switcher */}
-      <div className="fixed top-18 left-4 sm:left-6 z-30 flex items-center gap-2">
+      {/* Draw.io-Style Component Library Sidebar (Stickers, Styles, Uploads, Layers) */}
+      <ComponentLibraryPanel
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        config={config}
+        selectedLayerId={selectedLayerId}
+        onSelectLayer={setSelectedLayerId}
+        onAddBuiltInStamp={(def) => addBuiltInStamp(def)}
+        onAddTextStamp={addTextStamp}
+        onAddUploadedStamp={(item) => addUploadedStamp(item)}
+        onUpdateStamp={handleUpdateStamp}
+        onMoveStampOrder={handleMoveStampOrder}
+        onDuplicateStamp={handleDuplicateStamp}
+        onDeleteStamp={handleDeleteStamp}
+        onUpdateMainText={(patch) => updateConfig(patch)}
+        onApplyTemplate={handleApplyTemplate}
+        onResetBlank={handleResetBlank}
+        uploads={uploadedComponents}
+        onUploadFiles={(files) => handleUploadComponentFiles(files, false)}
+        onRemoveUpload={(id) =>
+          setUploadedComponents((prev) => prev.filter((u) => u.id !== id))
+        }
+      />
+
+      {/* Floating Top-Left: Back + Components Toggle + Visual Preset Switcher */}
+      <div
+        className={`fixed top-18 z-30 flex items-center gap-2 transition-[left] duration-200 ${
+          sidebarOpen ? "left-3 sm:left-4 xl:left-[324px]" : "left-4 sm:left-6"
+        }`}
+      >
         <div className="spray-dock flex items-center rounded-[10px] p-1">
           <Link
             href="/"
@@ -714,13 +1044,32 @@ export function StudioClient({ preset }: StudioClientProps) {
 
           <button
             type="button"
+            aria-pressed={sidebarOpen}
+            onClick={() => setSidebarOpen((v) => !v)}
+            className={`press-btn flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] font-medium ${
+              sidebarOpen
+                ? "bg-pink-228 text-white"
+                : "text-wall hover:bg-spray-hover"
+            }`}
+          >
+            <GuidanceIcon name="gallery" size={14} />
+            <span className="hidden sm:inline">Components</span>
+          </button>
+
+          <span className="mx-1 h-4 w-[1px] bg-hairline-dark" />
+
+          <button
+            type="button"
             onClick={() => {
               setOpenPanel(null);
               setPresetMenuOpen((v) => !v);
             }}
             className="press-btn flex h-8 items-center gap-2 rounded-[7px] px-2.5 text-[13px] font-medium text-wall hover:bg-spray-hover"
           >
-            <span>{preset.name}</span>
+            <span>
+              {STYLE_PRESETS.find((p) => p.id === config.presetId)?.name ??
+                preset.name}
+            </span>
             <GuidanceIcon
               name="down-arrow"
               size={13}
@@ -734,6 +1083,18 @@ export function StudioClient({ preset }: StudioClientProps) {
         {/* Preset Switcher Popover */}
         {presetMenuOpen ? (
           <div className="anim-pop-down absolute top-12 left-0 w-[260px] max-h-[60vh] overflow-y-auto spray-dock rounded-[12px] p-1.5">
+            <button
+              type="button"
+              onClick={() => navigateWithTransition("/studio/blank")}
+              className={`press-btn mb-1 flex w-full items-center justify-between rounded-[8px] border border-dashed border-hairline-dark px-3 py-2 text-left text-[13px] ${
+                config.presetId === "blank"
+                  ? "bg-pink-soft text-pink-vivid border-pink-vivid"
+                  : "text-wall hover:bg-spray-hover"
+              }`}
+            >
+              <span>Blank Canvas</span>
+              <GuidanceIcon name="more-add-plus" size={12} />
+            </button>
             {STYLE_PRESETS.map((p) => {
               const active = p.slug === preset.slug;
               return (

@@ -1,0 +1,1438 @@
+import type { StampCategory, StickerStamp } from "@/presets/types";
+
+export interface BuiltInStickerDef {
+  id: string;
+  label: string;
+  category: StampCategory;
+  defaultColor: string;
+  defaultAccent: string;
+  defaultScale: number;
+  defaultLayer: "back" | "front";
+}
+
+export const STAMP_CATEGORIES: { id: StampCategory; label: string }[] = [
+  { id: "characters", label: "Characters" },
+  { id: "props", label: "Graff Props" },
+  { id: "flairs", label: "Tag Flairs" },
+  { id: "icons", label: "Street Icons" },
+];
+
+export const STICKER_LIBRARY: BuiltInStickerDef[] = [
+  // CHARACTERS (inspired by uploaded spiky punk heads + Pinterest sheets)
+  {
+    id: "spiky-punk",
+    label: "Spiky Punk",
+    category: "characters",
+    defaultColor: "#3B82A6",
+    defaultAccent: "#F43F5E",
+    defaultScale: 0.36,
+    defaultLayer: "front",
+  },
+  {
+    id: "spiky-sketch",
+    label: "Grin Sketch",
+    category: "characters",
+    defaultColor: "#111113",
+    defaultAccent: "#FFFFFF",
+    defaultScale: 0.34,
+    defaultLayer: "front",
+  },
+  {
+    id: "street-ghost",
+    label: "Slap Ghost",
+    category: "characters",
+    defaultColor: "#F8FAFC",
+    defaultAccent: "#FD2AB0",
+    defaultScale: 0.34,
+    defaultLayer: "front",
+  },
+  {
+    id: "skull-spray",
+    label: "Bomb Skull",
+    category: "characters",
+    defaultColor: "#F5F5F5",
+    defaultAccent: "#FD2AB0",
+    defaultScale: 0.32,
+    defaultLayer: "front",
+  },
+  {
+    id: "two-face-masks",
+    label: "Yin-Yang Masks",
+    category: "characters",
+    defaultColor: "#F8FAFC",
+    defaultAccent: "#111113",
+    defaultScale: 0.36,
+    defaultLayer: "front",
+  },
+  {
+    id: "acid-melt-smile",
+    label: "Melt Smiley",
+    category: "characters",
+    defaultColor: "#FFD600",
+    defaultAccent: "#FD2AB0",
+    defaultScale: 0.32,
+    defaultLayer: "front",
+  },
+
+  // GRAFFITI PROPS
+  {
+    id: "spray-can",
+    label: "Fat Cap Can",
+    category: "props",
+    defaultColor: "#FD2AB0",
+    defaultAccent: "#F8FAFC",
+    defaultScale: 0.34,
+    defaultLayer: "front",
+  },
+  {
+    id: "street-lighter",
+    label: "Pocket Lighter",
+    category: "props",
+    defaultColor: "#A3E635",
+    defaultAccent: "#F97316",
+    defaultScale: 0.32,
+    defaultLayer: "front",
+  },
+  {
+    id: "comic-boom",
+    label: "Comic Burst",
+    category: "props",
+    defaultColor: "#FACC15",
+    defaultAccent: "#EF4444",
+    defaultScale: 0.46,
+    defaultLayer: "back",
+  },
+  {
+    id: "graff-crown",
+    label: "King Crown",
+    category: "props",
+    defaultColor: "#FACC15",
+    defaultAccent: "#FD2AB0",
+    defaultScale: 0.28,
+    defaultLayer: "front",
+  },
+  {
+    id: "fat-cap-nozzle",
+    label: "Fat Cap",
+    category: "props",
+    defaultColor: "#F8FAFC",
+    defaultAccent: "#FD2AB0",
+    defaultScale: 0.26,
+    defaultLayer: "front",
+  },
+  {
+    id: "eight-ball",
+    label: "8-Ball",
+    category: "props",
+    defaultColor: "#141416",
+    defaultAccent: "#F8FAFC",
+    defaultScale: 0.28,
+    defaultLayer: "front",
+  },
+
+  // TAG FLAIRS & ARROWS
+  {
+    id: "tag-arrow-right",
+    label: "Tag Arrow",
+    category: "flairs",
+    defaultColor: "#FD2AB0",
+    defaultAccent: "#111113",
+    defaultScale: 0.32,
+    defaultLayer: "front",
+  },
+  {
+    id: "tag-halo",
+    label: "Writer Halo",
+    category: "flairs",
+    defaultColor: "#FACC15",
+    defaultAccent: "#111113",
+    defaultScale: 0.28,
+    defaultLayer: "front",
+  },
+  {
+    id: "tag-quotes",
+    label: "Tag Quotes",
+    category: "flairs",
+    defaultColor: "#F8FAFC",
+    defaultAccent: "#111113",
+    defaultScale: 0.24,
+    defaultLayer: "front",
+  },
+  {
+    id: "tag-underline",
+    label: "Swoosh Under",
+    category: "flairs",
+    defaultColor: "#FD2AB0",
+    defaultAccent: "#111113",
+    defaultScale: 0.42,
+    defaultLayer: "front",
+  },
+  {
+    id: "paint-splat",
+    label: "Paint Splat",
+    category: "flairs",
+    defaultColor: "#FD2AB0",
+    defaultAccent: "#111113",
+    defaultScale: 0.38,
+    defaultLayer: "back",
+  },
+  {
+    id: "dripping-eye",
+    label: "Vandal Eye",
+    category: "flairs",
+    defaultColor: "#F8FAFC",
+    defaultAccent: "#EF4444",
+    defaultScale: 0.3,
+    defaultLayer: "front",
+  },
+
+  // STREET ICONS
+  {
+    id: "lightning-bolt",
+    label: "High Volt",
+    category: "icons",
+    defaultColor: "#FACC15",
+    defaultAccent: "#111113",
+    defaultScale: 0.3,
+    defaultLayer: "front",
+  },
+  {
+    id: "chrome-star",
+    label: "Y2K Star",
+    category: "icons",
+    defaultColor: "#F8FAFC",
+    defaultAccent: "#FD2AB0",
+    defaultScale: 0.26,
+    defaultLayer: "front",
+  },
+  {
+    id: "street-flame",
+    label: "Hot Flame",
+    category: "icons",
+    defaultColor: "#F97316",
+    defaultAccent: "#FACC15",
+    defaultScale: 0.32,
+    defaultLayer: "front",
+  },
+  {
+    id: "broken-heart",
+    label: "Drip Heart",
+    category: "icons",
+    defaultColor: "#FD2AB0",
+    defaultAccent: "#111113",
+    defaultScale: 0.28,
+    defaultLayer: "front",
+  },
+  {
+    id: "cassette-tape",
+    label: "Bootleg Tape",
+    category: "icons",
+    defaultColor: "#18181B",
+    defaultAccent: "#FD2AB0",
+    defaultScale: 0.32,
+    defaultLayer: "front",
+  },
+  {
+    id: "dice-pair",
+    label: "Street Dice",
+    category: "icons",
+    defaultColor: "#F8FAFC",
+    defaultAccent: "#111113",
+    defaultScale: 0.3,
+    defaultLayer: "front",
+  },
+];
+
+// Cached decoded HTMLImageElements for user-uploaded custom sticker stamps
+const uploadedImageCache = new Map<string, HTMLImageElement>();
+
+export function preloadUploadedStampImage(src: string): Promise<HTMLImageElement> {
+  const existing = uploadedImageCache.get(src);
+  if (existing && existing.complete && existing.naturalWidth > 0) {
+    return Promise.resolve(existing);
+  }
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      uploadedImageCache.set(src, img);
+      resolve(img);
+    };
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+export function getCachedStampImage(src: string): HTMLImageElement | null {
+  const img = uploadedImageCache.get(src);
+  if (img && img.complete && img.naturalWidth > 0) return img;
+  if (!img && typeof Image !== "undefined") {
+    const fresh = new Image();
+    fresh.crossOrigin = "anonymous";
+    fresh.src = src;
+    uploadedImageCache.set(src, fresh);
+  }
+  return null;
+}
+
+/**
+ * Draws any built-in vector sticker centered at (0, 0) within a normalized
+ * [-100..100] coordinate box scaled by `size / 200`.
+ */
+export function drawBuiltInStickerVector(
+  ctx: CanvasRenderingContext2D,
+  kind: string,
+  size: number,
+  color: string,
+  accent: string
+) {
+  const s = size / 200;
+  ctx.save();
+  ctx.scale(s, s);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  const ink = "#0D0C0F";
+
+  switch (kind) {
+    case "spiky-punk": {
+      // Spiky hair silhouette (inspired by blue-hair punk head with gold tooth & tongue)
+      ctx.beginPath();
+      ctx.moveTo(-64, 16);
+      ctx.lineTo(-92, -26);
+      ctx.lineTo(-62, -24);
+      ctx.lineTo(-76, -68);
+      ctx.lineTo(-42, -52);
+      ctx.lineTo(-44, -92);
+      ctx.lineTo(-14, -62);
+      ctx.lineTo(0, -98);
+      ctx.lineTo(18, -62);
+      ctx.lineTo(48, -92);
+      ctx.lineTo(44, -50);
+      ctx.lineTo(78, -66);
+      ctx.lineTo(62, -24);
+      ctx.lineTo(92, -24);
+      ctx.lineTo(64, 18);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      // Ears + hoops
+      for (const dir of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.ellipse(dir * 66, 22, 16, 22, dir * 0.25, 0, Math.PI * 2);
+        ctx.fillStyle = "#F5E4C3";
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        // Ear piercing hoop
+        ctx.beginPath();
+        ctx.arc(dir * 71, 44, 7, 0, Math.PI * 2);
+        ctx.strokeStyle = "#EAB308";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = ink;
+      }
+
+      // Face contour
+      ctx.beginPath();
+      ctx.moveTo(-58, -16);
+      ctx.quadraticCurveTo(-62, 68, 0, 74);
+      ctx.quadraticCurveTo(62, 68, 58, -16);
+      ctx.quadraticCurveTo(42, -32, 34, -22);
+      ctx.quadraticCurveTo(0, -28, -34, -22);
+      ctx.quadraticCurveTo(-42, -32, -58, -16);
+      ctx.closePath();
+      ctx.fillStyle = "#F5E4C3";
+      ctx.fill();
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+
+      // Heavy brows + spiral hypno eyes
+      for (const dir of [-1, 1] as const) {
+        const ex = dir * 24;
+        ctx.beginPath();
+        ctx.moveTo(ex - 20, -10);
+        ctx.lineTo(ex + 20, -10);
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(ex, 0, 17, 11, 0, 0, Math.PI);
+        ctx.closePath();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(ex, 1, 6, 0, Math.PI * 2);
+        ctx.fillStyle = ink;
+        ctx.fill();
+      }
+
+      // Nose
+      ctx.beginPath();
+      ctx.arc(0, 16, 7, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+
+      // Cheek star tats
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.arc(41, 14, 3.5, 0, Math.PI * 2);
+      ctx.arc(33, 21, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Grinning teeth mouth + gold tooth
+      ctx.beginPath();
+      ctx.roundRect(-42, 28, 84, 30, 14);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.lineWidth = 5.5;
+      ctx.stroke();
+
+      // Gold tooth
+      ctx.fillStyle = "#EAB308";
+      ctx.fillRect(-28, 30, 14, 14);
+
+      // Tooth grid lines
+      ctx.beginPath();
+      ctx.moveTo(-40, 43);
+      ctx.lineTo(40, 43);
+      for (const tx of [-28, -14, 0, 14, 28]) {
+        ctx.moveTo(tx, 29);
+        ctx.lineTo(tx, 57);
+      }
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      // Sticking-out tongue
+      ctx.beginPath();
+      ctx.moveTo(6, 46);
+      ctx.quadraticCurveTo(36, 46, 36, 76);
+      ctx.quadraticCurveTo(34, 92, 18, 92);
+      ctx.quadraticCurveTo(4, 90, 4, 70);
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      break;
+    }
+
+    case "spiky-sketch": {
+      // Bold monochrome spiky punk character head (inspired by Uploaded Img 4)
+      ctx.beginPath();
+      ctx.moveTo(-58, 34);
+      ctx.lineTo(-76, 56);
+      ctx.lineTo(-56, 44);
+      ctx.lineTo(-68, 0);
+      ctx.lineTo(-92, -32);
+      ctx.lineTo(-60, -28);
+      ctx.lineTo(-70, -72);
+      ctx.lineTo(-42, -52);
+      ctx.lineTo(-42, -90);
+      ctx.lineTo(-14, -56);
+      ctx.lineTo(-4, -96);
+      ctx.lineTo(22, -56);
+      ctx.lineTo(48, -86);
+      ctx.lineTo(48, -50);
+      ctx.lineTo(78, -68);
+      ctx.lineTo(62, -26);
+      ctx.lineTo(90, -24);
+      ctx.lineTo(64, 8);
+      ctx.lineTo(72, 54);
+      ctx.lineTo(52, 38);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      // Ears
+      for (const dir of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.arc(dir * 66, 18, 22, 0, Math.PI * 2);
+        ctx.fillStyle = accent;
+        ctx.fill();
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(dir * 58, 18);
+        ctx.quadraticCurveTo(dir * 70, 12, dir * 68, 28);
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+
+      // Face plate
+      ctx.beginPath();
+      ctx.moveTo(-54, -22);
+      ctx.lineTo(54, -22);
+      ctx.lineTo(54, 24);
+      ctx.quadraticCurveTo(50, 78, 0, 80);
+      ctx.quadraticCurveTo(-50, 78, -54, 24);
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      // Asymmetric jagged left brow & arched right brow
+      ctx.beginPath();
+      ctx.moveTo(-44, -2);
+      ctx.lineTo(-24, -14);
+      ctx.lineTo(-2, -2);
+      ctx.lineTo(4, -10);
+      ctx.moveTo(16, -2);
+      ctx.quadraticCurveTo(32, -10, 44, -2);
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      // Triangular hooded eyes
+      ctx.beginPath();
+      ctx.moveTo(-48, 16);
+      ctx.lineTo(-4, 8);
+      ctx.lineTo(-22, 30);
+      ctx.closePath();
+      ctx.moveTo(8, 10);
+      ctx.lineTo(48, 18);
+      ctx.lineTo(22, 32);
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.arc(-23, 17, 7.5, 0, Math.PI * 2);
+      ctx.arc(24, 19, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nose hook
+      ctx.beginPath();
+      ctx.arc(0, 26, 8, 0.25 * Math.PI, 1.25 * Math.PI);
+      ctx.lineWidth = 5.5;
+      ctx.stroke();
+
+      // Big wide toothy grin
+      ctx.beginPath();
+      ctx.moveTo(-48, 44);
+      ctx.quadraticCurveTo(0, 36, 48, 44);
+      ctx.quadraticCurveTo(40, 80, 0, 80);
+      ctx.quadraticCurveTo(-40, 80, -48, 44);
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (const tx of [-28, -10, 10, 28]) {
+        ctx.moveTo(tx, 41);
+        ctx.lineTo(tx, 76);
+      }
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      break;
+    }
+
+    case "street-ghost": {
+      // Mischievous dripping street ghost (inspired by Pin 8)
+      ctx.beginPath();
+      ctx.moveTo(-58, 10);
+      ctx.bezierCurveTo(-62, -74, 62, -74, 58, 10);
+      ctx.lineTo(66, 62);
+      ctx.quadraticCurveTo(50, 84, 34, 60);
+      ctx.quadraticCurveTo(18, 92, 2, 64);
+      ctx.quadraticCurveTo(-16, 94, -34, 60);
+      ctx.quadraticCurveTo(-50, 84, -66, 62);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+
+      // Mischievous tilted eyes
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.ellipse(-20, -14, 11, 15, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(20, -14, 11, 15, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.arc(-17, -19, 4, 0, Math.PI * 2);
+      ctx.arc(23, -19, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Big tongue grin
+      ctx.beginPath();
+      ctx.moveTo(-28, 12);
+      ctx.quadraticCurveTo(0, 42, 28, 12);
+      ctx.quadraticCurveTo(0, 20, -28, 12);
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.lineWidth = 5.5;
+      ctx.stroke();
+      break;
+    }
+
+    case "skull-spray": {
+      // Graffiti bomb skull
+      ctx.beginPath();
+      ctx.arc(0, -16, 64, Math.PI * 0.85, Math.PI * 0.15, false);
+      ctx.lineTo(44, 48);
+      ctx.quadraticCurveTo(44, 72, 22, 72);
+      ctx.lineTo(-22, 72);
+      ctx.quadraticCurveTo(-44, 72, -44, 48);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+
+      // Crack on forehead
+      ctx.beginPath();
+      ctx.moveTo(14, -76);
+      ctx.lineTo(6, -54);
+      ctx.lineTo(18, -46);
+      ctx.lineTo(10, -34);
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+
+      // Hollow eyes + pink star pupils
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.ellipse(-24, -4, 17, 20, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(24, -4, 17, 20, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(-24, -4, 6, 0, Math.PI * 2);
+      ctx.arc(24, -4, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nose triangle
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.lineTo(-10, 32);
+      ctx.lineTo(10, 32);
+      ctx.closePath();
+      ctx.fill();
+
+      // Jaw teeth
+      ctx.beginPath();
+      for (const tx of [-20, 0, 20]) {
+        ctx.moveTo(tx, 50);
+        ctx.lineTo(tx, 72);
+      }
+      ctx.lineWidth = 5.5;
+      ctx.stroke();
+      break;
+    }
+
+    case "two-face-masks": {
+      // Comedy / Tragedy Laugh Now Cry Later street masks + Yin-Yang (Pin 7)
+      // Right crying mask
+      ctx.save();
+      ctx.translate(28, 12);
+      ctx.rotate(0.18);
+      ctx.beginPath();
+      ctx.moveTo(-42, -52);
+      ctx.quadraticCurveTo(0, -64, 42, -52);
+      ctx.quadraticCurveTo(50, 12, 0, 58);
+      ctx.quadraticCurveTo(-50, 12, -42, -52);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(-16, -12, 9, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.arc(16, -12, 9, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 32, 16, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.restore();
+
+      // Left laughing mask
+      ctx.save();
+      ctx.translate(-26, -6);
+      ctx.rotate(-0.18);
+      ctx.beginPath();
+      ctx.moveTo(-42, -52);
+      ctx.quadraticCurveTo(0, -64, 42, -52);
+      ctx.quadraticCurveTo(50, 12, 0, 58);
+      ctx.quadraticCurveTo(-50, 12, -42, -52);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(-16, -10, 9, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.arc(16, -10, 9, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-22, 16);
+      ctx.quadraticCurveTo(0, 42, 22, 16);
+      ctx.closePath();
+      ctx.fillStyle = ink;
+      ctx.fill();
+      ctx.restore();
+
+      // Yin-yang coin crest between them
+      ctx.beginPath();
+      ctx.arc(22, -48, 24, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(22, -48, 22, -Math.PI / 2, Math.PI / 2);
+      ctx.arc(22, -37, 11, Math.PI / 2, -Math.PI / 2, true);
+      ctx.arc(22, -59, 11, Math.PI / 2, -Math.PI / 2, false);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(22, -59, 4, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(22, -37, 4, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      break;
+    }
+
+    case "acid-melt-smile": {
+      // Dripping street smiley with X-eyes
+      ctx.beginPath();
+      ctx.arc(0, -8, 68, Math.PI * 0.92, Math.PI * 0.08, false);
+      ctx.lineTo(66, 28);
+      ctx.quadraticCurveTo(56, 62, 42, 34);
+      ctx.lineTo(36, 76);
+      ctx.quadraticCurveTo(22, 92, 12, 62);
+      ctx.quadraticCurveTo(-4, 78, -18, 56);
+      ctx.lineTo(-26, 84);
+      ctx.quadraticCurveTo(-42, 92, -46, 54);
+      ctx.quadraticCurveTo(-64, 48, -66, 16);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+
+      // X-eyes
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 7;
+      for (const ex of [-24, 24]) {
+        ctx.beginPath();
+        ctx.moveTo(ex - 11, -34);
+        ctx.lineTo(ex + 11, -12);
+        ctx.moveTo(ex + 11, -34);
+        ctx.lineTo(ex - 11, -12);
+        ctx.stroke();
+      }
+
+      // Drippy grin
+      ctx.beginPath();
+      ctx.arc(0, -6, 38, 0.14 * Math.PI, 0.86 * Math.PI);
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+
+      // Accent tongue drip
+      ctx.beginPath();
+      ctx.moveTo(10, 26);
+      ctx.quadraticCurveTo(28, 30, 24, 54);
+      ctx.quadraticCurveTo(16, 66, 6, 52);
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      break;
+    }
+
+    case "spray-can": {
+      // Classic tilted graffiti aerosol spray can
+      ctx.rotate(-0.22);
+      // Can body
+      ctx.beginPath();
+      ctx.roundRect(-42, -32, 84, 118, 12);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      // Color belly stripe
+      ctx.fillStyle = color;
+      ctx.fillRect(-38, -2, 76, 58);
+      ctx.beginPath();
+      ctx.moveTo(-40, -2);
+      ctx.lineTo(40, -2);
+      ctx.moveTo(-40, 56);
+      ctx.lineTo(40, 56);
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      // Shoulder dome
+      ctx.beginPath();
+      ctx.moveTo(-40, -32);
+      ctx.quadraticCurveTo(-36, -64, -14, -66);
+      ctx.lineTo(14, -66);
+      ctx.quadraticCurveTo(36, -64, 40, -32);
+      ctx.closePath();
+      ctx.fillStyle = "#CBD5E1";
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      // Fat cap nozzle
+      ctx.beginPath();
+      ctx.roundRect(-14, -86, 28, 22, 4);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      // Nozzle dot
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(4, -75, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Spray mist cone
+      ctx.fillStyle = color;
+      for (const [mx, my, mr] of [
+        [28, -80, 5],
+        [44, -88, 6],
+        [46, -72, 4.5],
+        [62, -94, 5],
+        [64, -76, 6.5],
+        [58, -60, 4],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case "street-lighter": {
+      // Classic pocket street lighter with flame (Pin 8)
+      ctx.rotate(0.12);
+      // Flame
+      ctx.beginPath();
+      ctx.moveTo(0, -96);
+      ctx.quadraticCurveTo(22, -66, 12, -46);
+      ctx.quadraticCurveTo(0, -38, -12, -46);
+      ctx.quadraticCurveTo(-22, -66, 0, -96);
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 5.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(0, -56, 5, 11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#FEF08A";
+      ctx.fill();
+
+      // Metal guard
+      ctx.beginPath();
+      ctx.roundRect(-24, -44, 34, 28, 4);
+      ctx.fillStyle = "#D4D4D8";
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      // Red striker lever
+      ctx.beginPath();
+      ctx.roundRect(8, -38, 18, 18, 4);
+      ctx.fillStyle = "#EF4444";
+      ctx.fill();
+      ctx.stroke();
+
+      // Plastic body
+      ctx.beginPath();
+      ctx.roundRect(-30, -18, 60, 102, 10);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      // Specular vertical highlight
+      ctx.beginPath();
+      ctx.moveTo(-16, -2);
+      ctx.lineTo(-16, 68);
+      ctx.strokeStyle = "rgba(255,255,255,0.55)";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      break;
+    }
+
+    case "comic-boom": {
+      // Jagged comic-book explosion starburst (Pin 8)
+      const spikes = 14;
+      const drawBurst = (outer: number, inner: number, fill: string, strokeW: number) => {
+        ctx.beginPath();
+        for (let i = 0; i < spikes * 2; i++) {
+          const r = i % 2 === 0 ? outer : inner;
+          const jitter = i % 4 === 0 ? 1.08 : 0.94;
+          const a = (i / (spikes * 2)) * Math.PI * 2;
+          const px = Math.cos(a) * r * jitter;
+          const py = Math.sin(a) * r * 0.78 * jitter;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (strokeW > 0) {
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = strokeW;
+          ctx.stroke();
+        }
+      };
+      drawBurst(94, 52, accent, 8);
+      drawBurst(68, 36, color, 5);
+      break;
+    }
+
+    case "graff-crown": {
+      // Thick 3-point graffiti writer king crown
+      ctx.beginPath();
+      ctx.moveTo(-66, 42);
+      ctx.lineTo(-82, -32);
+      ctx.lineTo(-28, 6);
+      ctx.lineTo(0, -64);
+      ctx.lineTo(28, 6);
+      ctx.lineTo(82, -32);
+      ctx.lineTo(66, 42);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      // Base bar
+      ctx.beginPath();
+      ctx.roundRect(-68, 42, 136, 22, 8);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.stroke();
+
+      // Accent jewels on tips
+      ctx.fillStyle = accent;
+      for (const [jx, jy] of [
+        [-82, -36],
+        [0, -68],
+        [82, -36],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(jx, jy, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case "fat-cap-nozzle": {
+      // Iconic circular graffiti fat cap nozzle
+      ctx.beginPath();
+      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fillStyle = ink;
+      ctx.fill();
+      break;
+    }
+
+    case "eight-ball": {
+      ctx.beginPath();
+      ctx.arc(0, 0, 76, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      // Glossy crescent highlight
+      ctx.beginPath();
+      ctx.ellipse(-26, -34, 24, 12, -0.6, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fill();
+
+      // White number circle
+      ctx.beginPath();
+      ctx.arc(8, 4, 34, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.fill();
+
+      ctx.fillStyle = ink;
+      ctx.font = '900 44px "Archivo Black", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("8", 8, 7);
+      break;
+    }
+
+    case "tag-arrow-right": {
+      // Sharp handstyle graffiti swoosh arrow (SYNTH style)
+      ctx.beginPath();
+      ctx.moveTo(-88, 22);
+      ctx.quadraticCurveTo(-18, -18, 52, -4);
+      ctx.lineTo(36, -34);
+      ctx.lineTo(90, 2);
+      ctx.lineTo(34, 38);
+      ctx.lineTo(48, 12);
+      ctx.quadraticCurveTo(-16, 4, -84, 36);
+      ctx.closePath();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 14;
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fill();
+      break;
+    }
+
+    case "tag-halo": {
+      // Handstyle writer halo ring
+      ctx.rotate(-0.14);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 78, 24, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 20;
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      break;
+    }
+
+    case "tag-quotes": {
+      // Sharp graffiti handstyle quotation ticks
+      const drawTick = (ox: number) => {
+        ctx.beginPath();
+        ctx.moveTo(ox - 12, -44);
+        ctx.lineTo(ox + 14, -44);
+        ctx.lineTo(ox - 6, 44);
+        ctx.lineTo(ox - 24, 44);
+        ctx.closePath();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 12;
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+      drawTick(-24);
+      drawTick(26);
+      break;
+    }
+
+    case "tag-underline": {
+      // Sweeping graffiti tag underline with sharp drop hook (SYNTH style)
+      ctx.beginPath();
+      ctx.moveTo(-90, 6);
+      ctx.quadraticCurveTo(-10, -24, 86, 2);
+      ctx.lineTo(66, -14);
+      ctx.moveTo(86, 2);
+      ctx.lineTo(64, 18);
+      ctx.moveTo(-18, -10);
+      ctx.quadraticCurveTo(2, 16, -6, 46);
+      ctx.quadraticCurveTo(14, 12, 34, -4);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 18;
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      break;
+    }
+
+    case "paint-splat": {
+      // Organic street paint splash
+      ctx.fillStyle = color;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      const lobes = 11;
+      for (let i = 0; i < lobes * 2; i++) {
+        const a = (i / (lobes * 2)) * Math.PI * 2;
+        const r = i % 2 === 0 ? 78 + (i % 3) * 10 : 38 + (i % 2) * 8;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.quadraticCurveTo(px * 0.92, py * 0.92, px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      // Satellite droplets
+      for (const [dx, dy, dr] of [
+        [-84, -56, 10],
+        [82, -48, 8],
+        [76, 62, 12],
+        [-70, 68, 9],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fill();
+      }
+      break;
+    }
+
+    case "dripping-eye": {
+      // Bloodshot graffiti eyeball with drips
+      ctx.beginPath();
+      ctx.arc(0, -14, 62, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+
+      // Bloodshot veins
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-54, -18);
+      ctx.lineTo(-34, -12);
+      ctx.lineTo(-42, -2);
+      ctx.moveTo(52, -24);
+      ctx.lineTo(36, -14);
+      ctx.lineTo(44, -4);
+      ctx.stroke();
+
+      // Iris + pupil
+      ctx.beginPath();
+      ctx.arc(0, -14, 28, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, -14, 13, 0, Math.PI * 2);
+      ctx.fillStyle = ink;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(-7, -21, 5, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+
+      // Hanging drips
+      ctx.fillStyle = accent;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 5;
+      for (const [dx, dy, dh] of [
+        [-22, 42, 34],
+        [4, 46, 42],
+        [26, 38, 28],
+      ]) {
+        ctx.beginPath();
+        ctx.roundRect(dx - 6, dy, 12, dh, 6);
+        ctx.fill();
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case "lightning-bolt": {
+      ctx.beginPath();
+      ctx.moveTo(18, -90);
+      ctx.lineTo(-50, 8);
+      ctx.lineTo(-4, 8);
+      ctx.lineTo(-22, 90);
+      ctx.lineTo(54, -14);
+      ctx.lineTo(6, -14);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      break;
+    }
+
+    case "chrome-star": {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 === 0 ? 88 : 20;
+        const a = (i * Math.PI) / 4;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 14;
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fill();
+      break;
+    }
+
+    case "street-flame": {
+      ctx.beginPath();
+      ctx.moveTo(0, -90);
+      ctx.bezierCurveTo(38, -54, 72, -16, 56, 38);
+      ctx.bezierCurveTo(44, 76, 16, 86, 0, 86);
+      ctx.bezierCurveTo(-18, 86, -48, 74, -58, 36);
+      ctx.bezierCurveTo(-70, -10, -34, -46, -24, -64);
+      ctx.bezierCurveTo(-18, -42, -6, -36, -6, -54);
+      ctx.bezierCurveTo(-6, -70, 0, -90, 0, -90);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.bezierCurveTo(26, 6, 34, 46, 0, 72);
+      ctx.bezierCurveTo(-34, 46, -26, 6, 0, -24);
+      ctx.closePath();
+      ctx.fillStyle = accent;
+      ctx.fill();
+      break;
+    }
+
+    case "broken-heart": {
+      ctx.beginPath();
+      ctx.moveTo(0, 78);
+      ctx.bezierCurveTo(-84, 24, -88, -54, -38, -68);
+      ctx.bezierCurveTo(-12, -76, 0, -48, 0, -38);
+      ctx.bezierCurveTo(0, -48, 12, -76, 38, -68);
+      ctx.bezierCurveTo(88, -54, 84, 24, 0, 78);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      // Lightning crack
+      ctx.beginPath();
+      ctx.moveTo(0, -36);
+      ctx.lineTo(-14, -6);
+      ctx.lineTo(12, 12);
+      ctx.lineTo(-8, 42);
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+      break;
+    }
+
+    case "cassette-tape": {
+      ctx.beginPath();
+      ctx.roundRect(-86, -54, 172, 108, 12);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      // Label window
+      ctx.beginPath();
+      ctx.roundRect(-70, -38, 140, 56, 6);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      // Tape spools
+      for (const sx of [-32, 32]) {
+        ctx.beginPath();
+        ctx.arc(sx, -10, 15, 0, Math.PI * 2);
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx, -10, 6, 0, Math.PI * 2);
+        ctx.fillStyle = ink;
+        ctx.fill();
+      }
+      ctx.fillStyle = ink;
+      ctx.fillRect(-16, -18, 32, 16);
+
+      // Bottom trapezoid deck
+      ctx.beginPath();
+      ctx.moveTo(-54, 54);
+      ctx.lineTo(-42, 32);
+      ctx.lineTo(42, 32);
+      ctx.lineTo(54, 54);
+      ctx.closePath();
+      ctx.fillStyle = "#3F3F46";
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+
+    case "dice-pair": {
+      const drawDie = (ox: number, oy: number, rot: number, pips: [number, number][]) => {
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.roundRect(-38, -38, 76, 76, 14);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.fillStyle = accent;
+        for (const [px, py] of pips) {
+          ctx.beginPath();
+          ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      };
+      drawDie(-28, -16, -0.22, [
+        [-18, -18],
+        [18, -18],
+        [0, 0],
+        [-18, 18],
+        [18, 18],
+      ]);
+      drawDie(30, 22, 0.24, [
+        [-16, -16],
+        [16, 16],
+      ]);
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Renders a placed StickerStamp onto a target Canvas2D context using canvas
+ * dimensions (width, height) as the coordinate reference.
+ */
+export function drawPlacedStamp(
+  ctx: CanvasRenderingContext2D,
+  stamp: StickerStamp,
+  centerX: number,
+  centerY: number,
+  refW: number,
+  refH: number
+) {
+  const px = centerX + stamp.x * refW;
+  const py = centerY + stamp.y * refH;
+  const size = Math.max(36, stamp.scale * refH);
+
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate((stamp.rotation * Math.PI) / 180);
+  if (stamp.flipX) ctx.scale(-1, 1);
+
+  if (stamp.kind === "text") {
+    const content = (stamp.text ?? stamp.label ?? "TAG").trim();
+    if (content.length > 0) {
+      const fam = stamp.fontFamily || "Archivo Black";
+      const lines = content.split("\n");
+      const fontSize = Math.max(18, Math.round(size * 0.42));
+      const lineStep = fontSize * 0.96;
+      const startY = -((lines.length - 1) * lineStep) / 2;
+      const strokeW = Math.max(0, (stamp.outlineWidth ?? 10) * (size / 220));
+
+      ctx.font = `700 ${fontSize}px "${fam}", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      lines.forEach((line, idx) => {
+        const ly = startY + idx * lineStep;
+        if (strokeW > 0) {
+          ctx.strokeStyle = stamp.accentColor || "#090809";
+          ctx.lineWidth = strokeW * 2;
+          ctx.strokeText(line, 0, ly);
+        }
+        ctx.fillStyle = stamp.color || "#FFFFFF";
+        ctx.fillText(line, 0, ly);
+      });
+    }
+  } else if (stamp.kind === "upload" && stamp.customSrc) {
+    const img = getCachedStampImage(stamp.customSrc);
+    if (img) {
+      const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
+      const drawW = ratio >= 1 ? size : size * ratio;
+      const drawH = ratio >= 1 ? size / ratio : size;
+      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    }
+  } else {
+    drawBuiltInStickerVector(ctx, stamp.kind, size, stamp.color, stamp.accentColor);
+  }
+
+  ctx.restore();
+}
+
+const thumbCache = new Map<string, string>();
+
+/**
+ * Generates a lightweight cached PNG thumbnail data URL for the Draw.io
+ * component panel so every built-in sticker shows its exact live vector art.
+ */
+export function getBuiltInStickerThumb(def: BuiltInStickerDef): string {
+  const cached = thumbCache.get(def.id);
+  if (cached) return cached;
+  if (typeof document === "undefined") return "";
+  const canvas = document.createElement("canvas");
+  canvas.width = 96;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return "";
+  ctx.translate(48, 48);
+  drawBuiltInStickerVector(ctx, def.id, 78, def.defaultColor, def.defaultAccent);
+  const url = canvas.toDataURL("image/png");
+  thumbCache.set(def.id, url);
+  return url;
+}

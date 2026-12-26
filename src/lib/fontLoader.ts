@@ -209,17 +209,33 @@ export function loadStickerFont(
  * typefaces when the Ransom Cutout material is active).
  */
 export function loadFontsForConfig(config: StickerConfig): Promise<void> {
+  const stampFonts = (config.stamps ?? [])
+    .filter((s) => s.kind === "text" && s.fontFamily)
+    .map((s) => s.fontFamily!);
+
   if (config.material === "ransom") {
     const allFamilies = Array.from(
-      new Set([config.fontFamily, ...RANSOM_FONT_FAMILIES])
+      new Set([config.fontFamily, ...RANSOM_FONT_FAMILIES, ...stampFonts])
     );
     return ensureFontStylesheet(allFamilies).then(() =>
       Promise.all([
         loadStickerFont(config.fontFamily, config.fontWeight),
         ...RANSOM_FONT_FAMILIES.map((fam) => loadStickerFont(fam, 400)),
+        ...stampFonts.map((fam) => loadStickerFont(fam, 700)),
       ]).then(() => undefined)
     );
   }
+
+  if (stampFonts.length > 0) {
+    const allFamilies = Array.from(new Set([config.fontFamily, ...stampFonts]));
+    return ensureFontStylesheet(allFamilies).then(() =>
+      Promise.all([
+        loadStickerFont(config.fontFamily, config.fontWeight),
+        ...stampFonts.map((fam) => loadStickerFont(fam, 700)),
+      ]).then(() => undefined)
+    );
+  }
+
   return loadStickerFont(config.fontFamily, config.fontWeight);
 }
 

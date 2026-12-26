@@ -1,11 +1,25 @@
 import type { StickerConfig } from "@/presets/types";
 import { drawOrnamentLayer, type BBox } from "./ornaments";
+import { drawPlacedStamp } from "./stickerLibrary";
 import {
   buildSmoothContourCanvas,
   drawCardSubstrate,
   getPooledCanvas,
   isCardSubstrate,
 } from "./substrates";
+
+export interface ProjectedStampRect {
+  /** Normalized center X (0..1 of output width) */
+  cx: number;
+  /** Normalized center Y (0..1 of output height) */
+  cy: number;
+  /** Normalized square size relative to output height (0..1.5) */
+  sizeH: number;
+  /** Optional explicit normalized width (0..1 of output width), used for wide text boxes */
+  widthW?: number;
+  /** Effective fit scale mapping work-space deltas to output pixels */
+  fitScale: number;
+}
 
 export interface RenderPassOptions {
   /** Fast interactive preview mode: half-res vinyl contour dilation + pooled buffers. Exports always use false. */
@@ -21,6 +35,10 @@ export interface TypographyPassResult {
   substrateMaskCanvas: HTMLCanvasElement;
   /** Bounding box of core text */
   bbox: BBox;
+  /** Exact projected screen rect for the main typography layer (null when text is empty) */
+  textRect: ProjectedStampRect | null;
+  /** Exact projected screen rect per placed StickerStamp id for interactive selection */
+  stampRects: Record<string, ProjectedStampRect>;
 }
 
 interface PixelBounds {
@@ -530,20 +548,38 @@ export function renderTypographyPass(
     : null;
   const faceCtx = workFaceCanvas ? workFaceCanvas.getContext("2d")! : null;
 
+  const hasMainText = config.text.trim().length > 0;
   const layout = layoutLines(artCtx, config, width, height, workW, workH);
   const { glyphs, fontSize, bbox } = layout;
 
+  const scaleFactor = width / 1000;
+  const stamps = config.stamps ?? [];
+  const isCard = isCardSubstrate(config.substrate);
+  const textOffX = isCard ? 0 : (config.textX ?? 0) * width;
+  const textOffY = isCard ? 0 : (config.textY ?? 0) * height;
+  const textScale = Math.max(0.25, Math.min(2.2, config.textScale ?? 1));
+
   const rotRad = (config.rotation * Math.PI) / 180;
   const applyGlobalRotation = (ctx: CanvasRenderingContext2D) => {
-    ctx.translate(bbox.cx, bbox.cy);
+    ctx.translate(bbox.cx + textOffX, bbox.cy + textOffY);
     ctx.rotate(rotRad);
+    if (!isCard) ctx.scale(textScale, textScale);
     ctx.translate(-bbox.cx, -bbox.cy);
   };
 
-  const scaleFactor = width / 1000;
+  // Non-card substrates draw back stamps directly on workArtCanvas so they
+  // inherit the unified vinyl die-cut contour seamlessly.
+  if (!isCard && stamps.length > 0) {
+    for (const stamp of stamps) {
+      if (stamp.layer === "back") {
+        drawPlacedStamp(artCtx, stamp, workW * 0.5, workH * 0.5, width, height);
+      }
+    }
+  }
 
-  artCtx.save();
-  applyGlobalRotation(artCtx);
+  if (hasMainText) {
+    artCtx.save();
+    applyGlobalRotation(artCtx);
 
   drawOrnamentLayer(
     artCtx,
@@ -631,9 +667,18 @@ export function renderTypographyPass(
     "front"
   );
 
-  artCtx.restore();
+    artCtx.restore();
+  }
 
-  if (faceCtx && config.material !== "ransom") {
+  if (!isCard && stamps.length > 0) {
+    for (const stamp of stamps) {
+      if (stamp.layer === "front") {
+        drawPlacedStamp(artCtx, stamp, workW * 0.5, workH * 0.5, width, height);
+      }
+    }
+  }
+
+  if (hasMainText && faceCtx && config.material !== "ransom") {
     faceCtx.save();
     applyGlobalRotation(faceCtx);
     faceCtx.fillStyle = "#FF0000";
@@ -693,32 +738,67 @@ export function renderTypographyPass(
     outFaceCtx.restore();
   };
 
-  if (isCardSubstrate(config.substrate)) {
+  const stampRects: Record<string, ProjectedStampRect> = {};
+  let textRect: ProjectedStampRect | null = null;
+
+  if (isCard) {
     const belly = drawCardSubstrate(compCtx, width, height, config);
     if (needSubMask) {
       substrateMaskCanvas.getContext("2d")!.drawImage(compositeCanvas, 0, 0);
     }
 
-    const artBounds = findOpaqueBounds(workArtCanvas);
+    for (const stamp of stamps) {
+      if (stamp.layer === "back") {
+        drawPlacedStamp(compCtx, stamp, width * 0.5, height * 0.5, width, height);
+      }
+    }
+
+    const artBounds = hasMainText ? findOpaqueBounds(workArtCanvas) : null;
     if (artBounds) {
+      const cardTextOffX = (config.textX ?? 0) * width;
+      const cardTextOffY = (config.textY ?? 0) * height;
+      const scaledW = belly.w * textScale;
+      const scaledH = belly.h * textScale;
+      const destX = belly.x + (belly.w - scaledW) / 2 + cardTextOffX;
+      const destY = belly.y + (belly.h - scaledH) / 2 + cardTextOffY;
+
       blitFitted(
         compCtx,
         workArtCanvas,
         artBounds,
-        belly.x,
-        belly.y,
-        belly.w,
-        belly.h,
-        1.15
+        destX,
+        destY,
+        scaledW,
+        scaledH,
+        1.15 * textScale
       );
       writePackedFaceMask(
         artBounds,
-        belly.x,
-        belly.y,
-        belly.w,
-        belly.h,
-        1.15
+        destX,
+        destY,
+        scaledW,
+        scaledH,
+        1.15 * textScale
       );
+      textRect = {
+        cx: (destX + scaledW / 2) / width,
+        cy: (destY + scaledH / 2) / height,
+        sizeH: scaledH / height,
+        widthW: scaledW / width,
+        fitScale: 1,
+      };
+    }
+
+    for (const stamp of stamps) {
+      if (stamp.layer === "front") {
+        drawPlacedStamp(compCtx, stamp, width * 0.5, height * 0.5, width, height);
+      }
+      stampRects[stamp.id] = {
+        cx: 0.5 + stamp.x,
+        cy: 0.5 + stamp.y,
+        sizeH: stamp.scale,
+        fitScale: 1,
+      };
     }
   } else {
     const workComposite = getPooledCanvas("typo-work-comp", workW, workH);
@@ -759,6 +839,15 @@ export function renderTypographyPass(
       const marginY = height * 0.065;
       const safeW = width - marginX * 2;
       const safeH = height - marginY * 2;
+      const fitScale = Math.min(
+        safeW / fullBounds.w,
+        safeH / fullBounds.h,
+        1.18
+      );
+      const drawW = fullBounds.w * fitScale;
+      const drawH = fullBounds.h * fitScale;
+      const dx = marginX + (safeW - drawW) / 2;
+      const dy = marginY + (safeH - drawH) / 2;
 
       blitFitted(compCtx, workComposite, fullBounds, marginX, marginY, safeW, safeH, 1.18);
       writePackedFaceMask(fullBounds, marginX, marginY, safeW, safeH, 1.18);
@@ -774,6 +863,33 @@ export function renderTypographyPass(
           1.18
         );
       }
+
+      if (hasMainText) {
+        const twx = bbox.cx + textOffX;
+        const twy = bbox.cy + textOffY;
+        const outTx = dx + (twx - fullBounds.x) * fitScale;
+        const outTy = dy + (twy - fullBounds.y) * fitScale;
+        textRect = {
+          cx: outTx / width,
+          cy: outTy / height,
+          sizeH: (bbox.h * textScale * fitScale) / height,
+          widthW: (bbox.w * textScale * fitScale) / width,
+          fitScale,
+        };
+      }
+
+      for (const stamp of stamps) {
+        const wx = workW * 0.5 + stamp.x * width;
+        const wy = workH * 0.5 + stamp.y * height;
+        const outX = dx + (wx - fullBounds.x) * fitScale;
+        const outY = dy + (wy - fullBounds.y) * fitScale;
+        stampRects[stamp.id] = {
+          cx: outX / width,
+          cy: outY / height,
+          sizeH: (stamp.scale * height * fitScale) / height,
+          fitScale,
+        };
+      }
     }
   }
 
@@ -782,5 +898,7 @@ export function renderTypographyPass(
     faceMaskCanvas,
     substrateMaskCanvas,
     bbox,
+    textRect,
+    stampRects,
   };
 }

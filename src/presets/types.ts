@@ -48,6 +48,27 @@ export type GritType = "none" | "xerox" | "halftone" | "vhs" | "weathered";
 
 export type BackdropType = "mat" | "paper" | "pole" | "laptop";
 
+export type StampCategory = "characters" | "props" | "flairs" | "icons";
+
+export interface StickerStamp {
+  id: string;
+  kind: string; // Built-in StickerLibrary id, "upload", or "text"
+  label: string;
+  x: number; // Normalized offset from canvas center (-0.65..0.65)
+  y: number; // Normalized offset from canvas center (-0.65..0.65)
+  scale: number; // Relative to canvas height (0.12..1.6)
+  rotation: number; // Degrees (-180..180)
+  color: string;
+  accentColor: string;
+  layer: "back" | "front";
+  flipX?: boolean;
+  customSrc?: string;
+  /** Optional text stamp properties when kind === "text" */
+  text?: string;
+  fontFamily?: string;
+  outlineWidth?: number;
+}
+
 export interface StickerConfig {
   presetId: string;
   text: string;
@@ -94,6 +115,13 @@ export interface StickerConfig {
   grit: GritType;
   gritIntensity: number; // 0 to 100
   chromeGloss: number; // 0 to 100
+
+  /** Free Draw.io canvas positioning for the main typography layer */
+  textX?: number;
+  textY?: number;
+  textScale?: number;
+
+  stamps?: StickerStamp[];
 }
 
 export interface StylePreset {

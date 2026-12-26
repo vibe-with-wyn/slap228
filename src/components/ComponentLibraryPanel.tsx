@@ -1,0 +1,826 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import type {
+  StampCategory,
+  StickerConfig,
+  StickerStamp,
+  StyleCategory,
+  StylePreset,
+} from "@/presets/types";
+import { CATEGORY_META, STYLE_PRESETS } from "@/presets/catalog";
+import { CURATED_FONTS } from "@/presets/fonts";
+import {
+  STAMP_CATEGORIES,
+  STICKER_LIBRARY,
+  getBuiltInStickerThumb,
+  type BuiltInStickerDef,
+} from "@/engine/stickerLibrary";
+import { MAIN_TEXT_LAYER_ID } from "./StudioCanvas";
+import { CustomColorPicker } from "./CustomColorPicker";
+import { GuidanceIcon } from "./GuidanceIcon";
+
+export interface UploadedComponentItem {
+  id: string;
+  label: string;
+  src: string;
+}
+
+type LibraryTab = "stickers" | "templates" | "uploads" | "layers";
+
+interface ComponentLibraryPanelProps {
+  open: boolean;
+  onClose: () => void;
+  config: StickerConfig;
+  selectedLayerId: string | null;
+  onSelectLayer: (id: string | null) => void;
+  onAddBuiltInStamp: (def: BuiltInStickerDef) => void;
+  onAddTextStamp: () => void;
+  onAddUploadedStamp: (item: UploadedComponentItem) => void;
+  onUpdateStamp: (id: string, patch: Partial<StickerStamp>) => void;
+  onMoveStampOrder: (id: string, dir: "up" | "down") => void;
+  onDuplicateStamp: (id: string) => void;
+  onDeleteStamp: (id: string) => void;
+  onUpdateMainText: (patch: Partial<StickerConfig>) => void;
+  onApplyTemplate: (preset: StylePreset) => void;
+  onResetBlank: () => void;
+  uploads: UploadedComponentItem[];
+  onUploadFiles: (files: FileList) => void;
+  onRemoveUpload: (id: string) => void;
+}
+
+const STAMP_SWATCHES = [
+  "#F5F5F5",
+  "#090809",
+  "#FD2AB0",
+  "#FFD600",
+  "#65FF00",
+  "#38BDF8",
+  "#EF4444",
+];
+
+const QUICK_TEXT_FONTS = CURATED_FONTS.slice(0, 18);
+
+export function ComponentLibraryPanel({
+  open,
+  onClose,
+  config,
+  selectedLayerId,
+  onSelectLayer,
+  onAddBuiltInStamp,
+  onAddTextStamp,
+  onAddUploadedStamp,
+  onUpdateStamp,
+  onMoveStampOrder,
+  onDuplicateStamp,
+  onDeleteStamp,
+  onUpdateMainText,
+  onApplyTemplate,
+  onResetBlank,
+  uploads,
+  onUploadFiles,
+  onRemoveUpload,
+}: ComponentLibraryPanelProps) {
+  const [tab, setTab] = useState<LibraryTab>("stickers");
+  const [search, setSearch] = useState("");
+  const [stampCat, setStampCat] = useState<StampCategory | "all">("all");
+  const [templateCat, setTemplateCat] = useState<StyleCategory | "all">("all");
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
+
+  const thumbs = useMemo(() => {
+    const map: Record<string, string> = {};
+    if (typeof document === "undefined") return map;
+    for (const def of STICKER_LIBRARY) {
+      map[def.id] = getBuiltInStickerThumb(def);
+    }
+    return map;
+  }, []);
+
+  if (!open) return null;
+
+  const q = search.trim().toLowerCase();
+  const stamps = config.stamps ?? [];
+  const selectedStamp = stamps.find((s) => s.id === selectedLayerId) ?? null;
+  const mainTextSelected =
+    selectedLayerId === MAIN_TEXT_LAYER_ID && config.text.trim().length > 0;
+
+  const filteredStickers = STICKER_LIBRARY.filter((s) => {
+    if (stampCat !== "all" && s.category !== stampCat) return false;
+    if (q && !s.label.toLowerCase().includes(q) && !s.category.includes(q)) {
+      return false;
+    }
+    return true;
+  });
+
+  const filteredTemplates = STYLE_PRESETS.filter((p) => {
+    if (templateCat !== "all" && p.category !== templateCat) return false;
+    if (
+      q &&
+      !p.name.toLowerCase().includes(q) &&
+      !p.shortNote.toLowerCase().includes(q) &&
+      !p.config.fontFamily.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  return (
+    <aside
+      aria-label="Component library"
+      className="anim-fade fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-22 z-30 flex w-[286px] sm:w-[298px] flex-col overflow-hidden rounded-[14px] spray-dock"
+    >
+      {/* Header + Quick Add Text + Search */}
+      <div className="border-b border-hairline-dark px-3.5 pt-3 pb-2.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-[13px] font-semibold text-wall">
+              Components
+            </span>
+            <span className="font-mono text-[10px] text-ash-dark">
+              {STICKER_LIBRARY.length + STYLE_PRESETS.length + uploads.length}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onAddTextStamp}
+              title="Add free text layer"
+              className="press-btn inline-flex h-6 items-center gap-1 rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[10px] text-wall hover:border-pink-vivid hover:text-pink-vivid"
+            >
+              <GuidanceIcon name="more-add-plus" size={10} />
+              <span>Text</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close component panel"
+              className="press-btn flex h-6 w-6 items-center justify-center rounded-[6px] text-ash-dark hover:bg-spray-hover hover:text-wall"
+            >
+              <GuidanceIcon name="remove-x-cross" size={13} />
+            </button>
+          </div>
+        </div>
+
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search stickers, styles..."
+          className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/45 focus:border-pink-vivid focus:outline-none"
+        />
+
+        {/* 4 Draw.io Workbench Tabs */}
+        <div className="grid grid-cols-4 gap-1">
+          {(
+            [
+              { id: "stickers", label: "Stickers" },
+              { id: "templates", label: "Styles" },
+              { id: "uploads", label: "Uploads" },
+              {
+                id: "layers",
+                label: stamps.length > 0 ? `Layers (${stamps.length})` : "Layers",
+              },
+            ] as { id: LibraryTab; label: string }[]
+          ).map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`press-btn rounded-[6px] py-1.5 text-[10px] font-medium truncate px-1 ${
+                  active
+                    ? "bg-pink-228 text-white"
+                    : "bg-spray text-ash-dark hover:text-wall"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Scrollable Body */}
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+        {/* STICKERS TAB */}
+        {tab === "stickers" ? (
+          <>
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+              <button
+                type="button"
+                onClick={() => setStampCat("all")}
+                className={`press-btn shrink-0 rounded-[5px] px-2 py-1 text-[10px] font-medium ${
+                  stampCat === "all"
+                    ? "bg-white/15 text-wall"
+                    : "text-ash-dark hover:text-wall"
+                }`}
+              >
+                All
+              </button>
+              {STAMP_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setStampCat(c.id)}
+                  className={`press-btn shrink-0 rounded-[5px] px-2 py-1 text-[10px] font-medium ${
+                    stampCat === c.id
+                      ? "bg-white/15 text-wall"
+                      : "text-ash-dark hover:text-wall"
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+
+            <p className="font-mono text-[10px] text-ash-dark/70">
+              Click or drag onto canvas. Scroll to zoom, drag stage to pan.
+            </p>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {filteredStickers.map((def) => (
+                <button
+                  key={def.id}
+                  type="button"
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(
+                      "application/x-slap228-stamp",
+                      JSON.stringify({ type: "builtin", id: def.id })
+                    );
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
+                  onClick={() => onAddBuiltInStamp(def)}
+                  title={`Add ${def.label}`}
+                  className="press-btn group flex flex-col items-center gap-1 rounded-[9px] border border-hairline-dark bg-spray p-2 hover:border-pink-vivid/70 hover:bg-spray-hover"
+                >
+                  {thumbs[def.id] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={thumbs[def.id]}
+                      alt={def.label}
+                      draggable={false}
+                      className="h-12 w-12 object-contain transition-transform duration-150 group-hover:scale-110"
+                    />
+                  ) : (
+                    <span className="h-12 w-12 rounded bg-white/5" />
+                  )}
+                  <span className="w-full truncate text-center text-[10px] text-ash-dark group-hover:text-wall">
+                    {def.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+
+        {/* TEMPLATES / STYLES TAB */}
+        {tab === "templates" ? (
+          <>
+            <button
+              type="button"
+              onClick={onResetBlank}
+              className="press-btn flex w-full items-center justify-between rounded-[9px] border border-dashed border-hairline-dark bg-spray/70 px-3 py-2 text-left hover:border-pink-vivid hover:bg-spray"
+            >
+              <div>
+                <div className="text-[12px] font-medium text-wall">
+                  Blank Canvas
+                </div>
+                <div className="font-mono text-[9px] text-ash-dark">
+                  Clear everything and build from scratch
+                </div>
+              </div>
+              <GuidanceIcon name="more-add-plus" size={13} className="text-pink-vivid" />
+            </button>
+
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+              {CATEGORY_META.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setTemplateCat(cat.id)}
+                  className={`press-btn shrink-0 rounded-[5px] px-2 py-1 text-[10px] font-medium ${
+                    templateCat === cat.id
+                      ? "bg-white/15 text-wall"
+                      : "text-ash-dark hover:text-wall"
+                  }`}
+                >
+                  {cat.id === "all"
+                    ? `All (${STYLE_PRESETS.length})`
+                    : cat.label.split(" ")[0]}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-1.5">
+              {filteredTemplates.map((preset) => {
+                const active = config.presetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onApplyTemplate(preset)}
+                    className={`press-btn flex w-full items-center justify-between gap-2 rounded-[9px] border px-2.5 py-2 text-left ${
+                      active
+                        ? "border-pink-vivid bg-pink-soft text-wall"
+                        : "border-hairline-dark bg-spray text-wall hover:border-white/25 hover:bg-spray-hover"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[12px] font-medium">
+                        {preset.name}
+                      </div>
+                      <div className="truncate font-mono text-[9px] text-ash-dark">
+                        {preset.config.fontFamily} / {preset.config.substrate}
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        backgroundColor: preset.config.fillColor,
+                        borderColor: preset.config.outlineColor,
+                      }}
+                      className="h-5 w-5 shrink-0 rounded-full border-2"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
+
+        {/* UPLOADS TAB */}
+        {tab === "uploads" ? (
+          <div className="space-y-3">
+            <input
+              ref={uploadInputRef}
+              type="file"
+              accept="image/png,image/webp,image/svg+xml,image/jpeg"
+              multiple
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                  onUploadFiles(e.target.files);
+                }
+                e.target.value = "";
+              }}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => uploadInputRef.current?.click()}
+              className="press-btn flex w-full flex-col items-center gap-1.5 rounded-[10px] border border-dashed border-hairline-dark bg-spray/70 px-3 py-5 text-center hover:border-pink-vivid hover:bg-spray"
+            >
+              <GuidanceIcon name="up-arrow" size={18} className="text-pink-vivid" />
+              <span className="text-[12px] font-medium text-wall">
+                Upload sticker graphic
+              </span>
+              <span className="font-mono text-[10px] text-ash-dark">
+                PNG, WebP, SVG (stays local)
+              </span>
+            </button>
+
+            {uploads.length > 0 ? (
+              <div className="grid grid-cols-2 gap-2">
+                {uploads.map((item) => (
+                  <div
+                    key={item.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(
+                        "application/x-slap228-stamp",
+                        JSON.stringify({ type: "upload", id: item.id })
+                      );
+                      e.dataTransfer.effectAllowed = "copy";
+                    }}
+                    className="group relative flex flex-col items-center gap-1 rounded-[9px] border border-hairline-dark bg-spray p-2 hover:border-pink-vivid/70"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onAddUploadedStamp(item)}
+                      className="flex w-full flex-col items-center gap-1"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.src}
+                        alt={item.label}
+                        draggable={false}
+                        className="h-14 w-full object-contain"
+                      />
+                      <span className="w-full truncate text-center font-mono text-[10px] text-ash-dark group-hover:text-wall">
+                        {item.label}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveUpload(item.id)}
+                      aria-label={`Remove ${item.label}`}
+                      className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-spray-stage/90 text-ash-dark opacity-0 group-hover:opacity-100 hover:text-wall"
+                    >
+                      <GuidanceIcon name="remove-x-cross" size={10} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-center font-mono text-[10px] text-ash-dark/65">
+                Drop in characters, logos, or transparent PNGs to freely edit on canvas.
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        {/* LAYERS TAB (Everything Freely Editable) */}
+        {tab === "layers" ? (
+          <div className="space-y-2">
+            {config.text.trim().length > 0 ? (
+              <div
+                onClick={() => onSelectLayer(MAIN_TEXT_LAYER_ID)}
+                className={`flex cursor-pointer items-center justify-between gap-2 rounded-[8px] border px-2.5 py-2 ${
+                  mainTextSelected
+                    ? "border-pink-vivid bg-pink-soft text-wall"
+                    : "border-hairline-dark bg-spray/80 text-wall hover:bg-spray-hover"
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <GuidanceIcon
+                    name="pen"
+                    size={13}
+                    className="text-pink-vivid shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate text-[12px] font-medium text-wall">
+                      {config.text.replace(/\n/g, " ")}
+                    </div>
+                    <div className="font-mono text-[9px] text-ash-dark">
+                      Main Text (drag on stage)
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onUpdateMainText({ text: "", textX: 0, textY: 0, textScale: 1 });
+                    if (mainTextSelected) onSelectLayer(null);
+                  }}
+                  aria-label="Clear main text"
+                  className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] text-ash-dark hover:bg-white/10 hover:text-wall"
+                >
+                  <GuidanceIcon name="bin" size={12} />
+                </button>
+              </div>
+            ) : null}
+
+            {stamps.length === 0 && config.text.trim().length === 0 ? (
+              <p className="py-6 text-center font-mono text-[10px] text-ash-dark/70">
+                Canvas is empty. Add text, stickers, or upload art to begin.
+              </p>
+            ) : (
+              stamps.map((stamp, idx) => {
+                const active = selectedLayerId === stamp.id;
+                return (
+                  <div
+                    key={stamp.id}
+                    onClick={() => onSelectLayer(stamp.id)}
+                    className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] border px-2.5 py-2 ${
+                      active
+                        ? "border-pink-vivid bg-pink-soft text-wall"
+                        : "border-hairline-dark bg-spray text-wall hover:bg-spray-hover"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[12px] font-medium">
+                        {stamp.kind === "text"
+                          ? stamp.text || stamp.label
+                          : stamp.label}
+                      </div>
+                      <div className="font-mono text-[9px] uppercase text-ash-dark">
+                        {stamp.layer === "front" ? "Over text" : "Behind text"}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        disabled={idx === stamps.length - 1}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onMoveStampOrder(stamp.id, "up");
+                        }}
+                        aria-label="Move layer forward"
+                        className="press-btn flex h-6 w-5 items-center justify-center rounded-[4px] text-ash-dark hover:bg-white/10 hover:text-wall disabled:opacity-25"
+                      >
+                        <GuidanceIcon name="up-arrow" size={10} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onMoveStampOrder(stamp.id, "down");
+                        }}
+                        aria-label="Move layer backward"
+                        className="press-btn flex h-6 w-5 items-center justify-center rounded-[4px] text-ash-dark hover:bg-white/10 hover:text-wall disabled:opacity-25"
+                      >
+                        <GuidanceIcon name="down-arrow" size={10} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteStamp(stamp.id);
+                        }}
+                        aria-label={`Delete ${stamp.label}`}
+                        className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] text-ash-dark hover:bg-white/10 hover:text-wall"
+                      >
+                        <GuidanceIcon name="bin" size={12} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Main Text Free-Edit Inspector Footer */}
+      {mainTextSelected ? (
+        <div className="border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-[11px] font-semibold text-wall">
+              Main Text Layer
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateMainText({
+                    textX: 0,
+                    textY: 0,
+                    textScale: 1,
+                    rotation: 0,
+                  })
+                }
+                className="press-btn rounded-[5px] bg-spray px-2 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
+              >
+                Center
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onUpdateMainText({ text: "", textX: 0, textY: 0, textScale: 1 });
+                  onSelectLayer(null);
+                }}
+                title="Remove main text"
+                className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-pink-vivid"
+              >
+                <GuidanceIcon name="bin" size={11} />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                <span>Size</span>
+                <span className="text-wall">
+                  {Math.round((config.textScale ?? 1) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                className="pink-range"
+                min={0.3}
+                max={1.9}
+                step={0.05}
+                value={config.textScale ?? 1}
+                onChange={(e) =>
+                  onUpdateMainText({ textScale: parseFloat(e.target.value) })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                <span>Angle</span>
+                <span className="text-wall">{config.rotation}deg</span>
+              </div>
+              <input
+                type="range"
+                className="pink-range"
+                min={-45}
+                max={45}
+                step={1}
+                value={config.rotation}
+                onChange={(e) =>
+                  onUpdateMainText({ rotation: parseInt(e.target.value, 10) })
+                }
+              />
+            </label>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Selected Sticker / Text Stamp Inspector Footer */}
+      {selectedStamp ? (
+        <div className="border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-[11px] font-semibold text-wall">
+              {selectedStamp.kind === "text"
+                ? "Text Layer"
+                : selectedStamp.label}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateStamp(selectedStamp.id, {
+                    layer: selectedStamp.layer === "front" ? "back" : "front",
+                  })
+                }
+                className="press-btn rounded-[5px] bg-spray px-1.5 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
+              >
+                {selectedStamp.layer === "front" ? "Send Back" : "Bring Front"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateStamp(selectedStamp.id, {
+                    flipX: !selectedStamp.flipX,
+                  })
+                }
+                className="press-btn rounded-[5px] bg-spray px-1.5 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
+              >
+                Flip
+              </button>
+              <button
+                type="button"
+                onClick={() => onDuplicateStamp(selectedStamp.id)}
+                title="Duplicate"
+                className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-wall"
+              >
+                <GuidanceIcon name="more-add-plus" size={11} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onDeleteStamp(selectedStamp.id)}
+                title="Delete"
+                className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-pink-vivid"
+              >
+                <GuidanceIcon name="bin" size={11} />
+              </button>
+            </div>
+          </div>
+
+          {selectedStamp.kind === "text" ? (
+            <div className="space-y-1.5">
+              <input
+                type="text"
+                maxLength={32}
+                value={selectedStamp.text ?? ""}
+                onChange={(e) =>
+                  onUpdateStamp(selectedStamp.id, {
+                    text: e.target.value,
+                    label: e.target.value || "Text",
+                  })
+                }
+                placeholder="Type text..."
+                className="h-7 w-full rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
+              />
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                {QUICK_TEXT_FONTS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() =>
+                      onUpdateStamp(selectedStamp.id, { fontFamily: f.family })
+                    }
+                    className={`press-btn shrink-0 rounded-[5px] px-2 py-0.5 text-[10px] ${
+                      selectedStamp.fontFamily === f.family
+                        ? "bg-pink-228 text-white"
+                        : "bg-spray text-ash-dark hover:text-wall"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                <span>Size</span>
+                <span className="text-wall">
+                  {Math.round(selectedStamp.scale * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                className="pink-range"
+                min={0.12}
+                max={1.4}
+                step={0.02}
+                value={selectedStamp.scale}
+                onChange={(e) =>
+                  onUpdateStamp(selectedStamp.id, {
+                    scale: parseFloat(e.target.value),
+                  })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                <span>Angle</span>
+                <span className="text-wall">{selectedStamp.rotation}deg</span>
+              </div>
+              <input
+                type="range"
+                className="pink-range"
+                min={-180}
+                max={180}
+                step={1}
+                value={selectedStamp.rotation}
+                onChange={(e) =>
+                  onUpdateStamp(selectedStamp.id, {
+                    rotation: parseInt(e.target.value, 10),
+                  })
+                }
+              />
+            </label>
+          </div>
+
+          {selectedStamp.kind !== "upload" ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[9px] text-ash-dark">Fill</span>
+                <div className="flex items-center gap-1">
+                  {STAMP_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      aria-label={`Set fill to ${hex}`}
+                      onClick={() =>
+                        onUpdateStamp(selectedStamp.id, { color: hex })
+                      }
+                      style={{ backgroundColor: hex }}
+                      className={`h-4 w-4 rounded-full border press-btn ${
+                        selectedStamp.color.toLowerCase() === hex.toLowerCase()
+                          ? "border-pink-vivid ring-1 ring-pink-vivid"
+                          : "border-white/20"
+                      }`}
+                    />
+                  ))}
+                  <CustomColorPicker
+                    value={selectedStamp.color}
+                    onChange={(hex) =>
+                      onUpdateStamp(selectedStamp.id, { color: hex })
+                    }
+                    ariaLabel="Custom sticker fill color"
+                    size="sm"
+                    align="right"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[9px] text-ash-dark">
+                  {selectedStamp.kind === "text" ? "Outline" : "Accent"}
+                </span>
+                <div className="flex items-center gap-1">
+                  {STAMP_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      aria-label={`Set accent to ${hex}`}
+                      onClick={() =>
+                        onUpdateStamp(selectedStamp.id, { accentColor: hex })
+                      }
+                      style={{ backgroundColor: hex }}
+                      className={`h-4 w-4 rounded-full border press-btn ${
+                        selectedStamp.accentColor.toLowerCase() ===
+                        hex.toLowerCase()
+                          ? "border-pink-vivid ring-1 ring-pink-vivid"
+                          : "border-white/20"
+                      }`}
+                    />
+                  ))}
+                  <CustomColorPicker
+                    value={selectedStamp.accentColor}
+                    onChange={(hex) =>
+                      onUpdateStamp(selectedStamp.id, { accentColor: hex })
+                    }
+                    ariaLabel="Custom sticker accent color"
+                    size="sm"
+                    align="right"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </aside>
+  );
+}

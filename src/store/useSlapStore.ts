@@ -10,6 +10,11 @@ export interface ToastItem {
   detail?: string;
 }
 
+export interface PendingCanvasUpload {
+  label: string;
+  src: string;
+}
+
 interface SlapStoreState {
   /** Shared live specimen word typed on the homepage */
   previewText: string;
@@ -20,6 +25,10 @@ interface SlapStoreState {
   addToTray: (slap: SavedSlap) => void;
   removeFromTray: (id: string) => void;
   clearTray: () => void;
+
+  /** Transient upload handoff from Styles page into Blank Canvas Studio */
+  pendingUpload: PendingCanvasUpload | null;
+  setPendingUpload: (item: PendingCanvasUpload | null) => void;
 
   /** Transient toast stack (not persisted) */
   toasts: ToastItem[];
@@ -43,6 +52,9 @@ export const useSlapStore = create<SlapStoreState>()(
           tray: state.tray.filter((item) => item.id !== id),
         })),
       clearTray: () => set({ tray: [] }),
+
+      pendingUpload: null,
+      setPendingUpload: (item) => set({ pendingUpload: item }),
 
       toasts: [],
       pushToast: (title, detail) => {

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CATEGORY_META,
   SAMPLE_WORDS,
@@ -8,17 +10,40 @@ import {
 } from "@/presets/catalog";
 import type { StyleCategory } from "@/presets/types";
 import { useSlapStore } from "@/store/useSlapStore";
+import { runViewTransition } from "@/lib/viewTransition";
 import { SpecimenCard } from "./SpecimenCard";
 import { GuidanceIcon } from "./GuidanceIcon";
 import { Footer } from "./Footer";
 
 export function HomeClient() {
+  const router = useRouter();
   const previewText = useSlapStore((s) => s.previewText);
   const setPreviewText = useSlapStore((s) => s.setPreviewText);
+  const setPendingUpload = useSlapStore((s) => s.setPendingUpload);
+  const pushToast = useSlapStore((s) => s.pushToast);
 
   const [category, setCategory] = useState<StyleCategory | "all">("all");
   const [sampleIdx, setSampleIdx] = useState(0);
   const [debouncedText, setDebouncedText] = useState(previewText);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleUploadToCanvas = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !file.type.startsWith("image/")) {
+      if (file) pushToast("Drop a PNG, WebP, SVG, or JPG image");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const src = typeof reader.result === "string" ? reader.result : "";
+      if (!src) return;
+      const label = file.name.replace(/\.[^.]+$/, "").slice(0, 22) || "Upload";
+      setPendingUpload({ label, src });
+      runViewTransition(() => router.push("/studio/blank"));
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Debounce canvas updates slightly so typing stays instant at 120fps
   useEffect(() => {
@@ -87,34 +112,67 @@ export function HomeClient() {
             </div>
           </div>
 
-          {/* Clean Editorial Category Navigation */}
-          <div
-            role="tablist"
-            aria-label="Filter sticker styles"
-            className="snap-rail mt-5 flex items-center gap-6 sm:gap-8"
-          >
-            {CATEGORY_META.map((cat) => {
-              const active = category === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  role="tab"
-                  type="button"
-                  aria-selected={active}
-                  onClick={() => setCategory(cat.id)}
-                  className={`relative shrink-0 pb-2.5 text-[13px] font-medium transition-colors duration-150 ${
-                    active ? "text-spray" : "text-ash hover:text-spray"
-                  }`}
-                >
-                  <span>{cat.label}</span>
-                  <span
-                    className={`absolute inset-x-0 bottom-0 h-[2px] bg-pink-vivid origin-left transition-transform duration-200 ease-out ${
-                      active ? "scale-x-100" : "scale-x-0"
+          {/* Clean Editorial Category Navigation + Free Canvas Creation Actions */}
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div
+              role="tablist"
+              aria-label="Filter sticker styles"
+              className="snap-rail flex items-center gap-6 sm:gap-8"
+            >
+              {CATEGORY_META.map((cat) => {
+                const active = category === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={active}
+                    onClick={() => setCategory(cat.id)}
+                    className={`relative shrink-0 pb-2.5 text-[13px] font-medium transition-colors duration-150 ${
+                      active ? "text-spray" : "text-ash hover:text-spray"
                     }`}
-                  />
-                </button>
-              );
-            })}
+                  >
+                    <span>{cat.label}</span>
+                    <span
+                      className={`absolute inset-x-0 bottom-0 h-[2px] bg-pink-vivid origin-left transition-transform duration-200 ease-out ${
+                        active ? "scale-x-100" : "scale-x-0"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2 pb-1.5">
+              <input
+                ref={uploadInputRef}
+                type="file"
+                accept="image/png,image/webp,image/svg+xml,image/jpeg"
+                onChange={handleUploadToCanvas}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => uploadInputRef.current?.click()}
+                className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-mortar-line bg-brick px-3 text-[12px] font-medium text-spray hover:border-spray hover:bg-mortar/40"
+              >
+                <GuidanceIcon name="up-arrow" size={13} />
+                <span>Upload to Canvas</span>
+              </button>
+              <Link
+                href="/studio/blank"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey) return;
+                  e.preventDefault();
+                  setPendingUpload(null);
+                  runViewTransition(() => router.push("/studio/blank"));
+                }}
+                className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] bg-pink-228 px-3 text-[12px] font-medium text-white hover:bg-pink-vivid"
+              >
+                <GuidanceIcon name="more-add-plus" size={13} />
+                <span>Blank Canvas</span>
+              </Link>
+            </div>
           </div>
         </section>
 

@@ -5,7 +5,10 @@ import { RANSOM_FONT_FAMILIES, buildGoogleFontsUrl } from "@/presets/fonts";
 import { StudioClient } from "@/components/StudioClient";
 
 export function generateStaticParams() {
-  return STYLE_PRESETS.map((preset) => ({ style: preset.slug }));
+  return [
+    ...STYLE_PRESETS.map((preset) => ({ style: preset.slug })),
+    { style: "blank" },
+  ];
 }
 
 export async function generateMetadata({

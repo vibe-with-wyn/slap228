@@ -63,6 +63,74 @@ body {
   overflow-x: hidden;
 }
 
+/* Custom Zero-JS Architectural Scrollbars (replaces native OS scrollbars) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(9, 8, 9, 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(9, 8, 9, 0.22);
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--pink);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.spray-dock,
+.spray-dock *,
+.slap-scroll-dark,
+.slap-scroll-dark * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(245, 245, 245, 0.2) transparent;
+}
+
+.spray-dock::-webkit-scrollbar,
+.spray-dock *::-webkit-scrollbar,
+.slap-scroll-dark::-webkit-scrollbar,
+.slap-scroll-dark *::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.spray-dock::-webkit-scrollbar-track,
+.spray-dock *::-webkit-scrollbar-track,
+.slap-scroll-dark::-webkit-scrollbar-track,
+.slap-scroll-dark *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.spray-dock::-webkit-scrollbar-thumb,
+.spray-dock *::-webkit-scrollbar-thumb,
+.slap-scroll-dark::-webkit-scrollbar-thumb,
+.slap-scroll-dark *::-webkit-scrollbar-thumb {
+  background-color: rgba(245, 245, 245, 0.22);
+  border-radius: 999px;
+}
+
+.spray-dock::-webkit-scrollbar-thumb:hover,
+.spray-dock *::-webkit-scrollbar-thumb:hover,
+.slap-scroll-dark::-webkit-scrollbar-thumb:hover,
+.slap-scroll-dark *::-webkit-scrollbar-thumb:hover {
+  background-color: var(--pink-vivid);
+}
+
 @layer base {
   /* High-contrast accessible focus ring in Graffiti Hot Pink */
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
