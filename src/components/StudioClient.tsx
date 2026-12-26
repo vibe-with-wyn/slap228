@@ -14,7 +14,13 @@ import type {
   WarpType,
 } from "@/presets/types";
 import { STYLE_PRESETS, presetToConfig } from "@/presets/catalog";
-import { CURATED_FONTS } from "@/presets/fonts";
+import {
+  CURATED_FONTS,
+  FONT_CATEGORIES,
+  getFontEntry,
+  type CuratedFont,
+  type FontCategory,
+} from "@/presets/fonts";
 import {
   decodeConfigFromParam,
   encodeConfigToParam,
@@ -28,7 +34,12 @@ import { isCardSubstrate } from "@/engine/substrates";
 import { StudioCanvas } from "./StudioCanvas";
 import { ExportDialog } from "./ExportDialog";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
-import { loadAllCatalogFonts } from "@/lib/fontLoader";
+import {
+  ensureFontStylesheet,
+  getCustomFonts,
+  loadFontCategory,
+  registerCustomFontFile,
+} from "@/lib/fontLoader";
 import { runViewTransition } from "@/lib/viewTransition";
 
 interface StudioClientProps {
@@ -225,6 +236,14 @@ export function StudioClient({ preset }: StudioClientProps) {
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
   const [backdrop, setBackdrop] = useState<BackdropType>("mat");
   const [exportOpen, setExportOpen] = useState(false);
+  const [fontTab, setFontTab] = useState<FontCategory | "custom">(
+    () => getFontEntry(preset.config.fontFamily)?.vibe ?? "graffiti"
+  );
+  const [fontSearch, setFontSearch] = useState("");
+  const [customFontList, setCustomFontList] = useState<CuratedFont[]>(() =>
+    getCustomFonts()
+  );
+  const fontFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const lightRef = useRef<{ x: number; y: number }>({ x: 0.22, y: 0.25 });
 
@@ -340,11 +359,61 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const togglePanel = (panel: Exclude<DockPanel, null>) => {
     setPresetMenuOpen(false);
-    if (panel === "text") {
-      loadAllCatalogFonts();
+    if (panel === "text" && fontTab !== "custom") {
+      void loadFontCategory(fontTab);
     }
     setOpenPanel((cur) => (cur === panel ? null : panel));
   };
+
+  const handleFontTabChange = (tab: FontCategory | "custom") => {
+    setFontTab(tab);
+    setFontSearch("");
+    if (tab !== "custom") {
+      void loadFontCategory(tab);
+    }
+  };
+
+  const handleCustomFontUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const entry = await registerCustomFontFile(file);
+      setCustomFontList([...getCustomFonts()]);
+      setFontTab("custom");
+      setFontSearch("");
+      updateConfig({ fontFamily: entry.family, fontWeight: 400 });
+      pushToast(`Loaded ${entry.label}`);
+    } catch {
+      pushToast("Could not load that font file");
+    }
+  };
+
+  const trimmedFontQuery = fontSearch.trim().toLowerCase();
+  const visibleFonts: CuratedFont[] = trimmedFontQuery
+    ? [...customFontList, ...CURATED_FONTS].filter(
+        (f) =>
+          f.label.toLowerCase().includes(trimmedFontQuery) ||
+          f.family.toLowerCase().includes(trimmedFontQuery) ||
+          f.foundry.toLowerCase().includes(trimmedFontQuery) ||
+          f.vibe.toLowerCase().includes(trimmedFontQuery)
+      )
+    : fontTab === "custom"
+    ? customFontList
+    : CURATED_FONTS.filter((f) => f.vibe === fontTab);
+
+  useEffect(() => {
+    if (openPanel !== "text" || !trimmedFontQuery) return;
+    const fams = visibleFonts
+      .filter((f) => f.source !== "custom")
+      .slice(0, 24)
+      .map((f) => f.family);
+    if (fams.length > 0) {
+      void ensureFontStylesheet(fams);
+    }
+  }, [openPanel, trimmedFontQuery, visibleFonts]);
 
   const handleSubstrateChange = (sub: SubstrateType) => {
     if (sub === "eggshell") {
@@ -794,34 +863,135 @@ export function StudioClient({ preset }: StudioClientProps) {
                     </div>
                   ) : null}
 
-                  {/* Visual Font Specimen Picker */}
-                  <div className="space-y-2">
-                    <span className="block text-[12px] text-ash-dark">Font</span>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[168px] overflow-y-auto pr-1">
-                      {CURATED_FONTS.map((font) => {
-                        const active = config.fontFamily === font.family;
-                        return (
-                          <button
-                            key={font.id}
-                            type="button"
-                            onClick={() =>
-                              updateConfig({
-                                fontFamily: font.family,
-                                fontWeight: font.weights[0],
-                              })
-                            }
-                            style={{ fontFamily: `"${font.family}", sans-serif` }}
-                            className={`press-btn truncate rounded-[8px] px-2.5 py-2 text-left text-[14px] transition-colors duration-150 ${
-                              active
-                                ? "bg-pink-228 text-white"
-                                : "bg-spray text-wall hover:bg-spray-hover"
-                            }`}
-                          >
-                            {font.label}
-                          </button>
-                        );
-                      })}
+                  {/* Tabbed Culture Font Specimen Browser + Local Font Upload */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12px] text-ash-dark">Font</span>
+                        <span className="font-mono text-[10px] text-ash-dark/70">
+                          {CURATED_FONTS.length + customFontList.length}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          aria-label="Filter fonts"
+                          value={fontSearch}
+                          onChange={(e) => setFontSearch(e.target.value)}
+                          placeholder="Search..."
+                          className="h-7 w-28 sm:w-36 rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall placeholder:text-ash-dark/45 focus:border-pink-vivid focus:outline-none"
+                        />
+                        <input
+                          ref={fontFileInputRef}
+                          type="file"
+                          accept=".ttf,.otf,.woff,.woff2"
+                          onChange={handleCustomFontUpload}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => fontFileInputRef.current?.click()}
+                          className="press-btn inline-flex h-7 items-center gap-1 rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[10px] text-wall hover:border-pink-vivid hover:text-pink-vivid"
+                        >
+                          <GuidanceIcon name="more-add-plus" size={11} />
+                          <span>Load font</span>
+                        </button>
+                      </div>
                     </div>
+
+                    {!trimmedFontQuery ? (
+                      <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                        {FONT_CATEGORIES.map((cat) => {
+                          const active = fontTab === cat.id;
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => handleFontTabChange(cat.id)}
+                              className={`press-btn shrink-0 rounded-[6px] px-2.5 py-1 text-[11px] font-medium ${
+                                active
+                                  ? "bg-pink-228 text-white"
+                                  : "bg-spray text-ash-dark hover:text-wall"
+                              }`}
+                            >
+                              {cat.label}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => handleFontTabChange("custom")}
+                          className={`press-btn shrink-0 rounded-[6px] px-2.5 py-1 text-[11px] font-medium ${
+                            fontTab === "custom"
+                              ? "bg-pink-228 text-white"
+                              : "bg-spray text-ash-dark hover:text-wall"
+                          }`}
+                        >
+                          Local{customFontList.length > 0 ? ` (${customFontList.length})` : ""}
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {visibleFonts.length > 0 ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[188px] overflow-y-auto pr-1">
+                        {visibleFonts.map((font) => {
+                          const active = config.fontFamily === font.family;
+                          return (
+                            <button
+                              key={font.id}
+                              type="button"
+                              onClick={() =>
+                                updateConfig({
+                                  fontFamily: font.family,
+                                  fontWeight: font.weights[0] ?? 400,
+                                })
+                              }
+                              className={`press-btn flex flex-col items-start rounded-[8px] px-2.5 py-2 text-left transition-colors duration-150 ${
+                                active
+                                  ? "bg-pink-228 text-white"
+                                  : "bg-spray text-wall hover:bg-spray-hover"
+                              }`}
+                            >
+                              <span
+                                style={{
+                                  fontFamily: `"${font.family}", sans-serif`,
+                                  fontWeight: font.weights[0] ?? 400,
+                                }}
+                                className="w-full truncate text-[15px] leading-snug"
+                              >
+                                {font.label}
+                              </span>
+                              <span
+                                className={`mt-0.5 font-mono text-[9px] uppercase tracking-[0.06em] ${
+                                  active ? "text-white/75" : "text-ash-dark/65"
+                                }`}
+                              >
+                                {font.foundry}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="rounded-[8px] border border-dashed border-hairline-dark bg-spray/60 px-3 py-5 text-center">
+                        <p className="text-[12px] text-ash-dark">
+                          {fontTab === "custom"
+                            ? "Drop in any .ttf, .otf, or .woff2 font from your machine."
+                            : `No fonts matching "${fontSearch}".`}
+                        </p>
+                        {fontTab === "custom" ? (
+                          <button
+                            type="button"
+                            onClick={() => fontFileInputRef.current?.click()}
+                            className="press-btn mt-2.5 inline-flex items-center gap-1.5 rounded-[7px] bg-pink-228 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-pink-vivid"
+                          >
+                            <GuidanceIcon name="more-add-plus" size={12} />
+                            <span>Choose font file</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
 
                   {/* Clean 6-Option Warp Row */}

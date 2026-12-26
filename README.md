@@ -63,6 +63,6 @@ If you want to run it locally, check the scripts, or look through how the projec
 
 - UI icons: [Streamline Guidance](https://www.streamlinehq.com/icons/guidance) (CC BY 4.0)
 - UI display font: Dirtyline 36daysoftype 2022 (`public/fonts/DIRTYLINE_LICENSE.txt`)
-- Sticker typefaces: loaded on demand from Google Fonts
+- Sticker typefaces: self-hosted SIL OFL fonts from [Velvetyne](https://velvetyne.fr) and [Collletttivo](https://www.collletttivo.it) (`public/fonts/stickers/LICENSES.md`), plus on-demand cuts from [Fontshare](https://www.fontshare.com) and Google Fonts, plus local `.ttf` / `.otf` / `.woff2` font loading right in the browser
 
 Stay up.

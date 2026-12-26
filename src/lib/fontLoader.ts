@@ -1,88 +1,158 @@
 import {
   CURATED_FONTS,
   RANSOM_FONT_FAMILIES,
+  buildFontshareUrl,
   buildGoogleFontsUrl,
+  getFontEntry,
+  type CuratedFont,
+  type FontCategory,
 } from "@/presets/fonts";
 import type { StickerConfig } from "@/presets/types";
 
-const FONT_PARAM_BY_FAMILY = new Map<string, string>(
-  CURATED_FONTS.map((f) => [f.family, f.googleParam])
-);
-
 const stylesheetPromises = new Map<string, Promise<void>>();
+const localFacePromises = new Map<string, Promise<void>>();
 const loadedSpecs = new Set<string>();
 const inFlightLoads = new Map<string, Promise<void>>();
+const customFonts: CuratedFont[] = [];
 
 function isAlreadyInDomHead(family: string): boolean {
   if (typeof document === "undefined") return false;
-  const param = FONT_PARAM_BY_FAMILY.get(family);
-  if (!param) return false;
-  const links = document.querySelectorAll<HTMLLinkElement>(
-    'link[rel="stylesheet"][href*="fonts.googleapis.com"]'
-  );
-  for (const link of links) {
-    if (link.href.includes(`family=${param}`)) {
-      return true;
+  const entry = getFontEntry(family);
+  if (!entry) return false;
+
+  if (entry.source === "google" && entry.googleParam) {
+    const links = document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="stylesheet"][href*="fonts.googleapis.com"]'
+    );
+    for (const link of links) {
+      if (link.href.includes(`family=${entry.googleParam}`)) return true;
+    }
+  } else if (entry.source === "fontshare" && entry.fontshareParam) {
+    const links = document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="stylesheet"][href*="api.fontshare.com"]'
+    );
+    for (const link of links) {
+      if (link.href.includes(entry.fontshareParam)) return true;
     }
   }
   return false;
 }
 
+function injectStylesheet(href: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    const timer = window.setTimeout(finish, 2400);
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.onload = () => {
+      window.clearTimeout(timer);
+      finish();
+    };
+    link.onerror = () => {
+      window.clearTimeout(timer);
+      finish();
+    };
+    document.head.appendChild(link);
+  });
+}
+
+function loadLocalFontEntry(entry: CuratedFont): Promise<void> {
+  if (
+    typeof document === "undefined" ||
+    typeof FontFace === "undefined" ||
+    !entry.localUrl
+  ) {
+    return Promise.resolve();
+  }
+  const existing = localFacePromises.get(entry.family);
+  if (existing) return existing;
+
+  const weight = String(entry.weights[0] ?? 400);
+  const promise = (async () => {
+    try {
+      const face = new FontFace(entry.family, `url(${entry.localUrl}) format("woff2")`, {
+        weight: "100 900",
+        style: "normal",
+        display: "swap",
+      });
+      const loaded = await Promise.race([
+        face.load(),
+        new Promise<null>((r) => window.setTimeout(() => r(null), 3000)),
+      ]);
+      if (loaded) {
+        document.fonts.add(loaded);
+        loadedSpecs.add(`${weight}|${entry.family}`);
+        loadedSpecs.add(`400|${entry.family}`);
+      }
+    } catch {
+      // Allow graceful fallback if a local font fails to load
+    }
+  })();
+
+  localFacePromises.set(entry.family, promise);
+  return promise;
+}
+
 /**
- * Injects a deduplicated Google Fonts stylesheet for any not-yet-requested
- * families and resolves once the stylesheet has registered its @font-face rules
- * (with a 2s safety timeout so offline/slow networks never leave a blank card).
+ * Ensures stylesheets or self-hosted FontFace instances are registered for all
+ * requested curated families across Google Fonts, Fontshare, and local OFL woff2s.
  */
 export function ensureFontStylesheet(families: string[]): Promise<void> {
   if (typeof document === "undefined") return Promise.resolve();
 
-  const missingFamilies: string[] = [];
+  const missingGoogle: string[] = [];
+  const missingFontshare: string[] = [];
   const pending: Promise<void>[] = [];
 
   for (const family of families) {
+    const entry = getFontEntry(family);
+    if (!entry) continue;
+
+    if (entry.source === "local") {
+      pending.push(loadLocalFontEntry(entry));
+      continue;
+    }
+
     const existing = stylesheetPromises.get(family);
     if (existing) {
       pending.push(existing);
       continue;
     }
+
     if (isAlreadyInDomHead(family)) {
       const resolved = Promise.resolve();
       stylesheetPromises.set(family, resolved);
       continue;
     }
-    if (!FONT_PARAM_BY_FAMILY.has(family)) continue;
-    missingFamilies.push(family);
+
+    if (entry.source === "google") {
+      missingGoogle.push(family);
+    } else if (entry.source === "fontshare") {
+      missingFontshare.push(family);
+    }
   }
 
-  if (missingFamilies.length > 0) {
-    const href = buildGoogleFontsUrl(missingFamilies);
+  if (missingGoogle.length > 0) {
+    const href = buildGoogleFontsUrl(missingGoogle);
     if (href) {
-      const linkPromise = new Promise<void>((resolve) => {
-        let done = false;
-        const finish = () => {
-          if (done) return;
-          done = true;
-          resolve();
-        };
-        const timer = window.setTimeout(finish, 2000);
-        const link = document.createElement("link");
-        link.rel = "stylesheet";
-        link.href = href;
-        link.onload = () => {
-          window.clearTimeout(timer);
-          finish();
-        };
-        link.onerror = () => {
-          window.clearTimeout(timer);
-          finish();
-        };
-        document.head.appendChild(link);
-      });
+      const p = injectStylesheet(href);
+      for (const fam of missingGoogle) stylesheetPromises.set(fam, p);
+      pending.push(p);
+    }
+  }
 
-      for (const fam of missingFamilies) {
-        stylesheetPromises.set(fam, linkPromise);
-      }
-      pending.push(linkPromise);
+  if (missingFontshare.length > 0) {
+    const href = buildFontshareUrl(missingFontshare);
+    if (href) {
+      const p = injectStylesheet(href);
+      for (const fam of missingFontshare) stylesheetPromises.set(fam, p);
+      pending.push(p);
     }
   }
 
@@ -102,19 +172,22 @@ export function loadStickerFont(
     return Promise.resolve();
   }
 
-  const key = `${weight}|${family}`;
+  const entry = getFontEntry(family);
+  const resolvedWeight = entry?.weights[0] ?? weight;
+  const key = `${resolvedWeight}|${family}`;
   if (loadedSpecs.has(key)) return Promise.resolve();
 
   const existing = inFlightLoads.get(key);
   if (existing) return existing;
 
   const promise = ensureFontStylesheet([family])
-    .then(() =>
-      Promise.race([
-        document.fonts.load(`${weight} 48px "${family}"`, "STAY UP 228"),
-        new Promise<FontFace[]>((r) => window.setTimeout(() => r([]), 2200)),
-      ])
-    )
+    .then(() => {
+      if (loadedSpecs.has(key)) return [];
+      return Promise.race([
+        document.fonts.load(`${resolvedWeight} 48px "${family}"`, "STAY UP 228"),
+        new Promise<FontFace[]>((r) => window.setTimeout(() => r([]), 2400)),
+      ]);
+    })
     .then((faces) => {
       if (faces.length > 0) {
         loadedSpecs.add(key);
@@ -151,9 +224,62 @@ export function loadFontsForConfig(config: StickerConfig): Promise<void> {
 }
 
 /**
- * Lazily loads all 23 curated sticker fonts only when the user opens the
- * visual font picker inside the Studio Text dock.
+ * Lazily loads only the fonts belonging to one culture tab inside the Studio
+ * font picker (10-19 fonts per tab instead of blasting 90+ requests at once).
  */
-export function loadAllCatalogFonts() {
-  void ensureFontStylesheet(CURATED_FONTS.map((f) => f.family));
+export function loadFontCategory(category: FontCategory): Promise<void> {
+  const fams = CURATED_FONTS.filter((f) => f.vibe === category).map(
+    (f) => f.family
+  );
+  return ensureFontStylesheet(fams);
+}
+
+/**
+ * Registers a user-provided local .ttf / .otf / .woff2 font file straight into
+ * document.fonts via the native FontFace API (100% client-side, zero upload).
+ */
+export async function registerCustomFontFile(
+  file: File
+): Promise<CuratedFont> {
+  if (typeof document === "undefined" || typeof FontFace === "undefined") {
+    throw new Error("FontFace API not supported in this browser");
+  }
+
+  const rawName = file.name
+    .replace(/\.(ttf|otf|woff2?|TTF|OTF|WOFF2?)$/, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/[^a-zA-Z0-9 ]/g, "")
+    .trim();
+  const family = rawName.length > 0 ? rawName.slice(0, 32) : `Custom Font ${customFonts.length + 1}`;
+  const id = `custom-${family.toLowerCase().replace(/\s+/g, "-")}-${Date.now().toString(36)}`;
+
+  const buffer = await file.arrayBuffer();
+  const face = new FontFace(family, buffer, {
+    weight: "100 900",
+    style: "normal",
+  });
+  const loaded = await face.load();
+  document.fonts.add(loaded);
+  loadedSpecs.add(`400|${family}`);
+
+  const existingIdx = customFonts.findIndex((f) => f.family === family);
+  const entry: CuratedFont = {
+    id,
+    family,
+    label: family,
+    vibe: "graffiti",
+    weights: [400],
+    source: "custom",
+    foundry: "Local",
+  };
+  if (existingIdx >= 0) {
+    customFonts[existingIdx] = entry;
+  } else {
+    customFonts.unshift(entry);
+  }
+  return entry;
+}
+
+export function getCustomFonts(): CuratedFont[] {
+  return customFonts;
 }

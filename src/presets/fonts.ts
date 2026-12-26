@@ -1,64 +1,271 @@
-import type { StyleCategory } from "./types";
+export type FontCategory =
+  | "graffiti"
+  | "gothic"
+  | "y2k"
+  | "handwritten"
+  | "brutalist"
+  | "vintage";
+
+export type FontSource = "local" | "google" | "fontshare" | "custom";
 
 export interface CuratedFont {
   id: string;
   family: string;
   label: string;
-  vibe: StyleCategory;
+  vibe: FontCategory;
   weights: number[];
-  googleParam: string;
+  source: FontSource;
+  foundry: string;
+  googleParam?: string;
+  fontshareParam?: string;
+  localUrl?: string;
 }
 
+export const FONT_CATEGORIES: { id: FontCategory; label: string }[] = [
+  { id: "graffiti", label: "Graffiti" },
+  { id: "gothic", label: "Gothic" },
+  { id: "y2k", label: "Y2K" },
+  { id: "handwritten", label: "Handstyle" },
+  { id: "brutalist", label: "Brutalist" },
+  { id: "vintage", label: "Vintage" },
+];
+
 export const CURATED_FONTS: CuratedFont[] = [
-  // Hip-Hop & Graffiti
+  // =========================================================================
+  // GRAFFITI, THROW-UP & SPRAY
+  // =========================================================================
   {
     id: "rubik-bubbles",
     family: "Rubik Bubbles",
     label: "Rubik Bubbles",
-    vibe: "hiphop",
+    vibe: "graffiti",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Rubik+Bubbles",
   },
   {
     id: "sedgwick-ave-display",
     family: "Sedgwick Ave Display",
-    label: "Sedgwick Ave Display",
-    vibe: "hiphop",
+    label: "Sedgwick Ave",
+    vibe: "graffiti",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Sedgwick+Ave+Display",
   },
   {
     id: "rubik-wet-paint",
     family: "Rubik Wet Paint",
     label: "Rubik Wet Paint",
-    vibe: "hiphop",
+    vibe: "graffiti",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Rubik+Wet+Paint",
+  },
+  {
+    id: "rubik-spray-paint",
+    family: "Rubik Spray Paint",
+    label: "Rubik Spray Paint",
+    vibe: "graffiti",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Rubik+Spray+Paint",
+  },
+  {
+    id: "rubik-burned",
+    family: "Rubik Burned",
+    label: "Rubik Burned",
+    vibe: "graffiti",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Rubik+Burned",
+  },
+  {
+    id: "rubik-distressed",
+    family: "Rubik Distressed",
+    label: "Rubik Distressed",
+    vibe: "graffiti",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Rubik+Distressed",
+  },
+  {
+    id: "rubik-vinyl",
+    family: "Rubik Vinyl",
+    label: "Rubik Vinyl",
+    vibe: "graffiti",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Rubik+Vinyl",
+  },
+  {
+    id: "rubik-beastly",
+    family: "Rubik Beastly",
+    label: "Rubik Beastly",
+    vibe: "graffiti",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Rubik+Beastly",
+  },
+  {
+    id: "rubik-iso",
+    family: "Rubik Iso",
+    label: "Rubik Iso",
+    vibe: "graffiti",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Rubik+Iso",
   },
   {
     id: "bungee",
     family: "Bungee",
     label: "Bungee",
-    vibe: "hiphop",
+    vibe: "graffiti",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Bungee",
+  },
+  {
+    id: "bungee-shade",
+    family: "Bungee Shade",
+    label: "Bungee Shade",
+    vibe: "graffiti",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Bungee+Shade",
   },
   {
     id: "anton",
     family: "Anton",
     label: "Anton",
-    vibe: "hiphop",
+    vibe: "graffiti",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Anton",
   },
+  {
+    id: "danfo",
+    family: "Danfo",
+    label: "Danfo",
+    vibe: "graffiti",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Danfo",
+  },
+  {
+    id: "climate-crisis",
+    family: "Climate Crisis",
+    label: "Climate Crisis",
+    vibe: "graffiti",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Climate+Crisis",
+  },
+  {
+    id: "kaerukaeru",
+    family: "Kaeru Kaeru",
+    label: "Kaeru Kaeru",
+    vibe: "graffiti",
+    weights: [400],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/kaerukaeru.woff2",
+  },
+  {
+    id: "comico",
+    family: "Comico",
+    label: "Comico",
+    vibe: "graffiti",
+    weights: [400],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "comico@400",
+  },
 
-  // Gothic & Dark
+  // =========================================================================
+  // GOTHIC, BLACKLETTER & ACID-MEDIEVAL
+  // =========================================================================
+  {
+    id: "trickster",
+    family: "Trickster",
+    label: "Trickster",
+    vibe: "gothic",
+    weights: [400],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/trickster.woff2",
+  },
+  {
+    id: "basteleur",
+    family: "Basteleur",
+    label: "Basteleur Bold",
+    vibe: "gothic",
+    weights: [700],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/basteleur.woff2",
+  },
+  {
+    id: "ouroboros",
+    family: "Ouroboros",
+    label: "Ouroboros",
+    vibe: "gothic",
+    weights: [400],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/ouroboros.woff2",
+  },
+  {
+    id: "cantique",
+    family: "Cantique",
+    label: "Cantique",
+    vibe: "gothic",
+    weights: [400],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/cantique.woff2",
+  },
+  {
+    id: "bluu-next",
+    family: "Bluu Next",
+    label: "Bluu Next",
+    vibe: "gothic",
+    weights: [700],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/bluu-next.woff2",
+  },
+  {
+    id: "avara",
+    family: "Avara",
+    label: "Avara Bold",
+    vibe: "gothic",
+    weights: [700],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/avara.woff2",
+  },
   {
     id: "unifraktur-maguntia",
     family: "UnifrakturMaguntia",
     label: "Unifraktur Maguntia",
     vibe: "gothic",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "UnifrakturMaguntia",
   },
   {
@@ -67,6 +274,8 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Pirata One",
     vibe: "gothic",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Pirata+One",
   },
   {
@@ -75,6 +284,8 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Metal Mania",
     vibe: "gothic",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Metal+Mania",
   },
   {
@@ -83,6 +294,8 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Nosifer",
     vibe: "gothic",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Nosifer",
   },
   {
@@ -91,16 +304,162 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Grenze Gotisch",
     vibe: "gothic",
     weights: [700, 900],
+    source: "google",
+    foundry: "Google",
     googleParam: "Grenze+Gotisch:wght@700;900",
   },
+  {
+    id: "jacquard-12",
+    family: "Jacquard 12",
+    label: "Jacquard 12",
+    vibe: "gothic",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Jacquard+12",
+  },
+  {
+    id: "jacquard-24",
+    family: "Jacquard 24",
+    label: "Jacquard 24",
+    vibe: "gothic",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Jacquard+24",
+  },
+  {
+    id: "new-rocker",
+    family: "New Rocker",
+    label: "New Rocker",
+    vibe: "gothic",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "New+Rocker",
+  },
+  {
+    id: "germania-one",
+    family: "Germania One",
+    label: "Germania One",
+    vibe: "gothic",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Germania+One",
+  },
+  {
+    id: "fruktur",
+    family: "Fruktur",
+    label: "Fruktur",
+    vibe: "gothic",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Fruktur",
+  },
+  {
+    id: "eater",
+    family: "Eater",
+    label: "Eater",
+    vibe: "gothic",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Eater",
+  },
+  {
+    id: "butcherman",
+    family: "Butcherman",
+    label: "Butcherman",
+    vibe: "gothic",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Butcherman",
+  },
+  {
+    id: "creepster",
+    family: "Creepster",
+    label: "Creepster",
+    vibe: "gothic",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Creepster",
+  },
 
-  // Y2K & Cyber
+  // =========================================================================
+  // Y2K, CYBER & PIXEL RAVE
+  // =========================================================================
+  {
+    id: "gulax",
+    family: "Gulax",
+    label: "Gulax",
+    vibe: "y2k",
+    weights: [400],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/gulax.woff2",
+  },
+  {
+    id: "vg5000",
+    family: "VG5000",
+    label: "VG5000",
+    vibe: "y2k",
+    weights: [400],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/vg5000.woff2",
+  },
+  {
+    id: "ortica",
+    family: "Ortica Angular",
+    label: "Ortica Angular",
+    vibe: "y2k",
+    weights: [700],
+    source: "local",
+    foundry: "Collletttivo",
+    localUrl: "/fonts/stickers/ortica.woff2",
+  },
+  {
+    id: "technor",
+    family: "Technor",
+    label: "Technor",
+    vibe: "y2k",
+    weights: [700],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "technor@700",
+  },
+  {
+    id: "array",
+    family: "Array",
+    label: "Array",
+    vibe: "y2k",
+    weights: [700],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "array@700",
+  },
+  {
+    id: "striper",
+    family: "Striper",
+    label: "Striper",
+    vibe: "y2k",
+    weights: [400],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "striper@400",
+  },
   {
     id: "syne",
     family: "Syne",
     label: "Syne ExtraBold",
     vibe: "y2k",
     weights: [800],
+    source: "google",
+    foundry: "Google",
     googleParam: "Syne:wght@800",
   },
   {
@@ -109,6 +468,8 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Orbitron Black",
     vibe: "y2k",
     weights: [900],
+    source: "google",
+    foundry: "Google",
     googleParam: "Orbitron:wght@900",
   },
   {
@@ -117,6 +478,8 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Rubik Glitch",
     vibe: "y2k",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Rubik+Glitch",
   },
   {
@@ -125,16 +488,112 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Silkscreen",
     vibe: "y2k",
     weights: [700],
+    source: "google",
+    foundry: "Google",
     googleParam: "Silkscreen:wght@700",
   },
+  {
+    id: "press-start-2p",
+    family: "Press Start 2P",
+    label: "Press Start 2P",
+    vibe: "y2k",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Press+Start+2P",
+  },
+  {
+    id: "dotgothic16",
+    family: "DotGothic16",
+    label: "DotGothic16",
+    vibe: "y2k",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "DotGothic16",
+  },
+  {
+    id: "monoton",
+    family: "Monoton",
+    label: "Monoton",
+    vibe: "y2k",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Monoton",
+  },
+  {
+    id: "plaster",
+    family: "Plaster",
+    label: "Plaster",
+    vibe: "y2k",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Plaster",
+  },
+  {
+    id: "stalinist-one",
+    family: "Stalinist One",
+    label: "Stalinist One",
+    vibe: "y2k",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Stalinist+One",
+  },
+  {
+    id: "michroma",
+    family: "Michroma",
+    label: "Michroma",
+    vibe: "y2k",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Michroma",
+  },
+  {
+    id: "faster-one",
+    family: "Faster One",
+    label: "Faster One",
+    vibe: "y2k",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Faster+One",
+  },
+  {
+    id: "rampart-one",
+    family: "Rampart One",
+    label: "Rampart One",
+    vibe: "y2k",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Rampart+One",
+  },
+  {
+    id: "train-one",
+    family: "Train One",
+    label: "Train One",
+    vibe: "y2k",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Train+One",
+  },
 
-  // Handwritten & Raw
+  // =========================================================================
+  // HANDSTYLE, MARKER & BRUSH SCRIPT
+  // =========================================================================
   {
     id: "permanent-marker",
     family: "Permanent Marker",
     label: "Permanent Marker",
     vibe: "handwritten",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Permanent+Marker",
   },
   {
@@ -143,14 +602,18 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Rock Salt",
     vibe: "handwritten",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Rock+Salt",
   },
   {
     id: "rubik-marker-hatch",
     family: "Rubik Marker Hatch",
-    label: "Rubik Marker Hatch",
+    label: "Marker Hatch",
     vibe: "handwritten",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Rubik+Marker+Hatch",
   },
   {
@@ -159,16 +622,236 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Knewave",
     vibe: "handwritten",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Knewave",
   },
+  {
+    id: "mrs-sheppards",
+    family: "Mrs Sheppards",
+    label: "Mrs Sheppards",
+    vibe: "handwritten",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Mrs+Sheppards",
+  },
+  {
+    id: "mr-dafoe",
+    family: "Mr Dafoe",
+    label: "Mr Dafoe",
+    vibe: "handwritten",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Mr+Dafoe",
+  },
+  {
+    id: "yellowtail",
+    family: "Yellowtail",
+    label: "Yellowtail",
+    vibe: "handwritten",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Yellowtail",
+  },
+  {
+    id: "caveat-brush",
+    family: "Caveat Brush",
+    label: "Caveat Brush",
+    vibe: "handwritten",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Caveat+Brush",
+  },
+  {
+    id: "telma",
+    family: "Telma",
+    label: "Telma Bold",
+    vibe: "handwritten",
+    weights: [700],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "telma@700",
+  },
+  {
+    id: "britney",
+    family: "Britney",
+    label: "Britney Bold",
+    vibe: "handwritten",
+    weights: [700],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "britney@700",
+  },
 
-  // Vintage & Streetwear
+  // =========================================================================
+  // BRUTALIST, CLUB POSTER & EXPERIMENTAL DISPLAY
+  // =========================================================================
+  {
+    id: "le-murmure",
+    family: "Le Murmure",
+    label: "Le Murmure",
+    vibe: "brutalist",
+    weights: [400],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/le-murmure.woff2",
+  },
+  {
+    id: "sporting-grotesque",
+    family: "Sporting Grotesque",
+    label: "Sporting Grotesque",
+    vibe: "brutalist",
+    weights: [700],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/sporting-grotesque.woff2",
+  },
+  {
+    id: "anthony",
+    family: "Anthony",
+    label: "Anthony",
+    vibe: "brutalist",
+    weights: [400],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/anthony.woff2",
+  },
+  {
+    id: "backout",
+    family: "BackOut",
+    label: "BackOut",
+    vibe: "brutalist",
+    weights: [400],
+    source: "local",
+    foundry: "Velvetyne",
+    localUrl: "/fonts/stickers/backout.woff2",
+  },
+  {
+    id: "mattone",
+    family: "Mattone",
+    label: "Mattone Black",
+    vibe: "brutalist",
+    weights: [900],
+    source: "local",
+    foundry: "Collletttivo",
+    localUrl: "/fonts/stickers/mattone.woff2",
+  },
+  {
+    id: "mazius-display",
+    family: "Mazius Display",
+    label: "Mazius Display",
+    vibe: "brutalist",
+    weights: [700],
+    source: "local",
+    foundry: "Collletttivo",
+    localUrl: "/fonts/stickers/mazius-display.woff2",
+  },
+  {
+    id: "ribes",
+    family: "Ribes",
+    label: "Ribes Black",
+    vibe: "brutalist",
+    weights: [900],
+    source: "local",
+    foundry: "Collletttivo",
+    localUrl: "/fonts/stickers/ribes.woff2",
+  },
+  {
+    id: "necto-mono",
+    family: "Necto Mono",
+    label: "Necto Mono",
+    vibe: "brutalist",
+    weights: [400],
+    source: "local",
+    foundry: "Collletttivo",
+    localUrl: "/fonts/stickers/necto-mono.woff2",
+  },
+  {
+    id: "clash-display",
+    family: "Clash Display",
+    label: "Clash Display",
+    vibe: "brutalist",
+    weights: [700],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "clash-display@700",
+  },
+  {
+    id: "panchang",
+    family: "Panchang",
+    label: "Panchang Bold",
+    vibe: "brutalist",
+    weights: [700],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "panchang@700",
+  },
+  {
+    id: "cabinet-grotesk",
+    family: "Cabinet Grotesk",
+    label: "Cabinet Grotesk",
+    vibe: "brutalist",
+    weights: [800],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "cabinet-grotesk@800",
+  },
+  {
+    id: "tanker",
+    family: "Tanker",
+    label: "Tanker",
+    vibe: "brutalist",
+    weights: [400],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "tanker@400",
+  },
+  {
+    id: "khand",
+    family: "Khand",
+    label: "Khand Bold",
+    vibe: "brutalist",
+    weights: [700],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "khand@700",
+  },
+  {
+    id: "chillax",
+    family: "Chillax",
+    label: "Chillax Bold",
+    vibe: "brutalist",
+    weights: [700],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "chillax@700",
+  },
+  {
+    id: "six-caps",
+    family: "Six Caps",
+    label: "Six Caps",
+    vibe: "brutalist",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Six+Caps",
+  },
+
+  // =========================================================================
+  // VINTAGE, 70S GROOVY & STREETWEAR DISPLAY
+  // =========================================================================
   {
     id: "shrikhand",
     family: "Shrikhand",
     label: "Shrikhand",
     vibe: "vintage",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Shrikhand",
   },
   {
@@ -177,6 +860,8 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Graduate",
     vibe: "vintage",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Graduate",
   },
   {
@@ -185,6 +870,8 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Dela Gothic One",
     vibe: "vintage",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Dela+Gothic+One",
   },
   {
@@ -193,6 +880,8 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Archivo Black",
     vibe: "vintage",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Archivo+Black",
   },
   {
@@ -201,7 +890,99 @@ export const CURATED_FONTS: CuratedFont[] = [
     label: "Black Ops One",
     vibe: "vintage",
     weights: [400],
+    source: "google",
+    foundry: "Google",
     googleParam: "Black+Ops+One",
+  },
+  {
+    id: "modak",
+    family: "Modak",
+    label: "Modak",
+    vibe: "vintage",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Modak",
+  },
+  {
+    id: "chicle",
+    family: "Chicle",
+    label: "Chicle",
+    vibe: "vintage",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Chicle",
+  },
+  {
+    id: "rye",
+    family: "Rye",
+    label: "Rye",
+    vibe: "vintage",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Rye",
+  },
+  {
+    id: "ultra",
+    family: "Ultra",
+    label: "Ultra",
+    vibe: "vintage",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Ultra",
+  },
+  {
+    id: "righteous",
+    family: "Righteous",
+    label: "Righteous",
+    vibe: "vintage",
+    weights: [400],
+    source: "google",
+    foundry: "Google",
+    googleParam: "Righteous",
+  },
+  {
+    id: "melodrama",
+    family: "Melodrama",
+    label: "Melodrama Bold",
+    vibe: "vintage",
+    weights: [700],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "melodrama@700",
+  },
+  {
+    id: "boska",
+    family: "Boska",
+    label: "Boska Black",
+    vibe: "vintage",
+    weights: [900],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "boska@900",
+  },
+  {
+    id: "stardom",
+    family: "Stardom",
+    label: "Stardom",
+    vibe: "vintage",
+    weights: [400],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "stardom@400",
+  },
+  {
+    id: "aktura",
+    family: "Aktura",
+    label: "Aktura",
+    vibe: "vintage",
+    weights: [400],
+    source: "fontshare",
+    foundry: "Fontshare",
+    fontshareParam: "aktura@400",
   },
 ];
 
@@ -214,23 +995,44 @@ export const RANSOM_FONT_FAMILIES = [
   "Graduate",
 ];
 
-const PARAM_BY_FAMILY = new Map<string, string>(
-  CURATED_FONTS.map((f) => [f.family, f.googleParam])
+const FONT_BY_FAMILY = new Map<string, CuratedFont>(
+  CURATED_FONTS.map((f) => [f.family, f])
 );
 
+export function getFontEntry(family: string): CuratedFont | undefined {
+  return FONT_BY_FAMILY.get(family);
+}
+
 /**
- * Builds a minimal Google Fonts CSS2 URL for only the requested font families.
+ * Builds a minimal Google Fonts CSS2 URL for only the requested Google font families.
  */
 export function buildGoogleFontsUrl(families: string[]): string | null {
   const params: string[] = [];
   const seen = new Set<string>();
   for (const fam of families) {
     if (seen.has(fam)) continue;
-    const param = PARAM_BY_FAMILY.get(fam);
-    if (!param) continue;
+    const entry = FONT_BY_FAMILY.get(fam);
+    if (!entry || entry.source !== "google" || !entry.googleParam) continue;
     seen.add(fam);
-    params.push(`family=${param}`);
+    params.push(`family=${entry.googleParam}`);
   }
   if (params.length === 0) return null;
   return `https://fonts.googleapis.com/css2?${params.join("&")}&display=swap`;
+}
+
+/**
+ * Builds a minimal Fontshare CSS2 URL for only the requested Fontshare families.
+ */
+export function buildFontshareUrl(families: string[]): string | null {
+  const params: string[] = [];
+  const seen = new Set<string>();
+  for (const fam of families) {
+    if (seen.has(fam)) continue;
+    const entry = FONT_BY_FAMILY.get(fam);
+    if (!entry || entry.source !== "fontshare" || !entry.fontshareParam) continue;
+    seen.add(fam);
+    params.push(`f[]=${entry.fontshareParam}`);
+  }
+  if (params.length === 0) return null;
+  return `https://api.fontshare.com/v2/css?${params.join("&")}&display=swap`;
 }
