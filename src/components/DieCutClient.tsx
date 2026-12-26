@@ -11,6 +11,7 @@ import {
 } from "@/engine/diecutImage";
 import { useSlapStore } from "@/store/useSlapStore";
 import { STYLE_PRESETS, presetToConfig } from "@/presets/catalog";
+import { buildSlapFilename } from "@/export/exporters";
 import { GuidanceIcon } from "./GuidanceIcon";
 import {
   FloatingExportProgress,
@@ -146,9 +147,9 @@ export function DieCutClient() {
     const yieldFrame = () =>
       new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     setExportProgress({
-      title: "Exporting Die-Cut PNG",
+      title: "Pressing Die-Cut PNG",
       percent: 25,
-      stage: "Cutting high-res vinyl contour...",
+      stage: "Cutting a thick vinyl border...",
     });
     await yieldFrame();
     const out = document.createElement("canvas");
@@ -162,9 +163,9 @@ export function DieCutClient() {
       lightRef.current.y
     );
     setExportProgress({
-      title: "Exporting Die-Cut PNG",
+      title: "Pressing Die-Cut PNG",
       percent: 78,
-      stage: "Encoding transparent PNG...",
+      stage: "Baking a clean PNG...",
     });
     await yieldFrame();
     const blob = await new Promise<Blob | null>((r) =>
@@ -177,19 +178,25 @@ export function DieCutClient() {
       return;
     }
     setExportProgress({
-      title: "Exporting Die-Cut PNG",
+      title: "Pressing Die-Cut PNG",
       percent: 100,
-      stage: "PNG ready.",
+      stage: "PNG bagged.",
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `slap228-diecut-${fileName.replace(/\.[^.]+$/, "") || "graphic"}.png`;
+    const baseName = fileName.replace(/\.[^.]+$/, "");
+    a.download = buildSlapFilename(
+      baseName,
+      `${opts.substrate}-slap`,
+      "png",
+      "bootleg-cut"
+    );
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1200);
     await new Promise((r) => setTimeout(r, 260));
     setExportProgress(null);
-    pushToast("PNG bagged. Make the buff squad work.");
+    pushToast("PNG bagged", "Go make the buff squad work.");
   };
 
   const copyPng = () => {
@@ -202,14 +209,14 @@ export function DieCutClient() {
     setExportProgress({
       title: "Copying PNG",
       percent: 20,
-      stage: "Locking clipboard...",
+      stage: "Holding the clipboard open...",
     });
     const buildBlob = async (): Promise<Blob> => {
       await yieldFrame();
       setExportProgress({
         title: "Copying PNG",
         percent: 55,
-        stage: "Cutting vinyl sticker...",
+        stage: "Cutting your slap...",
       });
       await yieldFrame();
       const out = document.createElement("canvas");
@@ -225,7 +232,7 @@ export function DieCutClient() {
       setExportProgress({
         title: "Copying PNG",
         percent: 85,
-        stage: "Encoding transparent PNG...",
+        stage: "Baking a clean PNG...",
       });
       await yieldFrame();
       const blob = await new Promise<Blob | null>((r) =>
@@ -244,11 +251,11 @@ export function DieCutClient() {
         setExportProgress({
           title: "Copying PNG",
           percent: 100,
-          stage: "Copied.",
+          stage: "In your clipboard.",
         });
         await new Promise((r) => setTimeout(r, 240));
         setExportProgress(null);
-        pushToast("Copied. Go paste it everywhere.");
+        pushToast("In your clipboard", "Go plaster it everywhere.");
       })
       .catch(() => {
         setExportProgress(null);
@@ -277,7 +284,7 @@ export function DieCutClient() {
       dataUrl: out.toDataURL("image/png"),
       createdAt: Date.now(),
     });
-    pushToast("Stashed in your tray for the print run.");
+    pushToast("Tossed in your tray", "Ready for the next print run.");
   };
 
   return (

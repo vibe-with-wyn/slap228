@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
       { source: "/fonts/:path*", headers: immutableHeaders },
       { source: "/stickers/:path*", headers: immutableHeaders },
       { source: "/slap228-sticker.webp", headers: immutableHeaders },
+      { source: "/slap228-mascot.webp", headers: immutableHeaders },
     ];
   },
   turbopack: {

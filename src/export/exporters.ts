@@ -17,14 +17,24 @@ function yieldFrame(): Promise<void> {
   });
 }
 
-function slugifyFilename(text: string): string {
-  return (
-    text
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 32) || "slap228"
-  );
+function slugifyTag(text: string, fallback = "untagged"): string {
+  const cleaned = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 28);
+  return cleaned || fallback;
+}
+
+export function buildSlapFilename(
+  rawName: string,
+  cutTag: string,
+  ext: string,
+  fallback = "untagged"
+): string {
+  const slug = slugifyTag(rawName, fallback);
+  const tag = slugifyTag(cutTag, "press");
+  return `slap228-${slug}-${tag}.${ext}`;
 }
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -109,15 +119,15 @@ export async function exportPng300Dpi(
   lightY = 0.25,
   onProgress?: ExportProgressCallback
 ) {
-  onProgress?.(14, "Pulling fonts & artwork...");
+  onProgress?.(14, "Grabbing your fonts and art...");
   await ensureExportAssets(config);
   await yieldFrame();
 
-  onProgress?.(46, "Pressing 300 DPI vinyl canvas...");
+  onProgress?.(46, "Pressing 300 DPI vinyl...");
   await yieldFrame();
   const canvas = renderHighResCanvas(config, 2000, 1340, lightX, lightY);
 
-  onProgress?.(80, "Encoding transparent PNG...");
+  onProgress?.(80, "Baking a clean PNG...");
   await yieldFrame();
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/png")
@@ -126,8 +136,11 @@ export async function exportPng300Dpi(
   canvas.height = 1;
   if (!blob) throw new Error("PNG export failed");
 
-  onProgress?.(100, "PNG ready.");
-  triggerDownload(blob, `slap228-${slugifyFilename(config.text)}-300dpi.png`);
+  onProgress?.(100, "PNG bagged.");
+  triggerDownload(
+    blob,
+    buildSlapFilename(config.text, "fresh-cut-300dpi", "png")
+  );
 }
 
 /**
@@ -151,15 +164,15 @@ export async function copyPngToClipboard(
   }
 
   const buildPngBlob = async (): Promise<Blob> => {
-    onProgress?.(16, "Pulling fonts & artwork...");
+    onProgress?.(16, "Grabbing your fonts and art...");
     await ensureExportAssets(config);
     await yieldFrame();
 
-    onProgress?.(50, "Pressing clipboard PNG...");
+    onProgress?.(50, "Cutting a fresh PNG for your clipboard...");
     await yieldFrame();
     const canvas = renderHighResCanvas(config, 1500, 1000, lightX, lightY);
 
-    onProgress?.(82, "Encoding transparent PNG...");
+    onProgress?.(82, "Baking a clean PNG...");
     await yieldFrame();
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, "image/png")
@@ -168,7 +181,7 @@ export async function copyPngToClipboard(
     canvas.height = 1;
     if (!blob) throw new Error("PNG clipboard encode failed");
 
-    onProgress?.(100, "Copied to clipboard.");
+    onProgress?.(100, "In your clipboard.");
     return blob;
   };
 
@@ -194,11 +207,11 @@ export async function exportChatStickerWebP(
   lightY = 0.25,
   onProgress?: ExportProgressCallback
 ) {
-  onProgress?.(15, "Pulling fonts & artwork...");
+  onProgress?.(15, "Grabbing your fonts and art...");
   await ensureExportAssets(config);
   await yieldFrame();
 
-  onProgress?.(48, "Pressing 512px chat sticker...");
+  onProgress?.(48, "Sizing your 512px chat slap...");
   await yieldFrame();
   const trimmed = renderHighResCanvas(config, 1200, 820, lightX, lightY);
   const square = document.createElement("canvas");
@@ -217,7 +230,7 @@ export async function exportChatStickerWebP(
   trimmed.width = 1;
   trimmed.height = 1;
 
-  onProgress?.(82, "Encoding WebP...");
+  onProgress?.(82, "Squishing into crisp WebP...");
   await yieldFrame();
   const blob = await new Promise<Blob | null>((resolve) =>
     square.toBlob(resolve, "image/webp", 0.92)
@@ -226,8 +239,11 @@ export async function exportChatStickerWebP(
   square.height = 1;
   if (!blob) throw new Error("WebP export failed");
 
-  onProgress?.(100, "WebP ready.");
-  triggerDownload(blob, `slap228-${slugifyFilename(config.text)}-512px.webp`);
+  onProgress?.(100, "WebP packed.");
+  triggerDownload(
+    blob,
+    buildSlapFilename(config.text, "chat-slap-512", "webp")
+  );
 }
 
 export async function exportCutReadySvg(
@@ -236,15 +252,15 @@ export async function exportCutReadySvg(
   lightY = 0.25,
   onProgress?: ExportProgressCallback
 ) {
-  onProgress?.(15, "Pulling fonts & artwork...");
+  onProgress?.(15, "Grabbing your fonts and art...");
   await ensureExportAssets(config);
   await yieldFrame();
 
-  onProgress?.(50, "Pressing cut-ready artwork...");
+  onProgress?.(50, "Drawing the clean cutline...");
   await yieldFrame();
   const trimmed = renderHighResCanvas(config, 1650, 1100, lightX, lightY);
 
-  onProgress?.(82, "Wrapping SVG file...");
+  onProgress?.(82, "Wrapping it up in SVG...");
   await yieldFrame();
   const pngDataUrl = trimmed.toDataURL("image/png");
   const w = trimmed.width;
@@ -259,8 +275,8 @@ export async function exportCutReadySvg(
 </svg>`;
 
   const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-  onProgress?.(100, "SVG ready.");
-  triggerDownload(blob, `slap228-${slugifyFilename(config.text)}.svg`);
+  onProgress?.(100, "SVG bagged.");
+  triggerDownload(blob, buildSlapFilename(config.text, "plotter-cut", "svg"));
 }
 
 /**
@@ -334,7 +350,7 @@ export async function exportPrintSheetPdf(
 ) {
   if (slaps.length === 0) throw new Error("Add at least one slap to the tray");
 
-  onProgress?.(8, "Waking up the PDF press...");
+  onProgress?.(8, "Warming up the PDF press...");
   await yieldFrame();
 
   // Lazy-load pdf-lib (~416 KB raw) ONLY when the user actually exports a PDF
@@ -372,7 +388,7 @@ export async function exportPrintSheetPdf(
     const pct = 15 + Math.round(((idx + 0.3) / neededSlaps.length) * 65);
     onProgress?.(
       pct,
-      `Pressing slap ${idx + 1} of ${neededSlaps.length}...`
+      `Inking slap ${idx + 1} of ${neededSlaps.length}...`
     );
     await yieldFrame();
 
@@ -394,7 +410,7 @@ export async function exportPrintSheetPdf(
     embeddedMap.set(s.id, img);
   }
 
-  onProgress?.(86, `Laying out ${opts.paper.toUpperCase()} sheet...`);
+  onProgress?.(86, `Lining up the ${opts.paper.toUpperCase()} grid...`);
   await yieldFrame();
 
   for (let i = 0; i < totalSlots; i++) {
@@ -434,7 +450,7 @@ export async function exportPrintSheetPdf(
     }
   }
 
-  onProgress?.(95, "Packing PDF file...");
+  onProgress?.(95, "Binding the PDF...");
   await yieldFrame();
 
   const pdfBytes = await pdf.save();
@@ -442,6 +458,10 @@ export async function exportPrintSheetPdf(
     type: "application/pdf",
   });
 
-  onProgress?.(100, "Sheet PDF ready.");
-  triggerDownload(blob, `slap228-sheet-${opts.paper}.pdf`);
+  onProgress?.(100, "Sheet bagged.");
+  const sheetSpec =
+    opts.paper === "label228"
+      ? "label228"
+      : `${opts.paper}-${cols}x${rows}`;
+  triggerDownload(blob, buildSlapFilename("print-run", sheetSpec, "pdf"));
 }

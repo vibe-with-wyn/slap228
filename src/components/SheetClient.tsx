@@ -93,7 +93,7 @@ export function SheetClient() {
       setExportProgress({
         title: `Pressing ${paper.toUpperCase()} PDF`,
         percent: 5,
-        stage: "Starting sheet press...",
+        stage: "Lining up the print run...",
       });
       await exportPrintSheetPdf(
         tray,
@@ -114,10 +114,10 @@ export function SheetClient() {
       setExportProgress({
         title: `Pressing ${paper.toUpperCase()} PDF`,
         percent: 100,
-        stage: "Sheet PDF bagged.",
+        stage: "Sheet bagged.",
       });
       await new Promise((r) => window.setTimeout(r, 320));
-      pushToast("Sheet PDF bagged. Feed the printer.");
+      pushToast("Sheet PDF bagged", "Feed the printer.");
     } catch {
       pushToast("Printing thin air?", "Stash at least one slap first.");
     } finally {

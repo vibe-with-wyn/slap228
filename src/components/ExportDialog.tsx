@@ -46,22 +46,27 @@ export function ExportDialog({
   const runAction = async (
     titleLabel: string,
     fn: (onProgress: ExportProgressCallback) => Promise<void>,
-    toastTitle: string
+    toastTitle: string,
+    toastDetail?: string
   ) => {
     const onProgress: ExportProgressCallback = (percent, stage) => {
       setProgress({ title: titleLabel, percent, stage });
     };
-    setProgress({ title: titleLabel, percent: 8, stage: "Starting press..." });
+    setProgress({ title: titleLabel, percent: 8, stage: "Shaking the can..." });
     try {
       await fn(onProgress);
-      setProgress({ title: titleLabel, percent: 100, stage: "Done. Bagged it." });
+      setProgress({
+        title: titleLabel,
+        percent: 100,
+        stage: "Done. Take it and run.",
+      });
       await new Promise((r) => window.setTimeout(r, 260));
-      pushToast(toastTitle);
+      pushToast(toastTitle, toastDetail);
       setProgress(null);
       onClose();
     } catch {
       setProgress(null);
-      pushToast("Browser choked on that", "Grab the PNG download instead.");
+      pushToast("Browser tripped over that one", "Hit Download PNG instead.");
     }
   };
 
@@ -76,7 +81,7 @@ export function ExportDialog({
       setProgress({
         title: "Copying PNG",
         percent: 10,
-        stage: "Locking clipboard...",
+        stage: "Holding the clipboard open...",
       });
       const writePromise = copyPngToClipboard(config, lx, ly, onProgress);
       void writePromise
@@ -85,37 +90,40 @@ export function ExportDialog({
           setProgress({
             title: "Copying PNG",
             percent: 100,
-            stage: "Copied. Go paste it.",
+            stage: "In your clipboard. Go paste it.",
           });
           await new Promise((r) => window.setTimeout(r, 260));
-          pushToast("Copied. Go paste it.");
+          pushToast("In your clipboard", "Go plaster it everywhere.");
           setProgress(null);
           onClose();
         })
         .catch(() => {
           setProgress(null);
           pushToast(
-            "Clipboard blocked by browser",
-            "Grab the 300 DPI PNG download right below."
+            "Your browser gatekept the clipboard",
+            "Hit Download PNG right below instead."
           );
         });
     } else if (key === "png") {
       void runAction(
-        "Exporting 300 DPI PNG",
+        "Pressing 300 DPI PNG",
         (cb) => exportPng300Dpi(config, lx, ly, cb),
-        "300 DPI PNG bagged. Zero watermark."
+        "300 DPI PNG bagged",
+        "Not a watermark in sight."
       );
     } else if (key === "webp") {
       void runAction(
-        "Packing 512px WebP",
+        "Packing Chat Slap",
         (cb) => exportChatStickerWebP(config, lx, ly, cb),
-        "WebP packed. Ruin the group chat."
+        "WebP packed",
+        "Go hijack the group chat."
       );
     } else if (key === "svg") {
       void runAction(
-        "Wrapping Cut-Ready SVG",
+        "Cutting Plotter SVG",
         (cb) => exportCutReadySvg(config, lx, ly, cb),
-        "SVG bagged. Fire up the plotter."
+        "SVG bagged",
+        "Feed the cutter."
       );
     } else if (key === "tray") {
       onSaveToTray();

@@ -12,21 +12,21 @@ export function ToastStack() {
   return (
     <div
       aria-live="polite"
-      className="fixed top-18 right-5 z-50 flex flex-col gap-2 w-[280px] max-w-[calc(100vw-2.5rem)] pointer-events-none"
+      className="fixed top-[120px] right-4 sm:right-6 z-50 flex flex-col items-end gap-2 max-w-[min(360px,calc(100vw-2rem))] pointer-events-none"
     >
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="anim-pop-down pointer-events-auto spray-dock flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px]"
+          className="anim-pop-down pointer-events-auto spray-dock flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-[10px] w-full"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-pink-vivid" />
+          <div className="flex items-start gap-2.5 min-w-0">
+            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-pink-vivid" />
             <div className="min-w-0">
-              <p className="text-[13px] font-medium leading-tight text-wall truncate">
+              <p className="text-[13px] font-medium leading-snug text-wall">
                 {toast.title}
               </p>
               {toast.detail ? (
-                <p className="mt-0.5 text-[11px] text-ash-dark truncate">
+                <p className="mt-0.5 text-[11px] leading-snug text-ash-dark">
                   {toast.detail}
                 </p>
               ) : null}
@@ -36,7 +36,7 @@ export function ToastStack() {
             type="button"
             onClick={() => dismissToast(toast.id)}
             aria-label="Dismiss"
-            className="text-ash-dark hover:text-wall p-0.5 press-btn"
+            className="mt-0.5 shrink-0 text-ash-dark hover:text-wall p-0.5 press-btn"
           >
             <GuidanceIcon name="remove-x-cross" size={13} />
           </button>

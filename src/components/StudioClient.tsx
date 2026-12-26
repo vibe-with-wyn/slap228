@@ -493,7 +493,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         return { ...prev, stamps: [...existing, stamp] };
       });
       setSelectedLayerId(id);
-      pushToast(`Dropped ${item.label} right on stage`);
+      pushToast(`Slapped ${item.label} on the wall`);
     },
     [pushToast]
   );
@@ -597,7 +597,10 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const handleDeleteMainText = useCallback(() => {
     if (config.presetId !== "blank") {
-      pushToast("Nice try. Templates stay put. Double-click the text to rewrite it.");
+      pushToast(
+        "Hands off the template",
+        "Double-click the text if you want to rewrite it."
+      );
       return;
     }
     setConfig((prev) => {
@@ -612,7 +615,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       };
     });
     setSelectedLayerId(null);
-    pushToast("Text wiped.");
+    pushToast("Wiped the text");
   }, [config.presetId, pushToast]);
 
   const handleDuplicateMainText = useCallback(() => {
@@ -639,7 +642,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       return { ...prev, stamps: [...(prev.stamps ?? []), copy] };
     });
     setSelectedLayerId(newId);
-    pushToast("Cloned as a free text layer.");
+    pushToast("Cloned a loose text layer");
   }, [pushToast]);
 
   const handleUnlockDieCut = useCallback(() => {
@@ -648,7 +651,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       dieCutWidth: 24,
       dieCutColor: "#FFFFFF",
     });
-    pushToast("Unchained to free die-cut.");
+    pushToast("Cut loose to free die-cut");
   }, [updateConfig, pushToast]);
 
   const handleOpenDockPanel = useCallback(
@@ -702,7 +705,8 @@ export function StudioClient({ preset }: StudioClientProps) {
           handleDeleteMainText();
         } else if (selectedLayerId === BASE_TEMPLATE_LAYER_ID) {
           pushToast(
-            "Nice try. Templates stay put. Edit its color, size, or position instead."
+            "Templates don't get deleted",
+            "Move it, resize it, or flip the color instead."
           );
         } else {
           setConfig((prev) => {
@@ -821,7 +825,7 @@ export function StudioClient({ preset }: StudioClientProps) {
           if (autoStamp) {
             addUploadedStamp(item);
           } else {
-            pushToast(`${label} stashed in Uploads.`);
+            pushToast(`${label} sitting in Uploads`);
           }
         };
         reader.readAsDataURL(file);
@@ -832,7 +836,10 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const handleResetBlank = useCallback(() => {
     if (config.presetId !== "blank") {
-      pushToast("Hands off the template. Open Canvas if you want an empty board.");
+      pushToast(
+        "Can't nuke a template",
+        "Hit Canvas up top if you want a blank wall."
+      );
       return;
     }
     updateConfig({
@@ -845,7 +852,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       stamps: [],
     });
     setSelectedLayerId(null);
-    pushToast("Board wiped clean. Your turn.");
+    pushToast("Blank wall. All yours.");
   }, [config.presetId, updateConfig, pushToast]);
 
   const handleDropLibraryItem = useCallback(
@@ -879,7 +886,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         };
       });
       setFontTab(getFontEntry(nextPreset.config.fontFamily)?.vibe ?? "graffiti");
-      pushToast(`Swapped to ${nextPreset.name}`);
+      pushToast(`Loaded up ${nextPreset.name}`);
     },
     [pushToast]
   );
@@ -923,14 +930,14 @@ export function StudioClient({ preset }: StudioClientProps) {
       dataUrl,
       createdAt: Date.now(),
     });
-    pushToast("Stashed in your tray. Stack 'em up.");
+    pushToast("Tossed in the tray", "Keep stacking for a print sheet.");
   };
 
   const handleCopyQuick = () => {
     setExportProgress({
       title: "Copying PNG",
       percent: 12,
-      stage: "Locking clipboard...",
+      stage: "Holding the clipboard open...",
     });
     // Trigger copyPngToClipboard synchronously on the click gesture
     void copyPngToClipboard(
@@ -950,11 +957,11 @@ export function StudioClient({ preset }: StudioClientProps) {
         setExportProgress({
           title: "Copying PNG",
           percent: 100,
-          stage: "Copied. Go paste it.",
+          stage: "In your clipboard.",
         });
         await new Promise((r) => window.setTimeout(r, 260));
         setExportProgress(null);
-        pushToast("Copied. Go paste it.");
+        pushToast("In your clipboard", "Go plaster it everywhere.");
       })
       .catch(() => {
         setExportProgress(null);
@@ -967,9 +974,9 @@ export function StudioClient({ preset }: StudioClientProps) {
     const url = `${window.location.origin}/studio/${preset.slug}?r=${encoded}`;
     try {
       await navigator.clipboard.writeText(url);
-      pushToast("Remix link copied. Send it to the crew.");
+      pushToast("Remix link copied", "Pass it to the crew.");
     } catch {
-      pushToast("Clipboard said no. Grab the URL bar yourself.");
+      pushToast("Browser blocked the clipboard", "Copy the URL bar yourself.");
     }
   };
 
@@ -1000,9 +1007,12 @@ export function StudioClient({ preset }: StudioClientProps) {
       setFontTab("custom");
       setFontSearch("");
       updateConfig({ fontFamily: entry.family, fontWeight: 400 });
-      pushToast(`Loaded ${entry.label}. Solid taste.`);
+      pushToast(`Loaded ${entry.label}`, "Respect.");
     } catch {
-      pushToast("Browser hated that font file. Try a real .ttf, .otf, or .woff2.");
+      pushToast(
+        "Browser spit that font back out",
+        "Give it a real .ttf, .otf, or .woff2."
+      );
     }
   };
 
@@ -1659,7 +1669,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                           aria-label="Filter fonts"
                           value={fontSearch}
                           onChange={(e) => setFontSearch(e.target.value)}
-                          placeholder="Search..."
+                          placeholder="Find a font..."
                           className="h-7 w-28 sm:w-36 rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall placeholder:text-ash-dark/45 focus:border-pink-vivid focus:outline-none"
                         />
                         <input
@@ -2152,7 +2162,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                             type="button"
                             onClick={() => {
                               setConfig(item.config);
-                              pushToast("Pulled from tray", item.text);
+                              pushToast("Pulled from the tray", item.text);
                             }}
                             className="flex h-full w-full items-center justify-center"
                           >

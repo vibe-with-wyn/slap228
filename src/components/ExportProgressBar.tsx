@@ -46,7 +46,7 @@ export function ExportProgressPanel({
       </div>
 
       <p className="font-mono text-[10px] text-ash-dark/70">
-        Runs locally in your browser. Zero server queue.
+        Runs straight on your machine. No server queue, no babysitting.
       </p>
     </div>
   );

@@ -1659,8 +1659,8 @@ export const StudioCanvas = memo(function StudioCanvas({
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-pink-vivid">
               {inlineEdit.targetId === MAIN_TEXT_LAYER_ID
-                ? "Edit Sticker Text"
-                : "Edit Text Layer"}
+                ? "Rewrite the Tag"
+                : "Rewrite This Line"}
             </span>
             <div className="flex items-center gap-1">
               {isCard && inlineEdit.targetId === MAIN_TEXT_LAYER_ID ? (
@@ -1722,7 +1722,7 @@ export const StudioCanvas = memo(function StudioCanvas({
               onClick={commitInlineEdit}
               className="press-btn rounded-[6px] bg-pink-228 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-pink-vivid"
             >
-              Done
+              Lock In
             </button>
           </div>
         </div>
@@ -1761,17 +1761,17 @@ export const StudioCanvas = memo(function StudioCanvas({
               )}
               {onDuplicateMainText
                 ? renderMenuButton(
-                    "Duplicate as text layer",
+                    "Clone as loose text",
                     "more-add-plus",
                     onDuplicateMainText,
                     { shortcut: "Ctrl+D" }
                   )
                 : null}
               <div className="my-1 h-[1px] bg-hairline-dark" />
-              {renderMenuButton("Center on canvas", "gallery", () =>
+              {renderMenuButton("Snap to center", "gallery", () =>
                 onChangeMainTextTransform({ textX: 0, textY: 0 })
               )}
-              {renderMenuButton("Reset transform", "recycling", () =>
+              {renderMenuButton("Reset size & tilt", "recycling", () =>
                 onChangeMainTextTransform({
                   textX: 0,
                   textY: 0,
@@ -1782,7 +1782,7 @@ export const StudioCanvas = memo(function StudioCanvas({
               )}
               {!isTemplateMode && isCard && onUnlockDieCut
                 ? renderMenuButton(
-                    "Switch to free die-cut",
+                    "Cut loose to free die-cut",
                     "card",
                     onUnlockDieCut
                   )
@@ -1790,7 +1790,7 @@ export const StudioCanvas = memo(function StudioCanvas({
               {!isTemplateMode && onDeleteMainText ? (
                 <>
                   <div className="my-1 h-[1px] bg-hairline-dark" />
-                  {renderMenuButton("Delete text", "bin", onDeleteMainText, {
+                  {renderMenuButton("Trash text", "bin", onDeleteMainText, {
                     shortcut: "Del",
                     destructive: true,
                   })}
@@ -1856,10 +1856,10 @@ export const StudioCanvas = memo(function StudioCanvas({
               {renderMenuButton("Flip vertical", "down-arrow", () =>
                 onChangeStamp(contextStamp.id, { flipY: !contextStamp.flipY })
               )}
-              {renderMenuButton("Center on canvas", "gallery", () =>
+              {renderMenuButton("Snap to center", "gallery", () =>
                 onChangeStamp(contextStamp.id, { x: 0, y: 0 })
               )}
-              {renderMenuButton("Reset angle & size", "recycling", () =>
+              {renderMenuButton("Reset tilt & size", "recycling", () =>
                 onChangeStamp(contextStamp.id, {
                   rotation: 0,
                   scale: 0.36,
@@ -1869,7 +1869,7 @@ export const StudioCanvas = memo(function StudioCanvas({
               <div className="my-1 h-[1px] bg-hairline-dark" />
               {onDeleteStamp
                 ? renderMenuButton(
-                    "Delete layer",
+                    "Trash layer",
                     "bin",
                     () => onDeleteStamp(contextStamp.id),
                     { shortcut: "Del", destructive: true }
@@ -1880,11 +1880,11 @@ export const StudioCanvas = memo(function StudioCanvas({
 
           {contextMenu.kind === "card" ? (
             <>
-              {renderMenuButton("Edit background & finish", "card", () =>
+              {renderMenuButton("Edit base & color", "card", () =>
                 onOpenPanel?.("finish")
               )}
               {renderMenuButton(
-                "Edit text",
+                "Rewrite text",
                 "pen",
                 () =>
                   openInlineEditor(
@@ -1894,14 +1894,14 @@ export const StudioCanvas = memo(function StudioCanvas({
                   ),
                 { shortcut: "Dbl-click" }
               )}
-              {renderMenuButton("Edit card labels", "tools", () =>
+              {renderMenuButton("Edit badge text", "tools", () =>
                 onOpenPanel?.("text")
               )}
               <div className="my-1 h-[1px] bg-hairline-dark" />
-              {renderMenuButton("Center background", "gallery", () =>
+              {renderMenuButton("Snap base to center", "gallery", () =>
                 onChangeBaseTransform?.({ bgX: 0, bgY: 0 })
               )}
-              {renderMenuButton("Reset background transform", "recycling", () =>
+              {renderMenuButton("Reset base size & tilt", "recycling", () =>
                 onChangeBaseTransform?.({
                   bgX: 0,
                   bgY: 0,
@@ -1912,7 +1912,7 @@ export const StudioCanvas = memo(function StudioCanvas({
               )}
               {!isTemplateMode && onUnlockDieCut
                 ? renderMenuButton(
-                    "Switch to free die-cut",
+                    "Cut loose to free die-cut",
                     "tools",
                     onUnlockDieCut
                   )
@@ -1920,14 +1920,14 @@ export const StudioCanvas = memo(function StudioCanvas({
               <div className="my-1 h-[1px] bg-hairline-dark" />
               {onAddQuickText
                 ? renderMenuButton(
-                    "Add text layer",
+                    "Add loose text",
                     "more-add-plus",
                     onAddQuickText
                   )
                 : null}
               {onOpenComponents
                 ? renderMenuButton(
-                    "Components & stickers",
+                    "Open sticker pack",
                     "gallery",
                     onOpenComponents
                   )
@@ -1936,7 +1936,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                 <>
                   <div className="my-1 h-[1px] bg-hairline-dark" />
                   {renderMenuButton(
-                    "Clear to blank canvas",
+                    "Wipe the board",
                     "bin",
                     onResetBlank,
                     { destructive: true }
@@ -1949,17 +1949,17 @@ export const StudioCanvas = memo(function StudioCanvas({
           {contextMenu.kind === "stage" ? (
             <>
               {onAddQuickText
-                ? renderMenuButton("Add text layer", "pen", onAddQuickText)
+                ? renderMenuButton("Add loose text", "pen", onAddQuickText)
                 : null}
               {onOpenComponents
                 ? renderMenuButton(
-                    "Components & stickers",
+                    "Open sticker pack",
                     "gallery",
                     onOpenComponents
                   )
                 : null}
               {renderMenuButton(
-                "Reset zoom & center",
+                "Reset view",
                 "recycling",
                 () => {
                   setZoom(1);
@@ -1983,7 +1983,7 @@ export const StudioCanvas = memo(function StudioCanvas({
               {!isTemplateMode && !isEmptyCanvas && onResetBlank ? (
                 <>
                   <div className="my-1 h-[1px] bg-hairline-dark" />
-                  {renderMenuButton("Clear canvas", "bin", onResetBlank, {
+                  {renderMenuButton("Wipe the board", "bin", onResetBlank, {
                     destructive: true,
                   })}
                 </>

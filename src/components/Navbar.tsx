@@ -31,14 +31,24 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-hairline bg-wall/90 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1480px] items-center justify-between px-5 sm:px-8">
-        {/* Sculptural Dirtyline Brand Mark */}
+        {/* Die-Cut Spray-Can Mascot Home Mark */}
         <Link
           href="/"
           onClick={(e) => handleNav(e, "/")}
-          className="flex items-baseline gap-1 font-display text-[24px] leading-none tracking-[-0.02em] text-spray hover:opacity-85 transition-opacity duration-150"
+          aria-label="Slap228 home"
+          title="Slap228 / Back to the wall"
+          className="group flex items-center py-1"
         >
-          <span>slap</span>
-          <span className="text-pink-228">228</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/slap228-mascot.webp"
+            alt="Slap228 mascot"
+            width={161}
+            height={240}
+            decoding="async"
+            fetchPriority="high"
+            className="h-10 w-auto select-none object-contain -rotate-3 drop-shadow-[0_2px_5px_rgba(9,8,9,0.28)] transition-transform duration-150 group-hover:-rotate-8 group-hover:scale-110"
+          />
         </Link>
 
         {/* Quiet Wayfinding Nav */}
