@@ -89,12 +89,12 @@ export function buildSmoothContourCanvas(
   const isFast = scale < 0.99;
   const rings = isFast
     ? Math.max(1, Math.min(2, Math.ceil(rScaled / 10)))
-    : Math.max(2, Math.ceil(rScaled / 8));
+    : Math.max(2, Math.min(3, Math.ceil(rScaled / 12)));
   for (let ring = 1; ring <= rings; ring++) {
     const r = (rScaled * ring) / rings;
     const steps = isFast
       ? Math.max(14, Math.min(22, Math.ceil(r * 1.25)))
-      : Math.max(16, Math.min(36, Math.ceil(r * 1.85)));
+      : Math.max(16, Math.min(28, Math.ceil(r * 1.45)));
     for (let i = 0; i < steps; i++) {
       const angle = (i / steps) * Math.PI * 2;
       dCtx.drawImage(src, Math.cos(angle) * r, Math.sin(angle) * r);

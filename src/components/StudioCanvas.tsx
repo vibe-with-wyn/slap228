@@ -24,6 +24,7 @@ import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
 import { IndependentStampLayer } from "./IndependentStampLayer";
 
 export const MAIN_TEXT_LAYER_ID = "__main_text__";
+export const BASE_TEMPLATE_LAYER_ID = "__base_template__";
 
 interface StudioCanvasProps {
   config: StickerConfig;
@@ -41,6 +42,13 @@ interface StudioCanvasProps {
     textScale?: number;
     rotation?: number;
     textOpacity?: number;
+  }) => void;
+  onChangeBaseTransform?: (patch: {
+    bgX?: number;
+    bgY?: number;
+    bgScale?: number;
+    bgRotation?: number;
+    bgOpacity?: number;
   }) => void;
   onDeleteMainText?: () => void;
   onDuplicateMainText?: () => void;
@@ -74,6 +82,11 @@ interface InlineEditState {
   originalText: string;
   draft: string;
   multiline: boolean;
+}
+
+interface BaseTemplateLayoutMeta {
+  worldRect: PixelBounds;
+  visualBox: { cx: number; cy: number; w: number; h: number };
 }
 
 interface MainTextLayoutMeta {
@@ -216,6 +229,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   onChangeStamp,
   onChangeMainText,
   onChangeMainTextTransform,
+  onChangeBaseTransform,
   onDeleteMainText,
   onDuplicateMainText,
   onDuplicateStamp,
@@ -272,7 +286,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   const stageReadyRef = useRef(false);
   const [loadingHint, setLoadingHint] = useState<string | null>(null);
 
-  const [baseWorldRect, setBaseWorldRect] = useState<PixelBounds | null>(null);
+  const [baseMeta, setBaseMeta] = useState<BaseTemplateLayoutMeta | null>(null);
   const [mainMeta, setMainMeta] = useState<MainTextLayoutMeta | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -286,6 +300,20 @@ export const StudioCanvas = memo(function StudioCanvas({
   const isCard = isCardSubstrate(config.substrate);
   const textScale = Math.max(0.25, Math.min(2.2, config.textScale ?? 1));
   const textOpacity = Math.max(0.1, Math.min(1, config.textOpacity ?? 1));
+  const bgScale = Math.max(0.3, Math.min(2.2, config.bgScale ?? 1));
+  const bgRotation = config.bgRotation ?? 0;
+  const bgOpacity = Math.max(0.15, Math.min(1, config.bgOpacity ?? 1));
+
+  // Computed live template background world box (moves/scales/rotates purely in GPU CSS)
+  const baseWorldBox: WorldBox | null =
+    isCard && baseMeta
+      ? {
+          cx: baseMeta.visualBox.cx + (config.bgX ?? 0) * WORLD_REF_W,
+          cy: baseMeta.visualBox.cy + (config.bgY ?? 0) * WORLD_REF_H,
+          w: baseMeta.visualBox.w * bgScale,
+          h: baseMeta.visualBox.h * bgScale,
+        }
+      : null;
 
   // Computed live main text world box (updates instantaneously on pure CSS transforms)
   const textWorldBox: WorldBox | null = mainMeta
@@ -492,7 +520,7 @@ export const StudioCanvas = memo(function StudioCanvas({
     if (!baseKey) {
       basePassRef.current = null;
       bellyWorldRef.current = null;
-      setBaseWorldRect(null);
+      setBaseMeta(null);
       if (baseCanvasRef.current) {
         const ctx = baseCanvasRef.current.getContext("2d");
         ctx?.clearRect(
@@ -511,7 +539,9 @@ export const StudioCanvas = memo(function StudioCanvas({
       const pass = renderBaseTemplateLayer(config);
       basePassRef.current = pass;
       bellyWorldRef.current = pass?.bellyWorld ?? null;
-      setBaseWorldRect(pass?.worldRect ?? null);
+      setBaseMeta(
+        pass ? { worldRect: pass.worldRect, visualBox: pass.visualBox } : null
+      );
       if (pass) {
         shadeBase(pass);
         stageReadyRef.current = true;
@@ -734,6 +764,7 @@ export const StudioCanvas = memo(function StudioCanvas({
       }
 
       const isMain = drag.targetId === MAIN_TEXT_LAYER_ID;
+      const isBase = drag.targetId === BASE_TEMPLATE_LAYER_ID;
       let nextX = drag.liveX;
       let nextY = drag.liveY;
       let nextScale = drag.liveScale;
@@ -770,10 +801,12 @@ export const StudioCanvas = memo(function StudioCanvas({
           e.clientX - drag.centerClientX,
           e.clientY - drag.centerClientY
         );
-        const ratio = dist / Math.max(isMain ? 16 : 12, drag.startDist);
+        const ratio = dist / Math.max(isMain || isBase ? 16 : 12, drag.startDist);
         nextScale = isMain
           ? Math.max(0.25, Math.min(2.2, drag.origScale * ratio))
-          : Math.max(0.12, Math.min(1.8, drag.origScale * ratio));
+          : isBase
+            ? Math.max(0.3, Math.min(2.2, drag.origScale * ratio))
+            : Math.max(0.12, Math.min(1.8, drag.origScale * ratio));
       } else if (drag.mode === "rotate") {
         const angle =
           (Math.atan2(
@@ -786,9 +819,10 @@ export const StudioCanvas = memo(function StudioCanvas({
         while (rawRot > 180) rawRot -= 360;
         while (rawRot < -180) rawRot += 360;
         if (!e.altKey && Math.abs(rawRot) < 3) rawRot = 0;
-        nextRot = isMain
-          ? Math.max(-45, Math.min(45, Math.round(rawRot)))
-          : Math.round(rawRot);
+        nextRot =
+          isMain || isBase
+            ? Math.max(-45, Math.min(45, Math.round(rawRot)))
+            : Math.round(rawRot);
       }
 
       drag.liveX = nextX;
@@ -837,6 +871,13 @@ export const StudioCanvas = memo(function StudioCanvas({
           textScale: drag.liveScale,
           rotation: drag.liveRot,
         });
+      } else if (drag.targetId === BASE_TEMPLATE_LAYER_ID) {
+        onChangeBaseTransform?.({
+          bgX: drag.liveX,
+          bgY: drag.liveY,
+          bgScale: drag.liveScale,
+          bgRotation: drag.liveRot,
+        });
       } else {
         onChangeStamp(drag.targetId, {
           x: drag.liveX,
@@ -855,7 +896,7 @@ export const StudioCanvas = memo(function StudioCanvas({
       window.removeEventListener("pointerup", onWindowPointerUp);
       window.removeEventListener("pointercancel", onWindowPointerUp);
     };
-  }, [onChangeStamp, onChangeMainTextTransform]);
+  }, [onChangeStamp, onChangeMainTextTransform, onChangeBaseTransform]);
 
   // Pointer-reactive light tilt for Chrome / Gold / Holo shaders (never touches non-shader layers)
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1184,71 +1225,148 @@ export const StudioCanvas = memo(function StudioCanvas({
           isPanning ? "" : "transition-transform duration-150 ease-out"
         }`}
       >
-        {/* LAYER 1: Independent Base Template / Card Substrate (anchored, never moves or re-renders on text drag) */}
-        <canvas
-          ref={baseCanvasRef}
-          style={
-            baseWorldRect
-              ? {
-                  left: `${baseWorldRect.x}px`,
-                  top: `${baseWorldRect.y}px`,
-                  width: `${baseWorldRect.w}px`,
-                  height: `${baseWorldRect.h}px`,
-                }
-              : { width: 0, height: 0, opacity: 0 }
-          }
-          className={`pointer-events-none absolute z-[10] block max-w-none transition-opacity duration-200 ${
-            stageReady && baseWorldRect ? "opacity-100" : "opacity-0"
-          }`}
-          aria-label="Template base substrate"
-        />
-
-        {/* Card Substrate Non-Movable Hitbox (right-click for template options, double-click to edit text) */}
-        {isCard ? (
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              setContextMenu(null);
-              if (inlineEdit) commitInlineEdit();
-              onSelectLayer(
-                config.substrate === "daisy-ring" ? MAIN_TEXT_LAYER_ID : null
-              );
-            }}
-            onDoubleClick={(e) => {
-              e.stopPropagation();
-              if (
-                config.substrate === "daisy-ring" ||
-                config.text.trim().length === 0
-              ) {
-                openInlineEditor(MAIN_TEXT_LAYER_ID, e.clientX, e.clientY);
-              } else {
-                onOpenPanel?.("text");
-              }
-            }}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              openContextMenuAt(
-                config.substrate === "daisy-ring"
-                  ? { kind: "main-text", x: e.clientX, y: e.clientY }
-                  : { kind: "card", x: e.clientX, y: e.clientY }
-              );
-            }}
-            style={{
-              left: "0px",
-              top: "0px",
-              width: `${WORLD_REF_W * 0.84}px`,
-              height: `${WORLD_REF_H * 0.86}px`,
-              transform: "translate(-50%, -50%)",
-            }}
-            title={
-              config.substrate === "daisy-ring"
-                ? "Double-click to rewrite the ring. Right-click for controls."
-                : "Template base stays put. Double-click the text to make it yours."
+        {/* LAYER 1: Independent Base Template / Card Substrate (clickable, movable, resizable, rotatable, recolorable, zero redraw on drag!) */}
+        <div
+          data-layer-id={BASE_TEMPLATE_LAYER_ID}
+          ref={(el) => {
+            layerElRefs.current[BASE_TEMPLATE_LAYER_ID] = el;
+          }}
+          onClick={(e) => {
+            if (!baseWorldBox) return;
+            e.stopPropagation();
+            setContextMenu(null);
+            if (inlineEdit) commitInlineEdit();
+            onSelectLayer(BASE_TEMPLATE_LAYER_ID);
+          }}
+          onDoubleClick={(e) => {
+            if (!baseWorldBox) return;
+            e.stopPropagation();
+            if (
+              config.substrate === "daisy-ring" ||
+              config.text.trim().length === 0
+            ) {
+              openInlineEditor(MAIN_TEXT_LAYER_ID, e.clientX, e.clientY);
+            } else {
+              onOpenPanel?.("finish");
             }
-            className="absolute z-[12] cursor-default rounded-[12px]"
+          }}
+          onContextMenu={(e) => {
+            if (!baseWorldBox) return;
+            e.preventDefault();
+            e.stopPropagation();
+            onSelectLayer(BASE_TEMPLATE_LAYER_ID);
+            openContextMenuAt(
+              config.substrate === "daisy-ring"
+                ? { kind: "main-text", x: e.clientX, y: e.clientY }
+                : { kind: "card", x: e.clientX, y: e.clientY }
+            );
+          }}
+          onPointerDown={(e) => {
+            if (!baseWorldBox) return;
+            startLayerDrag(
+              e,
+              "move",
+              BASE_TEMPLATE_LAYER_ID,
+              config.bgX ?? 0,
+              config.bgY ?? 0,
+              bgScale,
+              bgRotation,
+              baseWorldBox
+            );
+          }}
+          style={
+            baseWorldBox
+              ? {
+                  left: `${baseWorldBox.cx}px`,
+                  top: `${baseWorldBox.cy}px`,
+                  width: `${baseWorldBox.w}px`,
+                  height: `${baseWorldBox.h}px`,
+                  transform: `translate3d(-50%, -50%, 0) rotate(${bgRotation}deg)`,
+                  touchAction: "none",
+                }
+              : {
+                  left: 0,
+                  top: 0,
+                  width: 0,
+                  height: 0,
+                  pointerEvents: "none",
+                }
+          }
+          title={
+            baseWorldBox
+              ? config.substrate === "daisy-ring"
+                ? "Drag to move. Double-click to rewrite the ring. Right-click for controls."
+                : "Click to edit background color & size. Drag to move. Double-click for Finish options."
+              : undefined
+          }
+          className={`absolute z-[12] rounded-[10px] transition-[border-color] will-change-transform ${
+            baseWorldBox
+              ? selectedLayerId === BASE_TEMPLATE_LAYER_ID
+                ? "cursor-grab active:cursor-grabbing border-[1.5px] border-pink-vivid bg-pink-vivid/[0.03]"
+                : "cursor-grab active:cursor-grabbing border border-transparent hover:border-white/30"
+              : "pointer-events-none"
+          }`}
+        >
+          <canvas
+            ref={baseCanvasRef}
+            style={
+              baseMeta
+                ? {
+                    left: `calc(50% + ${(baseMeta.worldRect.x + baseMeta.worldRect.w / 2 - baseMeta.visualBox.cx) * bgScale}px)`,
+                    top: `calc(50% + ${(baseMeta.worldRect.y + baseMeta.worldRect.h / 2 - baseMeta.visualBox.cy) * bgScale}px)`,
+                    width: `${baseMeta.worldRect.w * bgScale}px`,
+                    height: `${baseMeta.worldRect.h * bgScale}px`,
+                    transform: "translate(-50%, -50%)",
+                    opacity: bgOpacity,
+                  }
+                : { width: 0, height: 0, opacity: 0 }
+            }
+            className={`pointer-events-none absolute block max-w-none transition-opacity duration-200 ${
+              stageReady && baseMeta ? "opacity-100" : "opacity-0"
+            }`}
+            aria-label="Template base substrate"
           />
-        ) : null}
+
+          {baseWorldBox && selectedLayerId === BASE_TEMPLATE_LAYER_ID ? (
+            <>
+              <button
+                type="button"
+                aria-label="Rotate template background"
+                onPointerDown={(e) =>
+                  startLayerDrag(
+                    e,
+                    "rotate",
+                    BASE_TEMPLATE_LAYER_ID,
+                    config.bgX ?? 0,
+                    config.bgY ?? 0,
+                    bgScale,
+                    bgRotation,
+                    baseWorldBox
+                  )
+                }
+                className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
+              />
+              <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 h-2 w-[1.5px] bg-pink-vivid" />
+              <button
+                type="button"
+                aria-label="Resize template background"
+                onPointerDown={(e) =>
+                  startLayerDrag(
+                    e,
+                    "scale",
+                    BASE_TEMPLATE_LAYER_ID,
+                    config.bgX ?? 0,
+                    config.bgY ?? 0,
+                    bgScale,
+                    bgRotation,
+                    baseWorldBox
+                  )
+                }
+                className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
+              />
+            </>
+          ) : null}
+        </div>
 
         {/* Infinite Magnetic Center Snap Guides (GPU opacity-only, 0 React renders during drag) */}
         <div
@@ -1762,6 +1880,9 @@ export const StudioCanvas = memo(function StudioCanvas({
 
           {contextMenu.kind === "card" ? (
             <>
+              {renderMenuButton("Edit background & finish", "card", () =>
+                onOpenPanel?.("finish")
+              )}
               {renderMenuButton(
                 "Edit text",
                 "pen",
@@ -1773,8 +1894,21 @@ export const StudioCanvas = memo(function StudioCanvas({
                   ),
                 { shortcut: "Dbl-click" }
               )}
-              {renderMenuButton("Edit card labels", "card", () =>
+              {renderMenuButton("Edit card labels", "tools", () =>
                 onOpenPanel?.("text")
+              )}
+              <div className="my-1 h-[1px] bg-hairline-dark" />
+              {renderMenuButton("Center background", "gallery", () =>
+                onChangeBaseTransform?.({ bgX: 0, bgY: 0 })
+              )}
+              {renderMenuButton("Reset background transform", "recycling", () =>
+                onChangeBaseTransform?.({
+                  bgX: 0,
+                  bgY: 0,
+                  bgScale: 1,
+                  bgRotation: 0,
+                  bgOpacity: 1,
+                })
               )}
               {!isTemplateMode && onUnlockDieCut
                 ? renderMenuButton(

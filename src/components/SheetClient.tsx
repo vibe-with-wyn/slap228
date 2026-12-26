@@ -11,6 +11,10 @@ import {
 import { STYLE_PRESETS, presetToConfig } from "@/presets/catalog";
 import { loadFontsForConfig } from "@/lib/fontLoader";
 import { GuidanceIcon } from "./GuidanceIcon";
+import {
+  FloatingExportProgress,
+  type ExportProgressState,
+} from "./ExportProgressBar";
 
 type SheetPanel = "layout" | "tray" | null;
 
@@ -33,6 +37,8 @@ export function SheetClient() {
   const [showCutGuides, setShowCutGuides] = useState(true);
   const [openPanel, setOpenPanel] = useState<SheetPanel>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] =
+    useState<ExportProgressState | null>(null);
   const [loadingPack, setLoadingPack] = useState(false);
 
   const effectiveCols = paper === "label228" ? 1 : columns;
@@ -84,17 +90,39 @@ export function SheetClient() {
   const handleExportPdf = async () => {
     try {
       setExporting(true);
-      await exportPrintSheetPdf(tray, {
-        paper,
-        columns: effectiveCols,
-        rows: effectiveRows,
-        showCutGuides,
+      setExportProgress({
+        title: `Pressing ${paper.toUpperCase()} PDF`,
+        percent: 5,
+        stage: "Starting sheet press...",
       });
+      await exportPrintSheetPdf(
+        tray,
+        {
+          paper,
+          columns: effectiveCols,
+          rows: effectiveRows,
+          showCutGuides,
+        },
+        (percent, stage) => {
+          setExportProgress({
+            title: `Pressing ${paper.toUpperCase()} PDF`,
+            percent,
+            stage,
+          });
+        }
+      );
+      setExportProgress({
+        title: `Pressing ${paper.toUpperCase()} PDF`,
+        percent: 100,
+        stage: "Sheet PDF bagged.",
+      });
+      await new Promise((r) => window.setTimeout(r, 320));
       pushToast("Sheet PDF bagged. Feed the printer.");
     } catch {
       pushToast("Printing thin air?", "Stash at least one slap first.");
     } finally {
       setExporting(false);
+      setExportProgress(null);
     }
   };
 
@@ -410,6 +438,8 @@ export function SheetClient() {
           </button>
         </div>
       </div>
+
+      <FloatingExportProgress progress={exportProgress} />
     </div>
   );
 }

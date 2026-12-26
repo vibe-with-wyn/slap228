@@ -614,7 +614,9 @@ function applyCircularSphereWarp(
   cfCtx.imageSmoothingQuality = interactiveScrub ? "medium" : "high";
 
   const warpAmt = Math.max(0.25, Math.min(1, config.warpStrength / 100));
-  const slicePx = interactiveScrub ? 5 : 2;
+  const slicePx = interactiveScrub
+    ? 5
+    : Math.max(2, Math.round(diameter / 260));
   const halfPi = Math.PI / 2;
 
   for (let dx = -r + 1; dx < r - 1; dx += slicePx) {
@@ -653,7 +655,7 @@ function applyCircularSphereWarp(
   if (config.sphereExtrude && config.extrudeDepth > 0) {
     const steps = interactiveScrub
       ? Math.min(7, Math.max(5, Math.round(config.extrudeDepth * scaleFactor * 0.45)))
-      : Math.max(8, Math.round(config.extrudeDepth * scaleFactor * 1.15));
+      : Math.min(18, Math.max(8, Math.round(config.extrudeDepth * scaleFactor * 0.95)));
     const tintDark = getPooledCanvas("sphere-ext-dark", workW, workH);
     const tdCtx = tintDark.getContext("2d")!;
     tdCtx.drawImage(circleFace, 0, 0);
@@ -1351,8 +1353,8 @@ export function renderTypographyPass(
   const lockedBounds = options.lockedBounds ?? null;
   const bevelActive = needsFaceBevel(config);
 
-  // Generous invisible bleed padding so wide tags + die-cut borders near edges never clip
-  const workScale = freeCanvas ? 2.0 : 2.3;
+  // Generous bleed padding while avoiding wasteful 5000px+ empty scratch canvases on 300 DPI export
+  const workScale = freeCanvas ? 2.0 : 1.75;
   const workW = Math.round(width * workScale);
   const workH = Math.round(height * workScale);
 
@@ -1558,7 +1560,33 @@ export function renderTypographyPass(
   let textOverlay: TextOverlaySnapshot | null = null;
 
   if (isCard) {
-    const belly = drawCardSubstrate(compCtx, width, height, config);
+    const bgX = (config.bgX ?? 0) * width;
+    const bgY = (config.bgY ?? 0) * height;
+    const bgScale = Math.max(0.3, Math.min(2.2, config.bgScale ?? 1));
+    const bgRotRad = ((config.bgRotation ?? 0) * Math.PI) / 180;
+    const bgOpacity = Math.max(0.15, Math.min(1, config.bgOpacity ?? 1));
+
+    const hasBgTransform =
+      Math.abs(bgX) > 0.5 ||
+      Math.abs(bgY) > 0.5 ||
+      Math.abs(bgScale - 1) > 0.005 ||
+      Math.abs(bgRotRad) > 0.001 ||
+      bgOpacity < 0.999;
+
+    let belly: { x: number; y: number; w: number; h: number };
+    if (hasBgTransform) {
+      compCtx.save();
+      compCtx.translate(width / 2 + bgX, height / 2 + bgY);
+      compCtx.rotate(bgRotRad);
+      compCtx.scale(bgScale, bgScale);
+      compCtx.translate(-width / 2, -height / 2);
+      if (bgOpacity < 0.999) compCtx.globalAlpha = bgOpacity;
+      belly = drawCardSubstrate(compCtx, width, height, config);
+      compCtx.restore();
+    } else {
+      belly = drawCardSubstrate(compCtx, width, height, config);
+    }
+
     if (needSubMask) {
       substrateMaskCanvas.getContext("2d")!.drawImage(compositeCanvas, 0, 0);
     }
@@ -1655,27 +1683,42 @@ export function renderTypographyPass(
     const dieCutPx = Math.round(config.dieCutWidth * scaleFactor);
 
     if ((config.substrate === "diecut" || config.substrate === "holo") && dieCutPx > 0) {
-      const contourQuality = interactiveScrub ? 0.42 : fastPreview ? 0.55 : 1;
-      const contour = buildSmoothContourCanvas(
-        workArtCanvas,
-        dieCutPx,
-        config.dieCutColor || "#FFFFFF",
-        contourQuality
-      );
+      const contourQuality = interactiveScrub ? 0.42 : fastPreview ? 0.55 : 0.72;
+      // Tight-crop around opaque artwork before radial contour dilation so 300 DPI
+      // exports process ~10x fewer empty transparent pixels at full sharpness!
+      const artTight = findOpaqueBounds(workArtCanvas, fastPreview ? 2 : 1);
+      if (artTight) {
+        const cropPad = dieCutPx + 24;
+        const cx0 = Math.max(0, artTight.x - cropPad);
+        const cy0 = Math.max(0, artTight.y - cropPad);
+        const cw = Math.min(workW - cx0, artTight.w + cropPad * 2);
+        const ch = Math.min(workH - cy0, artTight.h + cropPad * 2);
 
-      if (interactiveScrub) {
-        // Skip expensive 2100x1400 shadowBlur during drag/scrub; full peel shadow renders on settle/export
-        wCompCtx.drawImage(contour, 0, 0);
-      } else {
-        wCompCtx.save();
-        wCompCtx.shadowColor = "rgba(0, 0, 0, 0.32)";
-        wCompCtx.shadowBlur = Math.round(width * 0.022);
-        wCompCtx.shadowOffsetY = Math.round(height * 0.012);
-        wCompCtx.drawImage(contour, 0, 0);
-        wCompCtx.restore();
+        const tightSrc = getPooledCanvas("typo-contour-crop", cw, ch);
+        tightSrc
+          .getContext("2d")!
+          .drawImage(workArtCanvas, cx0, cy0, cw, ch, 0, 0, cw, ch);
+
+        const contour = buildSmoothContourCanvas(
+          tightSrc,
+          dieCutPx,
+          config.dieCutColor || "#FFFFFF",
+          contourQuality
+        );
+
+        if (interactiveScrub) {
+          wCompCtx.drawImage(contour, cx0, cy0);
+        } else {
+          wCompCtx.save();
+          wCompCtx.shadowColor = "rgba(0, 0, 0, 0.32)";
+          wCompCtx.shadowBlur = Math.round(width * 0.022);
+          wCompCtx.shadowOffsetY = Math.round(height * 0.012);
+          wCompCtx.drawImage(contour, cx0, cy0);
+          wCompCtx.restore();
+        }
+
+        if (wSubCtx) wSubCtx.drawImage(contour, cx0, cy0);
       }
-
-      if (wSubCtx) wSubCtx.drawImage(contour, 0, 0);
       wCompCtx.drawImage(workArtCanvas, 0, 0);
     } else {
       wCompCtx.drawImage(workArtCanvas, 0, 0);
@@ -2426,6 +2469,8 @@ export interface BaseTemplatePassResult {
   canvasW: number;
   canvasH: number;
   worldRect: PixelBounds;
+  /** Tight CSS bounding box of the visible card shape at bgX=0, bgY=0, bgScale=1 */
+  visualBox: { cx: number; cy: number; w: number; h: number };
   bellyWorld: { cx: number; cy: number; w: number; h: number };
   passVersion: number;
 }
@@ -2452,6 +2497,23 @@ export function renderBaseTemplateLayer(
   compCtx.setTransform(dpr, 0, 0, dpr, pad * dpr, pad * dpr);
   const belly = drawCardSubstrate(compCtx, WORLD_REF_W, WORLD_REF_H, config);
 
+  const tight = findOpaqueBounds(compositeCanvas, 2);
+  const worldX0 = -WORLD_REF_W / 2 - pad;
+  const worldY0 = -WORLD_REF_H / 2 - pad;
+  const visualBox = tight
+    ? {
+        cx: worldX0 + (tight.x + tight.w / 2) / dpr,
+        cy: worldY0 + (tight.y + tight.h / 2) / dpr,
+        w: Math.max(80, tight.w / dpr),
+        h: Math.max(80, tight.h / dpr),
+      }
+    : {
+        cx: 0,
+        cy: 0,
+        w: WORLD_REF_W * 0.84,
+        h: WORLD_REF_H * 0.84,
+      };
+
   const faceMaskCanvas = getPooledCanvas("layer-base-face", 1, 1);
   const needSubMask = config.substrate === "holo";
   const substrateMaskCanvas = getPooledCanvas(
@@ -2470,11 +2532,12 @@ export function renderBaseTemplateLayer(
     canvasW,
     canvasH,
     worldRect: {
-      x: -WORLD_REF_W / 2 - pad,
-      y: -WORLD_REF_H / 2 - pad,
+      x: worldX0,
+      y: worldY0,
       w: worldW,
       h: worldH,
     },
+    visualBox,
     bellyWorld: {
       cx: belly.x - WORLD_REF_W / 2 + belly.w / 2,
       cy: belly.y - WORLD_REF_H / 2 + belly.h / 2,

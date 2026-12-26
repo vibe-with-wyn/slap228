@@ -22,7 +22,8 @@ import {
   getStampImageSrc,
   type BuiltInStickerDef,
 } from "@/engine/stickerLibrary";
-import { MAIN_TEXT_LAYER_ID } from "./StudioCanvas";
+import { isCardSubstrate } from "@/engine/substrates";
+import { BASE_TEMPLATE_LAYER_ID, MAIN_TEXT_LAYER_ID } from "./StudioCanvas";
 import { CustomColorPicker } from "./CustomColorPicker";
 import { GuidanceIcon } from "./GuidanceIcon";
 
@@ -48,6 +49,7 @@ interface ComponentLibraryPanelProps {
   onDuplicateStamp: (id: string) => void;
   onDeleteStamp: (id: string) => void;
   onUpdateMainText: (patch: Partial<StickerConfig>) => void;
+  onOpenFinishPanel?: () => void;
   onApplyTemplate: (preset: StylePreset) => void;
   onResetBlank: () => void;
   uploads: UploadedComponentItem[];
@@ -81,6 +83,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   onDuplicateStamp,
   onDeleteStamp,
   onUpdateMainText,
+  onOpenFinishPanel,
   onApplyTemplate,
   onResetBlank,
   uploads,
@@ -174,10 +177,13 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   if (!open) return null;
 
   const isTemplateMode = config.presetId !== "blank";
+  const hasCardBase = isCardSubstrate(config.substrate);
   const stamps = config.stamps ?? [];
   const selectedStamp = stamps.find((s) => s.id === selectedLayerId) ?? null;
   const mainTextSelected =
     selectedLayerId === MAIN_TEXT_LAYER_ID && config.text.trim().length > 0;
+  const baseTemplateSelected =
+    selectedLayerId === BASE_TEMPLATE_LAYER_ID && hasCardBase;
 
   return (
     <aside
@@ -517,6 +523,35 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
         {/* LAYERS TAB (Everything Freely Editable) */}
         {tab === "layers" ? (
           <div className="space-y-2">
+            {hasCardBase ? (
+              <div
+                onClick={() => onSelectLayer(BASE_TEMPLATE_LAYER_ID)}
+                className={`flex cursor-pointer items-center justify-between gap-2 rounded-[8px] border px-2.5 py-2 ${
+                  baseTemplateSelected
+                    ? "border-pink-vivid bg-pink-soft text-wall"
+                    : "border-hairline-dark bg-spray/80 text-wall hover:bg-spray-hover"
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    style={{ backgroundColor: config.labelAccentColor }}
+                    className="h-3.5 w-3.5 shrink-0 rounded-[4px] border border-white/25"
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate text-[12px] font-medium text-wall">
+                      Template Background
+                    </div>
+                    <div className="font-mono text-[9px] text-ash-dark">
+                      Move, scale, rotate, recolor
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-[4px] border border-hairline-dark bg-spray px-1.5 py-0.5 font-mono text-[9px] text-ash-dark">
+                  Base
+                </span>
+              </div>
+            ) : null}
+
             {config.text.trim().length > 0 ? (
               <div
                 onClick={() => onSelectLayer(MAIN_TEXT_LAYER_ID)}
@@ -636,6 +671,128 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
           </div>
         ) : null}
       </div>
+
+      {/* Template Background Inspector Footer (Move, Resize, Rotate, Recolor) */}
+      {baseTemplateSelected ? (
+        <div className="border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-[11px] font-semibold text-wall">
+              Template Background
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateMainText({
+                    bgX: 0,
+                    bgY: 0,
+                    bgScale: 1,
+                    bgRotation: 0,
+                    bgOpacity: 1,
+                  })
+                }
+                className="press-btn rounded-[5px] bg-spray px-2 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
+              >
+                Reset
+              </button>
+              {onOpenFinishPanel ? (
+                <button
+                  type="button"
+                  onClick={onOpenFinishPanel}
+                  className="press-btn rounded-[5px] bg-pink-228 px-2 py-1 font-mono text-[9px] text-white hover:bg-pink-vivid"
+                >
+                  Finish
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <label className="space-y-1">
+              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                <span>Size</span>
+                <span className="text-wall">
+                  {Math.round((config.bgScale ?? 1) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                className="pink-range"
+                min={0.3}
+                max={2.0}
+                step={0.05}
+                value={config.bgScale ?? 1}
+                onChange={(e) =>
+                  onUpdateMainText({ bgScale: parseFloat(e.target.value) })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                <span>Angle</span>
+                <span className="text-wall">{config.bgRotation ?? 0}deg</span>
+              </div>
+              <input
+                type="range"
+                className="pink-range"
+                min={-45}
+                max={45}
+                step={1}
+                value={config.bgRotation ?? 0}
+                onChange={(e) =>
+                  onUpdateMainText({ bgRotation: parseInt(e.target.value, 10) })
+                }
+              />
+            </label>
+            <label className="space-y-1">
+              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                <span>Opacity</span>
+                <span className="text-wall">
+                  {Math.round((config.bgOpacity ?? 1) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                className="pink-range"
+                min={0.15}
+                max={1}
+                step={0.05}
+                value={config.bgOpacity ?? 1}
+                onChange={(e) =>
+                  onUpdateMainText({ bgOpacity: parseFloat(e.target.value) })
+                }
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[9px] text-ash-dark">Color</span>
+            <div className="flex items-center gap-1">
+              {STAMP_SWATCHES.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={`Set background color to ${hex}`}
+                  onClick={() => onUpdateMainText({ labelAccentColor: hex })}
+                  style={{ backgroundColor: hex }}
+                  className={`h-4 w-4 rounded-full border press-btn ${
+                    config.labelAccentColor.toLowerCase() === hex.toLowerCase()
+                      ? "border-pink-vivid ring-1 ring-pink-vivid"
+                      : "border-white/20"
+                  }`}
+                />
+              ))}
+              <CustomColorPicker
+                value={config.labelAccentColor}
+                onChange={(hex) => onUpdateMainText({ labelAccentColor: hex })}
+                ariaLabel="Custom background color"
+                size="sm"
+                align="right"
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Main Text Free-Edit Inspector Footer */}
       {mainTextSelected ? (

@@ -12,6 +12,10 @@ import {
 import { useSlapStore } from "@/store/useSlapStore";
 import { STYLE_PRESETS, presetToConfig } from "@/presets/catalog";
 import { GuidanceIcon } from "./GuidanceIcon";
+import {
+  FloatingExportProgress,
+  type ExportProgressState,
+} from "./ExportProgressBar";
 
 type DieCutPanel = "finish" | "texture" | null;
 
@@ -53,6 +57,8 @@ export function DieCutClient() {
   const [fileName, setFileName] = useState<string>("");
   const [dragOver, setDragOver] = useState(false);
   const [openPanel, setOpenPanel] = useState<DieCutPanel>(null);
+  const [exportProgress, setExportProgress] =
+    useState<ExportProgressState | null>(null);
 
   const [opts, setOpts] = useState<DieCutImageOptions>({
     substrate: "diecut",
@@ -137,6 +143,14 @@ export function DieCutClient() {
 
   const exportPng = async () => {
     if (!image) return;
+    const yieldFrame = () =>
+      new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    setExportProgress({
+      title: "Exporting Die-Cut PNG",
+      percent: 25,
+      stage: "Cutting high-res vinyl contour...",
+    });
+    await yieldFrame();
     const out = document.createElement("canvas");
     renderDieCutImageToCanvas(
       out,
@@ -147,40 +161,99 @@ export function DieCutClient() {
       lightRef.current.x,
       lightRef.current.y
     );
+    setExportProgress({
+      title: "Exporting Die-Cut PNG",
+      percent: 78,
+      stage: "Encoding transparent PNG...",
+    });
+    await yieldFrame();
     const blob = await new Promise<Blob | null>((r) =>
       out.toBlob(r, "image/png")
     );
-    if (!blob) return;
+    out.width = 1;
+    out.height = 1;
+    if (!blob) {
+      setExportProgress(null);
+      return;
+    }
+    setExportProgress({
+      title: "Exporting Die-Cut PNG",
+      percent: 100,
+      stage: "PNG ready.",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = `slap228-diecut-${fileName.replace(/\.[^.]+$/, "") || "graphic"}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1200);
+    await new Promise((r) => setTimeout(r, 260));
+    setExportProgress(null);
     pushToast("PNG bagged. Make the buff squad work.");
   };
 
-  const copyPng = async () => {
+  const copyPng = () => {
     if (!image || !navigator.clipboard || typeof ClipboardItem === "undefined") {
       pushToast("Clipboard gatekept it", "Hit Export PNG and move on.");
       return;
     }
-    const out = document.createElement("canvas");
-    renderDieCutImageToCanvas(
-      out,
-      image,
-      opts,
-      1400,
-      1050,
-      lightRef.current.x,
-      lightRef.current.y
-    );
-    const blob = await new Promise<Blob | null>((r) =>
-      out.toBlob(r, "image/png")
-    );
-    if (!blob) return;
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-    pushToast("Copied. Go paste it everywhere.");
+    const yieldFrame = () =>
+      new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    setExportProgress({
+      title: "Copying PNG",
+      percent: 20,
+      stage: "Locking clipboard...",
+    });
+    const buildBlob = async (): Promise<Blob> => {
+      await yieldFrame();
+      setExportProgress({
+        title: "Copying PNG",
+        percent: 55,
+        stage: "Cutting vinyl sticker...",
+      });
+      await yieldFrame();
+      const out = document.createElement("canvas");
+      renderDieCutImageToCanvas(
+        out,
+        image,
+        opts,
+        1400,
+        1050,
+        lightRef.current.x,
+        lightRef.current.y
+      );
+      setExportProgress({
+        title: "Copying PNG",
+        percent: 85,
+        stage: "Encoding transparent PNG...",
+      });
+      await yieldFrame();
+      const blob = await new Promise<Blob | null>((r) =>
+        out.toBlob(r, "image/png")
+      );
+      out.width = 1;
+      out.height = 1;
+      if (!blob) throw new Error("PNG encode failed");
+      return blob;
+    };
+
+    // Call clipboard.write synchronously inside click gesture with Promise<Blob>
+    void navigator.clipboard
+      .write([new ClipboardItem({ "image/png": buildBlob() })])
+      .then(async () => {
+        setExportProgress({
+          title: "Copying PNG",
+          percent: 100,
+          stage: "Copied.",
+        });
+        await new Promise((r) => setTimeout(r, 240));
+        setExportProgress(null);
+        pushToast("Copied. Go paste it everywhere.");
+      })
+      .catch(() => {
+        setExportProgress(null);
+        pushToast("Clipboard gatekept it", "Hit Export PNG and move on.");
+      });
   };
 
   const saveToTray = () => {
@@ -648,16 +721,19 @@ export function DieCutClient() {
               </button>
               <button
                 type="button"
+                disabled={exportProgress !== null}
                 onClick={exportPng}
-                className="press-btn ml-1 inline-flex h-9 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-3.5 text-[12px] font-semibold text-white"
+                className="press-btn ml-1 inline-flex h-9 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-3.5 text-[12px] font-semibold text-white disabled:opacity-60"
               >
                 <GuidanceIcon name="down-arrow" size={15} />
-                <span>Export PNG</span>
+                <span>{exportProgress ? "Exporting..." : "Export PNG"}</span>
               </button>
             </>
           ) : null}
         </div>
       </div>
+
+      <FloatingExportProgress progress={exportProgress} />
     </div>
   );
 }

@@ -169,6 +169,13 @@ export interface StickerConfig {
   textScale?: number;
   textOpacity?: number; // 0.1..1 (default 1)
 
+  /** Independent canvas positioning & transform for the card/template background */
+  bgX?: number;
+  bgY?: number;
+  bgScale?: number;
+  bgRotation?: number;
+  bgOpacity?: number; // 0.15..1 (default 1)
+
   stamps?: StickerStamp[];
 }
 

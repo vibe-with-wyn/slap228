@@ -38,10 +38,18 @@ import {
   preloadUploadedStampImage,
   type BuiltInStickerDef,
 } from "@/engine/stickerLibrary";
-import { MAIN_TEXT_LAYER_ID, StudioCanvas } from "./StudioCanvas";
+import {
+  BASE_TEMPLATE_LAYER_ID,
+  MAIN_TEXT_LAYER_ID,
+  StudioCanvas,
+} from "./StudioCanvas";
 import { CustomColorPicker } from "./CustomColorPicker";
 import type { UploadedComponentItem } from "./ComponentLibraryPanel";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
+import {
+  FloatingExportProgress,
+  type ExportProgressState,
+} from "./ExportProgressBar";
 
 const ComponentLibraryPanel = dynamic(
   () =>
@@ -306,6 +314,8 @@ export function StudioClient({ preset }: StudioClientProps) {
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
   const [backdrop, setBackdrop] = useState<BackdropType>("mat");
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportProgress, setExportProgress] =
+    useState<ExportProgressState | null>(null);
   const [fontTab, setFontTab] = useState<FontCategory | "custom">(
     () => getFontEntry(preset.config.fontFamily)?.vibe ?? "graffiti"
   );
@@ -547,6 +557,28 @@ export function StudioClient({ preset }: StudioClientProps) {
     []
   );
 
+  const handleUpdateBaseTransform = useCallback(
+    (patch: {
+      bgX?: number;
+      bgY?: number;
+      bgScale?: number;
+      bgRotation?: number;
+      bgOpacity?: number;
+    }) => {
+      const now = performance.now();
+      const shouldPushHistory = now - lastHistoryPushRef.current > 350;
+      lastHistoryPushRef.current = now;
+      setConfig((prev) => {
+        if (shouldPushHistory) {
+          setPast((p) => [...p.slice(-24), prev]);
+          setFuture([]);
+        }
+        return { ...prev, ...patch };
+      });
+    },
+    []
+  );
+
   const handleChangeMainText = useCallback(
     (text: string) => {
       const now = performance.now();
@@ -668,6 +700,10 @@ export function StudioClient({ preset }: StudioClientProps) {
         e.preventDefault();
         if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
           handleDeleteMainText();
+        } else if (selectedLayerId === BASE_TEMPLATE_LAYER_ID) {
+          pushToast(
+            "Nice try. Templates stay put. Edit its color, size, or position instead."
+          );
         } else {
           setConfig((prev) => {
             setPast((p) => [...p.slice(-24), prev]);
@@ -699,6 +735,12 @@ export function StudioClient({ preset }: StudioClientProps) {
             ...prev,
             textX: (prev.textX ?? 0) + dx,
             textY: (prev.textY ?? 0) + dy,
+          }));
+        } else if (selectedLayerId === BASE_TEMPLATE_LAYER_ID) {
+          setConfig((prev) => ({
+            ...prev,
+            bgX: (prev.bgX ?? 0) + dx,
+            bgY: (prev.bgY ?? 0) + dy,
           }));
         } else {
           setConfig((prev) => ({
@@ -744,6 +786,7 @@ export function StudioClient({ preset }: StudioClientProps) {
     handleDeleteMainText,
     handleDuplicateMainText,
     handleDuplicateStamp,
+    pushToast,
   ]);
 
   const handleDeleteStamp = useCallback((id: string) => {
@@ -843,6 +886,10 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const handleCloseSidebar = useCallback(() => setSidebarOpen(false), []);
   const handleOpenSidebar = useCallback(() => setSidebarOpen(true), []);
+  const handleOpenFinishPanel = useCallback(
+    () => handleOpenDockPanel("finish"),
+    [handleOpenDockPanel]
+  );
   const handleStageClick = useCallback(() => {
     setOpenPanel(null);
     setPresetMenuOpen(false);
@@ -879,18 +926,40 @@ export function StudioClient({ preset }: StudioClientProps) {
     pushToast("Stashed in your tray. Stack 'em up.");
   };
 
-  const handleCopyQuick = async () => {
-    try {
-      const ok = await copyPngToClipboard(
-        config,
-        lightRef.current.x,
-        lightRef.current.y
-      );
-      if (ok) pushToast("Copied. Go paste it.");
-      else setExportOpen(true);
-    } catch {
-      setExportOpen(true);
-    }
+  const handleCopyQuick = () => {
+    setExportProgress({
+      title: "Copying PNG",
+      percent: 12,
+      stage: "Locking clipboard...",
+    });
+    // Trigger copyPngToClipboard synchronously on the click gesture
+    void copyPngToClipboard(
+      config,
+      lightRef.current.x,
+      lightRef.current.y,
+      (percent, stage) => {
+        setExportProgress({ title: "Copying PNG", percent, stage });
+      }
+    )
+      .then(async (ok) => {
+        if (!ok) {
+          setExportProgress(null);
+          setExportOpen(true);
+          return;
+        }
+        setExportProgress({
+          title: "Copying PNG",
+          percent: 100,
+          stage: "Copied. Go paste it.",
+        });
+        await new Promise((r) => window.setTimeout(r, 260));
+        setExportProgress(null);
+        pushToast("Copied. Go paste it.");
+      })
+      .catch(() => {
+        setExportProgress(null);
+        setExportOpen(true);
+      });
   };
 
   const handleShareRemix = async () => {
@@ -1311,6 +1380,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         onChangeStamp={handleUpdateStamp}
         onChangeMainText={handleChangeMainText}
         onChangeMainTextTransform={handleUpdateMainTextTransform}
+        onChangeBaseTransform={handleUpdateBaseTransform}
         onDeleteMainText={handleDeleteMainText}
         onDuplicateMainText={handleDuplicateMainText}
         onDuplicateStamp={handleDuplicateStamp}
@@ -1346,6 +1416,7 @@ export function StudioClient({ preset }: StudioClientProps) {
           onDuplicateStamp={handleDuplicateStamp}
           onDeleteStamp={handleDeleteStamp}
           onUpdateMainText={updateConfig}
+          onOpenFinishPanel={handleOpenFinishPanel}
           onApplyTemplate={handleApplyTemplate}
           onResetBlank={handleResetBlank}
           uploads={uploadedComponents}
@@ -2152,6 +2223,8 @@ export function StudioClient({ preset }: StudioClientProps) {
           onSaveToTray={handleSaveToTray}
         />
       ) : null}
+
+      <FloatingExportProgress progress={exportProgress} />
     </div>
   );
 }
