@@ -83,6 +83,17 @@ export const INSPO_STICKERS: BuiltInStickerDef[] = INSPO_STICKERS_RAW.map(
 );
 
 export const STICKER_LIBRARY: BuiltInStickerDef[] = [
+  {
+    id: "slap228-kid",
+    label: "Slap228 Kid",
+    category: "characters",
+    defaultColor: "#FFFFFF",
+    defaultAccent: "#FD2AB0",
+    defaultScale: 0.38,
+    defaultLayer: "front",
+    imageSrc: "/slap228-nav-kid.webp",
+    source: "inspo",
+  },
   ...INSPO_STICKERS,
   // RECOLORABLE GRAFFITI VECTOR PROPS & TAG FLAIRS
   {

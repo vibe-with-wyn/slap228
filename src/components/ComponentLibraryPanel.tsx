@@ -15,7 +15,6 @@ import {
   INSPO_SPRITE_COLS,
   INSPO_SPRITE_ROWS,
   INSPO_SPRITE_URL,
-  INSPO_STICKERS,
   STAMP_CATEGORIES,
   STICKER_LIBRARY,
   getBuiltInStickerThumb,
@@ -288,7 +287,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                     : "text-ash-dark hover:text-wall"
                 }`}
               >
-                Pack ({INSPO_STICKERS.length})
+                Pack ({STICKER_LIBRARY.filter((s) => s.source === "inspo").length})
               </button>
               {STAMP_CATEGORIES.map((c) => (
                 <button

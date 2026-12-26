@@ -114,7 +114,19 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col gap-2 border-t border-hairline pt-6 text-[12px] text-ash sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Slap228. Stay up. Buff squad hates this.</p>
+          <div className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/slap228-nav-kid.webp"
+              alt="Slap228 Beanie Kid"
+              width={223}
+              height={240}
+              loading="lazy"
+              decoding="async"
+              className="h-7 w-auto shrink-0 select-none object-contain -rotate-3 drop-shadow-[0_2px_4px_rgba(9,8,9,0.18)] transition-transform duration-150 hover:-rotate-8 hover:scale-110"
+            />
+            <p>© 2026 Slap228. Stay up. Buff squad hates this.</p>
+          </div>
           <p className="font-mono text-[11px]">No AI / Runs on your rig</p>
         </div>
       </div>
