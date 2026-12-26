@@ -11,8 +11,14 @@ export interface BuiltInStickerDef {
   defaultLayer: "back" | "front";
   /** Direct transparent WebP artwork path for exact inspo sticker cutouts */
   imageSrc?: string;
+  /** Zero-based tile index inside /stickers/inspo-sprite.webp (8x6 grid of 96x96 tiles) */
+  spriteIndex?: number;
   source?: "inspo" | "vector";
 }
+
+export const INSPO_SPRITE_URL = "/stickers/inspo-sprite.webp";
+export const INSPO_SPRITE_COLS = 8;
+export const INSPO_SPRITE_ROWS = 6;
 
 export const STAMP_CATEGORIES: { id: StampCategory; label: string }[] = [
   { id: "characters", label: "Characters" },
@@ -21,7 +27,7 @@ export const STAMP_CATEGORIES: { id: StampCategory; label: string }[] = [
   { id: "icons", label: "Street Icons" },
 ];
 
-export const INSPO_STICKERS: BuiltInStickerDef[] = [
+const INSPO_STICKERS_RAW: BuiltInStickerDef[] = [
   { id: "inspo-1", label: "Crew Sheet", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.42, defaultLayer: "front", imageSrc: "/stickers/inspo/1.webp", source: "inspo" },
   { id: "inspo-2", label: "Heavy Eyes", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/2.webp", source: "inspo" },
   { id: "inspo-3", label: "Melt Rick", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/3.webp", source: "inspo" },
@@ -71,6 +77,10 @@ export const INSPO_STICKERS: BuiltInStickerDef[] = [
   { id: "inspo-47", label: "Curly Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/47.webp", source: "inspo" },
   { id: "inspo-48", label: "Purple Cap Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/48.webp", source: "inspo" },
 ];
+
+export const INSPO_STICKERS: BuiltInStickerDef[] = INSPO_STICKERS_RAW.map(
+  (item, idx) => ({ ...item, spriteIndex: idx })
+);
 
 export const STICKER_LIBRARY: BuiltInStickerDef[] = [
   ...INSPO_STICKERS,
@@ -1555,7 +1565,17 @@ export async function preloadStampImages(stamps: StickerStamp[]): Promise<void> 
   }
 }
 
-registerStampRenderer(drawPlacedStamp, preloadStampImages);
+export function areStampImagesCached(stamps: StickerStamp[]): boolean {
+  for (const s of stamps) {
+    const src = getStampImageSrc(s);
+    if (!src) continue;
+    const img = uploadedImageCache.get(src);
+    if (!img || !img.complete || img.naturalWidth === 0) return false;
+  }
+  return true;
+}
+
+registerStampRenderer(drawPlacedStamp, preloadStampImages, areStampImagesCached);
 
 const thumbCache = new Map<string, string>();
 

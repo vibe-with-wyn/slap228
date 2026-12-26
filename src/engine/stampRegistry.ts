@@ -10,17 +10,21 @@ export type StampDrawFn = (
 ) => void;
 
 type StampPreloadFn = (stamps: StickerStamp[]) => Promise<void>;
+type StampReadyCheckFn = (stamps: StickerStamp[]) => boolean;
 
 let registeredDrawer: StampDrawFn | null = null;
 let registeredPreloader: StampPreloadFn | null = null;
+let registeredReadyCheck: StampReadyCheckFn | null = null;
 let loadPromise: Promise<void> | null = null;
 
 export function registerStampRenderer(
   fn: StampDrawFn,
-  preloader?: StampPreloadFn
+  preloader?: StampPreloadFn,
+  readyCheck?: StampReadyCheckFn
 ) {
   registeredDrawer = fn;
   if (preloader) registeredPreloader = preloader;
+  if (readyCheck) registeredReadyCheck = readyCheck;
 }
 
 export function drawRegisteredStamp(
@@ -45,6 +49,7 @@ export function ensureStampRendererLoaded(): Promise<void> {
       .then((mod) => {
         registeredDrawer = mod.drawPlacedStamp;
         registeredPreloader = mod.preloadStampImages;
+        registeredReadyCheck = mod.areStampImagesCached;
       })
       .catch(() => {
         loadPromise = null;
@@ -66,4 +71,17 @@ export async function preloadStampsForConfig(
   if (registeredPreloader) {
     await registeredPreloader(stamps);
   }
+}
+
+/**
+ * Synchronous fast-path check: returns true when either no stamps exist or
+ * the renderer + all referenced stamp images are already decoded in memory.
+ */
+export function areStampsLoadedForConfig(
+  config: Pick<StickerConfig, "stamps">
+): boolean {
+  const stamps = config.stamps;
+  if (!stamps || stamps.length === 0) return true;
+  if (!registeredDrawer) return false;
+  return registeredReadyCheck ? registeredReadyCheck(stamps) : false;
 }

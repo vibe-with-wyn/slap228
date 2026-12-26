@@ -213,6 +213,41 @@ export function loadStickerFont(
 }
 
 /**
+ * Synchronous check for whether a single font family is already loaded in memory.
+ */
+export function isFontLoaded(family: string, weight = 400): boolean {
+  const entry = getFontEntry(family);
+  const resolvedWeight = entry?.weights[0] ?? weight;
+  return (
+    loadedSpecs.has(`${resolvedWeight}|${family}`) ||
+    loadedSpecs.has(`${weight}|${family}`) ||
+    loadedSpecs.has(`400|${family}`)
+  );
+}
+
+/**
+ * Synchronous fast-path check: returns true when every font required by `config`
+ * is already loaded, allowing StudioCanvas to render without an async bounce.
+ */
+export function areFontsLoadedForConfig(config: StickerConfig): boolean {
+  if (!isFontLoaded(config.fontFamily, config.fontWeight)) return false;
+  if (config.material === "ransom") {
+    for (const fam of RANSOM_FONT_FAMILIES) {
+      if (!isFontLoaded(fam, 400)) return false;
+    }
+  }
+  const stamps = config.stamps;
+  if (stamps) {
+    for (const s of stamps) {
+      if (s.kind === "text" && s.fontFamily && !isFontLoaded(s.fontFamily, 700)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
  * Loads the font(s) required by a StickerConfig (including the 6 cutout
  * typefaces when the Ransom Cutout material is active).
  */

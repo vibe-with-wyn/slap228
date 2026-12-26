@@ -18,8 +18,11 @@ import {
 } from "@/engine/typographyPass";
 import { isCardSubstrate } from "@/engine/substrates";
 import { needsShaderPass, sharedStickerEngine } from "@/engine/webglPipeline";
-import { loadFontsForConfig } from "@/lib/fontLoader";
-import { preloadStampsForConfig } from "@/engine/stampRegistry";
+import { areFontsLoadedForConfig, loadFontsForConfig } from "@/lib/fontLoader";
+import {
+  areStampsLoadedForConfig,
+  preloadStampsForConfig,
+} from "@/engine/stampRegistry";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
 
 export const MAIN_TEXT_LAYER_ID = "__main_text__";
@@ -111,67 +114,84 @@ interface ActiveDrag {
 }
 
 /**
- * Fingerprint of every config field that affects the 2D geometry/composite pass.
- * Excludes shader-only uniforms (grit, gritIntensity, chromeGloss within the same
- * bevel state) so scrubbing Grit or Gloss skips 2D rasterization completely.
+ * Fast primitive fingerprint of every config field that affects the 2D geometry
+ * pass (zero JSON.stringify allocation per slider tick). Excludes shader-only
+ * uniforms (grit, gritIntensity, chromeGloss within the same bevel state) so
+ * scrubbing Grit or Gloss skips 2D rasterization completely.
  */
 function getGeometryFingerprint(c: StickerConfig): string {
-  return JSON.stringify({
-    presetId: c.presetId,
-    text: c.text,
-    fontFamily: c.fontFamily,
-    fontWeight: c.fontWeight,
-    uppercase: c.uppercase,
-    letterSpacing: c.letterSpacing,
-    lineHeight: c.lineHeight,
-    scaleX: c.scaleX,
-    scaleY: c.scaleY,
-    skewX: c.skewX,
-    rotation: c.rotation,
-    warp: c.warp,
-    warpStrength: c.warpStrength,
-    material: c.material,
-    fillColor: c.fillColor,
-    fillColor2: c.fillColor2,
-    fillColor3: c.fillColor3,
-    outlineColor: c.outlineColor,
-    outlineWidth: c.outlineWidth,
-    innerHighlight: c.innerHighlight,
-    highlightStyle: c.highlightStyle,
-    gradientDirection: c.gradientDirection,
-    hollowFill: c.hollowFill,
-    forcefieldColor: c.forcefieldColor,
-    forcefieldWidth: c.forcefieldWidth,
-    forcefieldOuterInk: c.forcefieldOuterInk,
-    extrudeOutline: c.extrudeOutline,
-    hardOffsetShadow: c.hardOffsetShadow,
-    glowColor: c.glowColor,
-    verticalStack: c.verticalStack,
-    autoStack: c.autoStack,
-    sphereExtrude: c.sphereExtrude,
-    bleedOverSubstrate: c.bleedOverSubstrate,
-    extrudeDepth: c.extrudeDepth,
-    extrudeAngle: c.extrudeAngle,
-    extrudeColor: c.extrudeColor,
-    substrate: c.substrate,
-    dieCutColor: c.dieCutColor,
-    dieCutWidth: c.dieCutWidth,
-    labelAccentColor: c.labelAccentColor,
-    labelTopText: c.labelTopText,
-    labelSubText: c.labelSubText,
-    labelCodeText: c.labelCodeText,
-    labelFromText: c.labelFromText,
-    labelToText: c.labelToText,
-    labelFooterText: c.labelFooterText,
-    ornament: c.ornament,
-    ornamentColor: c.ornamentColor,
-    textX: c.textX,
-    textY: c.textY,
-    textScale: c.textScale,
-    textOpacity: c.textOpacity,
-    bevel: needsFaceBevel(c),
-    stamps: c.stamps,
-  });
+  const hs = c.hardOffsetShadow
+    ? `${c.hardOffsetShadow.dx},${c.hardOffsetShadow.dy},${c.hardOffsetShadow.color}`
+    : "";
+  let stampsSig = "";
+  const stamps = c.stamps;
+  if (stamps && stamps.length > 0) {
+    const parts: string[] = [];
+    for (let i = 0; i < stamps.length; i++) {
+      const s = stamps[i];
+      parts.push(
+        `${s.id}:${s.kind}:${s.x}:${s.y}:${s.scale}:${s.rotation}:${s.color}:${s.accentColor}:${s.layer}:${s.flipX ? 1 : 0}:${s.flipY ? 1 : 0}:${s.opacity ?? 1}:${s.text ?? ""}:${s.fontFamily ?? ""}:${s.outlineWidth ?? 0}:${s.customSrc ? s.customSrc.length : 0}`
+      );
+    }
+    stampsSig = parts.join(";");
+  }
+
+  return [
+    c.presetId,
+    c.text,
+    c.fontFamily,
+    c.fontWeight,
+    c.uppercase ? 1 : 0,
+    c.letterSpacing,
+    c.lineHeight,
+    c.scaleX,
+    c.scaleY,
+    c.skewX,
+    c.rotation,
+    c.warp,
+    c.warpStrength,
+    c.material,
+    c.fillColor,
+    c.fillColor2,
+    c.fillColor3,
+    c.outlineColor,
+    c.outlineWidth,
+    c.innerHighlight ? 1 : 0,
+    c.highlightStyle ?? "",
+    c.gradientDirection ?? "",
+    c.hollowFill ? 1 : 0,
+    c.forcefieldColor ?? "",
+    c.forcefieldWidth ?? 0,
+    c.forcefieldOuterInk ?? "",
+    c.extrudeOutline ? 1 : 0,
+    hs,
+    c.glowColor ?? "",
+    c.verticalStack ? 1 : 0,
+    c.autoStack ? 1 : 0,
+    c.sphereExtrude ? 1 : 0,
+    c.bleedOverSubstrate ? 1 : 0,
+    c.extrudeDepth,
+    c.extrudeAngle,
+    c.extrudeColor,
+    c.substrate,
+    c.dieCutColor,
+    c.dieCutWidth,
+    c.labelAccentColor,
+    c.labelTopText,
+    c.labelSubText ?? "",
+    c.labelCodeText ?? "",
+    c.labelFromText ?? "",
+    c.labelToText ?? "",
+    c.labelFooterText ?? "",
+    c.ornament,
+    c.ornamentColor,
+    c.textX ?? 0,
+    c.textY ?? 0,
+    c.textScale ?? 1,
+    c.textOpacity ?? 1,
+    needsFaceBevel(c) ? 1 : 0,
+    stampsSig,
+  ].join("|");
 }
 
 export const StudioCanvas = memo(function StudioCanvas({
@@ -217,6 +237,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   const passRef = useRef<InfiniteWorldPassResult | null>(null);
   const configRef = useRef<StickerConfig>(config);
   const rafRef = useRef<number | null>(null);
+  const renderRafRef = useRef<number | null>(null);
   const dragRef = useRef<ActiveDrag | null>(null);
   const lastGeomKeyRef = useRef<string>("");
   const lastEditTimeRef = useRef<number>(0);
@@ -413,21 +434,16 @@ export const StudioCanvas = memo(function StudioCanvas({
     }
 
     const now = performance.now();
-    const rapidScrub = now - lastEditTimeRef.current < 95 && stageReadyRef.current;
+    const rapidScrub = now - lastEditTimeRef.current < 150 && stageReadyRef.current;
     lastEditTimeRef.current = now;
 
-    // Only surface the corner loading badge if fonts/images take >140ms (zero flicker on cached hits)
-    const loadingTimer = window.setTimeout(() => {
-      if (!cancelled) {
-        setLoadingHint(
-          config.stamps?.some((s) => s.kind === "upload")
-            ? "Preparing artwork..."
-            : "Loading font..."
-        );
-      }
-    }, 140);
+    if (renderRafRef.current !== null) {
+      cancelAnimationFrame(renderRafRef.current);
+      renderRafRef.current = null;
+    }
 
     const runRender = (interactiveScrub: boolean) => {
+      renderRafRef.current = null;
       if (cancelled || !canvasRef.current) return;
       const pass = renderInfiniteWorldPass(config, { interactiveScrub });
       passRef.current = pass;
@@ -461,24 +477,55 @@ export const StudioCanvas = memo(function StudioCanvas({
       setLoadingHint(null);
     };
 
-    Promise.all([loadFontsForConfig(config), preloadStampsForConfig(config)]).finally(() => {
-      window.clearTimeout(loadingTimer);
+    const scheduleRender = () => {
       if (cancelled) return;
       if (rapidScrub) {
-        requestAnimationFrame(() => runRender(true));
+        renderRafRef.current = requestAnimationFrame(() => runRender(true));
         settleTimerRef.current = window.setTimeout(() => {
           if (!cancelled) {
-            requestAnimationFrame(() => runRender(false));
+            renderRafRef.current = requestAnimationFrame(() => runRender(false));
           }
-        }, 120);
+        }, 110);
       } else {
-        requestAnimationFrame(() => runRender(false));
+        renderRafRef.current = requestAnimationFrame(() => runRender(false));
       }
-    });
+    };
+
+    // Synchronous cache-hit fast path: skip Promise.all & timer churn when font + stamps are ready
+    const assetsReady =
+      areFontsLoadedForConfig(config) && areStampsLoadedForConfig(config);
+
+    let loadingTimer: number | null = null;
+    if (assetsReady) {
+      scheduleRender();
+    } else {
+      // Only surface the corner loading badge if fonts/images take >140ms (zero flicker on cached hits)
+      loadingTimer = window.setTimeout(() => {
+        if (!cancelled) {
+          setLoadingHint(
+            config.stamps?.some((s) => s.kind === "upload")
+              ? "Preparing artwork..."
+              : "Loading font..."
+          );
+        }
+      }, 140);
+
+      Promise.all([
+        loadFontsForConfig(config),
+        preloadStampsForConfig(config),
+      ]).finally(() => {
+        if (loadingTimer !== null) window.clearTimeout(loadingTimer);
+        scheduleRender();
+      });
+    }
 
     return () => {
       cancelled = true;
-      window.clearTimeout(loadingTimer);
+      if (loadingTimer !== null) window.clearTimeout(loadingTimer);
+      if (renderRafRef.current !== null) {
+        cancelAnimationFrame(renderRafRef.current);
+        renderRafRef.current = null;
+      }
       if (settleTimerRef.current !== null) {
         window.clearTimeout(settleTimerRef.current);
         settleTimerRef.current = null;

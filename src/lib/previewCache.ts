@@ -53,17 +53,20 @@ interface QueuedTask {
 
 const renderQueue: QueuedTask[] = [];
 let rafScheduled = false;
-const CARDS_PER_FRAME = 1;
+const MAX_CARDS_PER_FRAME = 3;
+const FRAME_BUDGET_MS = 8;
 
 function flushRenderQueue() {
   rafScheduled = false;
+  const start = performance.now();
   let processed = 0;
-  while (processed < CARDS_PER_FRAME && renderQueue.length > 0) {
+  while (processed < MAX_CARDS_PER_FRAME && renderQueue.length > 0) {
     const task = renderQueue.shift();
     if (task) {
       task.run();
       processed++;
     }
+    if (performance.now() - start >= FRAME_BUDGET_MS) break;
   }
   if (renderQueue.length > 0) {
     rafScheduled = true;
@@ -72,7 +75,8 @@ function flushRenderQueue() {
 }
 
 /**
- * Schedules a card render into the frame-paced queue (max 2 cards per frame).
+ * Schedules a card render into a time-budgeted frame queue (up to 3 cards per
+ * frame while staying inside an 8ms frame budget for 60fps scrolling).
  * Replaces any older pending job for the same card id and returns a cancel handle.
  */
 export function schedulePreviewRender(id: string, run: () => void): () => void {

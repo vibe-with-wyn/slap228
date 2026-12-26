@@ -332,6 +332,7 @@ class SharedWebGLStickerEngine {
   private texSubMask: WebGLTexture | null = null;
   private locations: Record<string, WebGLUniformLocation | null> = {};
   private failed = false;
+  private contextLost = false;
 
   // GPU texture version cache: avoids re-uploading 11+ MB on Studio pointermove
   // while still uploading fresh pixels when pooled canvases are rewritten.
@@ -339,21 +340,66 @@ class SharedWebGLStickerEngine {
   private lastW = 0;
   private lastH = 0;
 
+  private resetContextHandles() {
+    this.gl = null;
+    this.program = null;
+    this.texComposite = null;
+    this.texFaceMask = null;
+    this.texSubMask = null;
+    this.locations = {};
+    this.lastPassVersion = -1;
+    this.lastW = 0;
+    this.lastH = 0;
+  }
+
+  /**
+   * Shrinks oversized WebGL2 backing buffers allocated during 300 DPI exports
+   * so idle tabs do not pin multi-megabyte GPU surfaces.
+   */
+  public releaseOversizedBuffer(maxKeepPx = 1900): void {
+    if (
+      this.canvas &&
+      (this.canvas.width > maxKeepPx || this.canvas.height > maxKeepPx)
+    ) {
+      this.canvas.width = 1;
+      this.canvas.height = 1;
+      this.lastW = 0;
+      this.lastH = 0;
+      this.lastPassVersion = -1;
+    }
+  }
+
   private ensureInit(): boolean {
-    if (this.failed) return false;
+    if (this.failed || this.contextLost) return false;
+    if (this.gl && this.gl.isContextLost()) {
+      this.contextLost = true;
+      this.resetContextHandles();
+      return false;
+    }
     if (this.gl && this.program) return true;
     if (typeof document === "undefined") return false;
 
     try {
-      const canvas = document.createElement("canvas");
+      const canvas = this.canvas ?? document.createElement("canvas");
+      if (!this.canvas) {
+        canvas.addEventListener("webglcontextlost", (e) => {
+          e.preventDefault();
+          this.contextLost = true;
+          this.resetContextHandles();
+        });
+        canvas.addEventListener("webglcontextrestored", () => {
+          this.contextLost = false;
+          this.resetContextHandles();
+        });
+      }
       const gl = canvas.getContext("webgl2", {
         alpha: true,
         premultipliedAlpha: false,
         preserveDrawingBuffer: true,
         antialias: true,
       });
-      if (!gl) {
-        this.failed = true;
+      if (!gl || gl.isContextLost()) {
+        if (!gl) this.failed = true;
         return false;
       }
 

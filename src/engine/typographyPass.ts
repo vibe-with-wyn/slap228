@@ -597,9 +597,10 @@ function applyCircularSphereWarp(
   refW: number,
   refH: number,
   config: StickerConfig,
-  scaleFactor: number
+  scaleFactor: number,
+  interactiveScrub = false
 ): BBox | null {
-  const sb = findOpaqueBounds(srcCanvas, 1);
+  const sb = findOpaqueBounds(srcCanvas, interactiveScrub ? 3 : 1);
   if (!sb || sb.w < 4 || sb.h < 4) return null;
 
   const diameter = Math.round(Math.min(refW, refH) * 0.72);
@@ -610,10 +611,10 @@ function applyCircularSphereWarp(
   const circleFace = getPooledCanvas("sphere-circle-face", workW, workH);
   const cfCtx = circleFace.getContext("2d")!;
   cfCtx.imageSmoothingEnabled = true;
-  cfCtx.imageSmoothingQuality = "high";
+  cfCtx.imageSmoothingQuality = interactiveScrub ? "medium" : "high";
 
   const warpAmt = Math.max(0.25, Math.min(1, config.warpStrength / 100));
-  const slicePx = 2;
+  const slicePx = interactiveScrub ? 5 : 2;
   const halfPi = Math.PI / 2;
 
   for (let dx = -r + 1; dx < r - 1; dx += slicePx) {
@@ -650,7 +651,9 @@ function applyCircularSphereWarp(
 
   // Optional radial inward 3D tunnel extrusion (inspo/templates/23.jpg & 24.jpg)
   if (config.sphereExtrude && config.extrudeDepth > 0) {
-    const steps = Math.max(8, Math.round(config.extrudeDepth * scaleFactor * 1.15));
+    const steps = interactiveScrub
+      ? Math.min(7, Math.max(5, Math.round(config.extrudeDepth * scaleFactor * 0.45)))
+      : Math.max(8, Math.round(config.extrudeDepth * scaleFactor * 1.15));
     const tintDark = getPooledCanvas("sphere-ext-dark", workW, workH);
     const tdCtx = tintDark.getContext("2d")!;
     tdCtx.drawImage(circleFace, 0, 0);
@@ -763,12 +766,33 @@ interface CachedTextLayer {
 
 let cachedTextLayer: CachedTextLayer | null = null;
 
+/**
+ * Releases oversized scratch text-layer bitmaps allocated during 300 DPI
+ * exports so preview sessions do not hold hundreds of megabytes in memory.
+ */
+export function releaseLargeTextCache(maxKeepPx = 2200): void {
+  if (!cachedTextLayer) return;
+  if (
+    cachedTextLayer.artCanvas.width > maxKeepPx ||
+    cachedTextLayer.artCanvas.height > maxKeepPx
+  ) {
+    cachedTextLayer.artCanvas.width = 1;
+    cachedTextLayer.artCanvas.height = 1;
+    if (cachedTextLayer.faceCanvas) {
+      cachedTextLayer.faceCanvas.width = 1;
+      cachedTextLayer.faceCanvas.height = 1;
+    }
+    cachedTextLayer = null;
+  }
+}
+
 function buildTextCacheKey(
   config: StickerConfig,
   width: number,
   height: number,
   fastPreview: boolean,
-  bevelActive: boolean
+  bevelActive: boolean,
+  interactiveScrub = false
 ): string {
   const fontLoaded =
     typeof document !== "undefined" && document.fonts
@@ -818,6 +842,7 @@ function buildTextCacheKey(
     height,
     fastPreview ? 1 : 0,
     bevelActive ? 1 : 0,
+    interactiveScrub ? 1 : 0,
     fontLoaded,
   ].join("|");
 }
@@ -829,9 +854,17 @@ function getOrRenderTextLayer(
   workW: number,
   workH: number,
   fastPreview: boolean,
-  bevelActive: boolean
+  bevelActive: boolean,
+  interactiveScrub = false
 ): CachedTextLayer {
-  const key = buildTextCacheKey(config, width, height, fastPreview, bevelActive);
+  const key = buildTextCacheKey(
+    config,
+    width,
+    height,
+    fastPreview,
+    bevelActive,
+    interactiveScrub
+  );
   if (cachedTextLayer && cachedTextLayer.key === key) {
     return cachedTextLayer;
   }
@@ -937,7 +970,12 @@ function getOrRenderTextLayer(
 
     // 3. Stepped 3D extrusion (with optional crisp black outer silhouette outline for colored throw-up 3D!)
     if (extrudeStepsAll > 0) {
-      const stride = fastPreview && extrudeStepsAll > 10 ? 2 : 1;
+      const stride =
+        interactiveScrub && extrudeStepsAll > 6
+          ? 3
+          : fastPreview && extrudeStepsAll > 10
+            ? 2
+            : 1;
       if (config.extrudeOutline && config.outlineWidth > 0) {
         artCtx.strokeStyle = config.outlineColor;
         artCtx.lineWidth = config.outlineWidth * scaleFactor * 1.5;
@@ -1148,7 +1186,8 @@ function getOrRenderTextLayer(
       width,
       height,
       config,
-      scaleFactor
+      scaleFactor,
+      interactiveScrub
     );
     if (sphereBox) bbox = sphereBox;
   }
@@ -1188,7 +1227,10 @@ function getOrRenderTextLayer(
     drawGlyphSet(faceCtx, glyphs, fontSize, config, "fill");
   }
 
-  const tightBounds = findOpaqueBounds(artCanvas, fastPreview ? 2 : 1);
+  const tightBounds = findOpaqueBounds(
+    artCanvas,
+    interactiveScrub ? 3 : fastPreview ? 2 : 1
+  );
 
   cachedTextLayer = {
     key,
@@ -1333,7 +1375,8 @@ export function renderTypographyPass(
         workW,
         workH,
         fastPreview,
-        bevelActive
+        bevelActive,
+        interactiveScrub
       )
     : null;
 
@@ -1960,7 +2003,8 @@ export function renderInfiniteWorldPass(
         workW,
         workH,
         true,
-        bevelActive
+        bevelActive,
+        interactiveScrub
       )
     : null;
 
@@ -2081,8 +2125,8 @@ export function renderInfiniteWorldPass(
     };
   }
 
-  const maxDim = interactiveScrub ? 1024 : 1760;
-  const targetDpr = interactiveScrub ? 1.0 : 1.45;
+  const maxDim = interactiveScrub ? 900 : 1760;
+  const targetDpr = interactiveScrub ? 0.9 : 1.45;
   const dprScale = Math.min(
     targetDpr,
     maxDim / Math.max(1, worldRect.w, worldRect.h)

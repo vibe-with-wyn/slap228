@@ -32,6 +32,20 @@ export function getPooledCanvas(
 }
 
 /**
+ * Releases oversized backing stores (>maxKeepPx) from the scratch canvas pool
+ * right after 300 DPI exports so high-resolution print buffers do not linger
+ * in RAM during normal preview sessions.
+ */
+export function releaseLargePooledCanvases(maxKeepPx = 1900): void {
+  for (const canvas of canvasPool.values()) {
+    if (canvas.width > maxKeepPx || canvas.height > maxKeepPx) {
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+  }
+}
+
+/**
  * Generates a butter-smooth rounded vinyl die-cut contour around any
  * arbitrary alpha silhouette (eliminating spiky CSS/Canvas miter artifacts).
  * Uses pooled scratch canvases and optional preview downscaling (0.5x) for

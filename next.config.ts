@@ -8,16 +8,16 @@ const nextConfig: NextConfig = {
     turbopackFileSystemCacheForDev: false,
   },
   async headers() {
-    return [
+    const immutableHeaders = [
       {
-        source: "/fonts/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
-          },
-        ],
+        key: "Cache-Control",
+        value: "public, max-age=31536000, immutable",
       },
+    ];
+    return [
+      { source: "/fonts/:path*", headers: immutableHeaders },
+      { source: "/stickers/:path*", headers: immutableHeaders },
+      { source: "/slap228-sticker.webp", headers: immutableHeaders },
     ];
   },
   turbopack: {

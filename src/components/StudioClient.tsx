@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -75,7 +75,6 @@ const ExportDialog = dynamic(
 import {
   ensureFontStylesheet,
   getCustomFonts,
-  loadFontCategory,
   registerCustomFontFile,
 } from "@/lib/fontLoader";
 import { runViewTransition } from "@/lib/viewTransition";
@@ -334,6 +333,9 @@ export function StudioClient({ preset }: StudioClientProps) {
       : []
   );
   const fontFileInputRef = useRef<HTMLInputElement | null>(null);
+  const fontGridRef = useRef<HTMLDivElement | null>(null);
+  const requestedFontCardsRef = useRef<Set<string>>(new Set());
+  const pendingFontBatchesRef = useRef(0);
 
   // Consume transient handoff upload cleanly after mount
   useEffect(() => {
@@ -899,25 +901,14 @@ export function StudioClient({ preset }: StudioClientProps) {
     runViewTransition(() => router.push(href));
   };
 
-  const triggerCategoryFontLoad = (cat: FontCategory) => {
-    setLoadingFonts(true);
-    void loadFontCategory(cat).finally(() => setLoadingFonts(false));
-  };
-
   const togglePanel = (panel: Exclude<DockPanel, null>) => {
     setPresetMenuOpen(false);
-    if (panel === "text" && fontTab !== "custom") {
-      triggerCategoryFontLoad(fontTab);
-    }
     setOpenPanel((cur) => (cur === panel ? null : panel));
   };
 
   const handleFontTabChange = (tab: FontCategory | "custom") => {
     setFontTab(tab);
     setFontSearch("");
-    if (tab !== "custom") {
-      triggerCategoryFontLoad(tab);
-    }
   };
 
   const handleCustomFontUpload = async (
@@ -939,8 +930,9 @@ export function StudioClient({ preset }: StudioClientProps) {
   };
 
   const trimmedFontQuery = fontSearch.trim().toLowerCase();
-  const visibleFonts: CuratedFont[] = trimmedFontQuery
-    ? [...customFontList, ...CURATED_FONTS].filter((f) => {
+  const visibleFonts: CuratedFont[] = useMemo(() => {
+    if (trimmedFontQuery) {
+      return [...customFontList, ...CURATED_FONTS].filter((f) => {
         const catLabel =
           FONT_CATEGORIES.find((c) => c.id === f.vibe)?.label.toLowerCase() ?? "";
         return (
@@ -950,21 +942,72 @@ export function StudioClient({ preset }: StudioClientProps) {
           f.vibe.toLowerCase().includes(trimmedFontQuery) ||
           catLabel.includes(trimmedFontQuery)
         );
-      })
-    : fontTab === "custom"
-    ? customFontList
-    : CURATED_FONTS.filter((f) => f.vibe === fontTab);
-
-  useEffect(() => {
-    if (openPanel !== "text" || !trimmedFontQuery) return;
-    const fams = visibleFonts
-      .filter((f) => f.source !== "custom")
-      .slice(0, 24)
-      .map((f) => f.family);
-    if (fams.length > 0) {
-      void ensureFontStylesheet(fams);
+      });
     }
-  }, [openPanel, trimmedFontQuery, visibleFonts]);
+    if (fontTab === "custom") return customFontList;
+    return CURATED_FONTS.filter((f) => f.vibe === fontTab);
+  }, [trimmedFontQuery, customFontList, fontTab]);
+
+  // Viewport-lazy font card loader: only fetch fonts for cards visible inside the scroll box
+  useEffect(() => {
+    if (openPanel !== "text" || visibleFonts.length === 0) return;
+    const grid = fontGridRef.current;
+    if (!grid) return;
+
+    const loadBatch = (families: string[]) => {
+      const fresh = families.filter((fam) => {
+        if (requestedFontCardsRef.current.has(fam)) return false;
+        requestedFontCardsRef.current.add(fam);
+        return true;
+      });
+      if (fresh.length === 0) return;
+      pendingFontBatchesRef.current += 1;
+      setLoadingFonts(true);
+      void ensureFontStylesheet(fresh).finally(() => {
+        pendingFontBatchesRef.current = Math.max(
+          0,
+          pendingFontBatchesRef.current - 1
+        );
+        if (pendingFontBatchesRef.current === 0) {
+          setLoadingFonts(false);
+        }
+      });
+    };
+
+    if (typeof IntersectionObserver === "undefined") {
+      loadBatch(
+        visibleFonts
+          .filter((f) => f.source !== "custom")
+          .slice(0, 12)
+          .map((f) => f.family)
+      );
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const batch: string[] = [];
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const fam = (entry.target as HTMLElement).dataset.fontFamily;
+          if (fam) batch.push(fam);
+          observer.unobserve(entry.target);
+        }
+        if (batch.length > 0) loadBatch(batch);
+      },
+      { root: grid, rootMargin: "12px 0px", threshold: 0.01 }
+    );
+
+    const cards = grid.querySelectorAll<HTMLElement>("[data-font-family]");
+    cards.forEach((el) => {
+      const fam = el.dataset.fontFamily;
+      if (fam && !requestedFontCardsRef.current.has(fam)) {
+        observer.observe(el);
+      }
+    });
+
+    return () => observer.disconnect();
+  }, [openPanel, visibleFonts]);
 
   const handleSubstrateChange = (sub: SubstrateType) => {
     if (sub === "eggshell") {
@@ -1584,13 +1627,19 @@ export function StudioClient({ preset }: StudioClientProps) {
                     ) : null}
 
                     {visibleFonts.length > 0 ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[188px] overflow-y-auto pr-1">
+                      <div
+                        ref={fontGridRef}
+                        className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[188px] overflow-y-auto pr-1"
+                      >
                         {visibleFonts.map((font) => {
                           const active = config.fontFamily === font.family;
                           return (
                             <button
                               key={font.id}
                               type="button"
+                              data-font-family={
+                                font.source === "custom" ? undefined : font.family
+                              }
                               onClick={() =>
                                 updateConfig({
                                   fontFamily: font.family,

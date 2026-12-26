@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type {
   StampCategory,
   StickerConfig,
@@ -12,6 +12,9 @@ import { CATEGORY_META, STYLE_PRESETS } from "@/presets/catalog";
 import { CURATED_FONTS, FONT_CATEGORIES, type FontCategory } from "@/presets/fonts";
 import { loadStickerFont } from "@/lib/fontLoader";
 import {
+  INSPO_SPRITE_COLS,
+  INSPO_SPRITE_ROWS,
+  INSPO_SPRITE_URL,
   INSPO_STICKERS,
   STAMP_CATEGORIES,
   STICKER_LIBRARY,
@@ -125,42 +128,55 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
     };
   }, [open, tab]);
 
+  const q = search.trim().toLowerCase();
+
+  const filteredStickers = useMemo(
+    () =>
+      STICKER_LIBRARY.filter((s) => {
+        if (stampCat === "inspo" && s.source !== "inspo") return false;
+        if (
+          stampCat !== "all" &&
+          stampCat !== "inspo" &&
+          s.category !== stampCat
+        ) {
+          return false;
+        }
+        if (
+          q &&
+          !s.label.toLowerCase().includes(q) &&
+          !s.category.includes(q) &&
+          !s.id.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [stampCat, q]
+  );
+
+  const filteredTemplates = useMemo(
+    () =>
+      STYLE_PRESETS.filter((p) => {
+        if (templateCat !== "all" && p.category !== templateCat) return false;
+        if (
+          q &&
+          !p.name.toLowerCase().includes(q) &&
+          !p.shortNote.toLowerCase().includes(q) &&
+          !p.config.fontFamily.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [templateCat, q]
+  );
+
   if (!open) return null;
 
-  const q = search.trim().toLowerCase();
   const stamps = config.stamps ?? [];
   const selectedStamp = stamps.find((s) => s.id === selectedLayerId) ?? null;
   const mainTextSelected =
     selectedLayerId === MAIN_TEXT_LAYER_ID && config.text.trim().length > 0;
-
-  const filteredStickers = STICKER_LIBRARY.filter((s) => {
-    if (stampCat === "inspo" && s.source !== "inspo") return false;
-    if (stampCat !== "all" && stampCat !== "inspo" && s.category !== stampCat) {
-      return false;
-    }
-    if (
-      q &&
-      !s.label.toLowerCase().includes(q) &&
-      !s.category.includes(q) &&
-      !s.id.toLowerCase().includes(q)
-    ) {
-      return false;
-    }
-    return true;
-  });
-
-  const filteredTemplates = STYLE_PRESETS.filter((p) => {
-    if (templateCat !== "all" && p.category !== templateCat) return false;
-    if (
-      q &&
-      !p.name.toLowerCase().includes(q) &&
-      !p.shortNote.toLowerCase().includes(q) &&
-      !p.config.fontFamily.toLowerCase().includes(q)
-    ) {
-      return false;
-    }
-    return true;
-  });
 
   return (
     <aside
@@ -304,7 +320,19 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                   title={`Add ${def.label}`}
                   className="press-btn group flex flex-col items-center gap-1 rounded-[9px] border border-hairline-dark bg-spray p-2 hover:border-pink-vivid/70 hover:bg-spray-hover"
                 >
-                  {def.imageSrc || thumbs[def.id] ? (
+                  {def.spriteIndex !== undefined ? (
+                    <span
+                      role="img"
+                      aria-label={def.label}
+                      style={{
+                        backgroundImage: `url(${INSPO_SPRITE_URL})`,
+                        backgroundSize: `${INSPO_SPRITE_COLS * 48}px ${INSPO_SPRITE_ROWS * 48}px`,
+                        backgroundPosition: `-${(def.spriteIndex % INSPO_SPRITE_COLS) * 48}px -${Math.floor(def.spriteIndex / INSPO_SPRITE_COLS) * 48}px`,
+                        backgroundRepeat: "no-repeat",
+                      }}
+                      className="anim-fade block h-12 w-12 transition-transform duration-150 group-hover:scale-110"
+                    />
+                  ) : def.imageSrc || thumbs[def.id] ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={def.imageSrc ?? thumbs[def.id]}

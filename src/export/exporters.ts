@@ -1,5 +1,6 @@
 import type { SavedSlap, StickerConfig } from "@/presets/types";
-import { findOpaqueBounds } from "@/engine/typographyPass";
+import { findOpaqueBounds, releaseLargeTextCache } from "@/engine/typographyPass";
+import { releaseLargePooledCanvases } from "@/engine/substrates";
 import { sharedStickerEngine } from "@/engine/webglPipeline";
 import { preloadStampsForConfig } from "@/engine/stampRegistry";
 import { loadFontsForConfig } from "@/lib/fontLoader";
@@ -60,8 +61,27 @@ export function renderHighResCanvas(
   lightY = 0.25
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
-  sharedStickerEngine.renderToCanvas(canvas, config, width, height, lightX, lightY);
-  return trimTransparentCanvas(canvas, 36);
+  let trimmed: HTMLCanvasElement = canvas;
+  try {
+    sharedStickerEngine.renderToCanvas(
+      canvas,
+      config,
+      width,
+      height,
+      lightX,
+      lightY
+    );
+    trimmed = trimTransparentCanvas(canvas, 36);
+    return trimmed;
+  } finally {
+    if (trimmed !== canvas) {
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+    releaseLargePooledCanvases();
+    releaseLargeTextCache();
+    sharedStickerEngine.releaseOversizedBuffer();
+  }
 }
 
 async function ensureExportAssets(config: StickerConfig) {
