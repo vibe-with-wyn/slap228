@@ -3,6 +3,7 @@ import { Geist, IBM_Plex_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { Navbar } from "@/components/Navbar";
 import { ToastStack } from "@/components/ToastStack";
+import { GlobalPreloader } from "@/components/GlobalPreloader";
 import "./globals.css";
 
 const dirtyline = localFont({
@@ -46,6 +47,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               'try{var t=localStorage.getItem("color-scheme");if(t==="dark"||t==="light"){var m=document.querySelector(\'meta[name="color-scheme"]\');if(m)m.content=t;}}catch(e){}',
           }}
         />
+        <link
+          rel="preload"
+          href="/slap228-nav-kid.webp"
+          as="image"
+          type="image/webp"
+          fetchPriority="high"
+        />
+        <link
+          rel="preload"
+          href="/slap228-sticker.webp"
+          as="image"
+          type="image/webp"
+          fetchPriority="high"
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
@@ -54,6 +69,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="min-h-full flex flex-col bg-wall text-spray selection:bg-pink-vivid selection:text-white">
+        <GlobalPreloader />
         <Navbar />
         <main className="flex-1 flex flex-col">{children}</main>
         <ToastStack />

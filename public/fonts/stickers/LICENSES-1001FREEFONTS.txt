@@ -6,11 +6,259 @@ Slap228 Third-Party Font Licenses (1001 Free Fonts Gothic Selection)
    License: SIL Open Font License 1.1
    Source: https://www.1001freefonts.com/gothic-fonts.php
 
-Copyright (c) 2011-2012 by Sorkin Type Co (www.sorkintype.com),
-with Reserved Font Name "Metamorphous".
+Copyright (c) 2011-2012 by Sorkin Type Co (www.sorkintype.com),
+
+with Reserved Font Name "Metamorphous".
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+
+This license is copied below, and is also available with a FAQ at:
+
+http://scripts.sil.org/OFL
+
+
+
+
+
+-----------------------------------------------------------
+
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+
+-----------------------------------------------------------
+
+
+
+PREAMBLE
+
+The goals of the Open Font License (OFL) are to stimulate worldwide
+
+development of collaborative font projects, to support the font creation
+
+efforts of academic and linguistic communities, and to provide a free and
+
+open framework in which fonts may be shared and improved in partnership
+
+with others.
+
+
+
+The OFL allows the licensed fonts to be used, studied, modified and
+
+redistributed freely as long as they are not sold by themselves. The
+
+fonts, including any derivative works, can be bundled, embedded, 
+
+redistributed and/or sold with any software provided that any reserved
+
+names are not used by derivative works. The fonts and derivatives,
+
+however, cannot be released under any other type of license. The
+
+requirement for fonts to remain under this license does not apply
+
+to any document created using the fonts or their derivatives.
+
+
+
+DEFINITIONS
+
+"Font Software" refers to the set of files released by the Copyright
+
+Holder(s) under this license and clearly marked as such. This may
+
+include source files, build scripts and documentation.
+
+
+
+"Reserved Font Name" refers to any names specified as such after the
+
+copyright statement(s).
+
+
+
+"Original Version" refers to the collection of Font Software components as
+
+distributed by the Copyright Holder(s).
+
+
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+
+or substituting -- in part or in whole -- any of the components of the
+
+Original Version, by changing formats or by porting the Font Software to a
+
+new environment.
+
+
+
+"Author" refers to any designer, engineer, programmer, technical
+
+writer or other person who contributed to the Font Software.
+
+
+
+PERMISSION & CONDITIONS
+
+Permission is hereby granted, free of charge, to any person obtaining
+
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+
+redistribute, and sell modified and unmodified copies of the Font
+
+Software, subject to the following conditions:
+
+
+
+1) Neither the Font Software nor any of its individual components,
+
+in Original or Modified Versions, may be sold by itself.
+
+
+
+2) Original or Modified Versions of the Font Software may be bundled,
+
+redistributed and/or sold with any software, provided that each copy
+
+contains the above copyright notice and this license. These can be
+
+included either as stand-alone text files, human-readable headers or
+
+in the appropriate machine-readable metadata fields within text or
+
+binary files as long as those fields can be easily viewed by the user.
+
+
+
+3) No Modified Version of the Font Software may use the Reserved Font
+
+Name(s) unless explicit written permission is granted by the corresponding
+
+Copyright Holder. This restriction only applies to the primary font name as
+
+presented to the users.
+
+
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+
+Software shall not be used to promote, endorse or advertise any
+
+Modified Version, except to acknowledge the contribution(s) of the
+
+Copyright Holder(s) and the Author(s) or with their explicit written
+
+permission.
+
+
+
+5) The Font Software, modified or unmodified, in part or in whole,
+
+must be distributed entirely under this license, and must not be
+
+distributed under any other license. The requirement for fonts to
+
+remain under this license does not apply to any document created
+
+using the Font Software.
+
+
+
+TERMINATION
+
+This license becomes null and void if any of the above conditions are
+
+not met.
+
+
+
+DISCLAIMER
+
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+--------------------------------------------------------------------
+
+2. Squealer (squealer.woff)
+   Designer: Ray Larabie / Typodermic Fonts
+   License: CC0 1.0 Universal (Public Domain Dedication)
+   Source: https://www.1001freefonts.com/gothic-fonts.php
+
+--------------------------------------------------------------------
+
+3. Kingthings Spike (kingthings-spike.ttf) & Kingthings Spikeless (kingthings-spikeless.ttf)
+   Designer: Kevin King (Kingthings)
+   Note: Served as unmodified original .ttf files per Kingthings EULA below.
+   Source: https://www.1001freefonts.com/gothic-fonts.php
+
+Kingthings EULA - (End User License Agreement).
+
+
+
+All the fonts currently published on my website (www.kingthingsfonts.co.uk) are free for you to use for any purpose you wish.  Please do not change my original font files (.TTF).  
+
+
+
+There are some paid-for versions of my fonts (with much enhanced character sets) available from to buy from www.cheapprofonts.com, these contain their own EULA and are not included or implied in this notice.
+
+
+
+Please enjoy all your creative work - and if you come up with anything you like, I would appreciate a picture.  
+
+
+
+Regards
+
+
+
+Kevin King
+
+Exeter, England - February 2009
+
+--------------------------------------------------------------------
+
+4. Paul Lloyd Freeware Gothic Fonts
+   Files: plain-germanica.woff, shadowed-germanica.woff, dampfplatz.woff,
+          proclamate-heavy.woff, portcullion.woff, minster.woff
+   Designer: Paul Lloyd
+   License: Freeware (100% Free for personal and commercial use)
+   Source: https://www.1001freefonts.com/gothic-fonts.php
+
+5. Albert Text (albert-text.woff)
+   Designer: Dieter Steffmann
+   License: Freeware (Free for personal and commercial use)
+   Source: https://www.1001freefonts.com/gothic-fonts.php
+
+
+====================================================================
+Slap228 Third-Party Font Licenses (1001 Free Fonts Graffiti Selection)
+Source: https://www.1001freefonts.com/graffiti-fonts.php
+====================================================================
+
+6. Mansalva (mansalva.woff)
+   Designer: Carolina Short / The Mansalva Project Authors
+   License: SIL Open Font License 1.1
+
+Copyright 2019 The Mansalva Project Authors (https://github.com/carolinashort/mansalva)
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://openfontlicense.org
 
 
 -----------------------------------------------------------
@@ -102,41 +350,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 --------------------------------------------------------------------
 
-2. Squealer (squealer.woff)
-   Designer: Ray Larabie / Typodermic Fonts
-   License: CC0 1.0 Universal (Public Domain Dedication)
-   Source: https://www.1001freefonts.com/gothic-fonts.php
+7. Antihero (antihero.woff) & Xshow (xshow.woff)
+   Designer: Khurasan
+   License: 100% Free for Personal & Commercial Use (per bundled More Info.txt)
 
---------------------------------------------------------------------
+8. Vegabond (vegabond.woff)
+   Designer: Shinko Art Studio
+   License: Free for Personal & Commercial Use (per bundled README URGENT.txt)
 
-3. Kingthings Spike (kingthings-spike.ttf) & Kingthings Spikeless (kingthings-spikeless.ttf)
-   Designer: Kevin King (Kingthings)
-   Note: Served as unmodified original .ttf files per Kingthings EULA below.
-   Source: https://www.1001freefonts.com/gothic-fonts.php
+9. RiMBa zeRo (rimba-zero.woff)
+   Designer: Ganang Yoga Kusuma
+   License: 100% Free for Personal or Commercial Use (per font license metadata)
 
-Kingthings EULA - (End User License Agreement).
-
-All the fonts currently published on my website (www.kingthingsfonts.co.uk) are free for you to use for any purpose you wish.  Please do not change my original font files (.TTF).  
-
-There are some paid-for versions of my fonts (with much enhanced character sets) available from to buy from www.cheapprofonts.com, these contain their own EULA and are not included or implied in this notice.
-
-Please enjoy all your creative work - and if you come up with anything you like, I would appreciate a picture.  
-
-Regards
-
-Kevin King
-Exeter, England - February 2009
+10. Gong (gong.woff)
+    Designer: Edgar Tadeo
+    License: Free for Commercial and Non-Commercial Purposes (per Nyek! License.txt)
 
---------------------------------------------------------------------
+11. Arking (arking.woff)
+    Designer: Skyhaven
+    License: Public Domain / No Copyright (per font metadata)
 
-4. Paul Lloyd Freeware Gothic Fonts
-   Files: plain-germanica.woff, shadowed-germanica.woff, dampfplatz.woff,
-          proclamate-heavy.woff, portcullion.woff, minster.woff
-   Designer: Paul Lloyd
-   License: Freeware (100% Free for personal and commercial use)
-   Source: https://www.1001freefonts.com/gothic-fonts.php
+12. Fresh Marker (fresh-marker.woff)
+    Designer: John Gauthier Designs
+    License: 100% Free (1001 Free Fonts)
 
-5. Albert Text (albert-text.woff)
-   Designer: Dieter Steffmann
-   License: Freeware (Free for personal and commercial use)
-   Source: https://www.1001freefonts.com/gothic-fonts.php
+13. Simple Slum (simple-slum.woff)
+    Designer: Goma Shin
+    License: 100% Free (1001 Free Fonts)
