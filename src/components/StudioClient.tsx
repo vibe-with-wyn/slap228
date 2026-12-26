@@ -118,6 +118,7 @@ const SUBSTRATES: { id: SubstrateType; label: string }[] = [
   { id: "corp-oval", label: "Corp Oval" },
   { id: "cloud-puff", label: "Cloud Puff" },
   { id: "daisy-ring", label: "Daisy Ring" },
+  { id: "vinyl-square", label: "Vinyl Tile" },
 ];
 
 const BACKDROPS: { id: BackdropType; label: string; swatch: string }[] = [
@@ -161,8 +162,14 @@ const ORNAMENTS: { id: OrnamentType; label: string }[] = [
   { id: "cybersigil", label: "Cybersigil" },
   { id: "drips", label: "Drips" },
   { id: "crown", label: "Crown" },
+  { id: "crown-only", label: "Spray Crown" },
   { id: "halo-swoosh", label: "Halo Tag" },
+  { id: "red-brow", label: "Brow Tag" },
+  { id: "arrow-whip", label: "Arrow Whip" },
+  { id: "airbrush-flare", label: "Spray Flare" },
   { id: "spike-burst", label: "Spike Burst" },
+  { id: "pink-splash", label: "Ink Splash" },
+  { id: "splash-left", label: "Drop Splash" },
   { id: "goo-drops", label: "Goo Drops" },
   { id: "barbed-wire", label: "Barbed Wire" },
   { id: "splatter", label: "Splatter" },
@@ -390,88 +397,6 @@ export function StudioClient({ preset }: StudioClientProps) {
     });
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpenPanel(null);
-        setPresetMenuOpen(false);
-        setSelectedLayerId(null);
-        return;
-      }
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
-      ) {
-        return;
-      }
-      if (
-        (e.key === "Delete" || e.key === "Backspace") &&
-        selectedLayerId
-      ) {
-        e.preventDefault();
-        if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
-          setConfig((prev) => ({
-            ...prev,
-            text: "",
-            textX: 0,
-            textY: 0,
-            textScale: 1,
-          }));
-        } else {
-          setConfig((prev) => ({
-            ...prev,
-            stamps: (prev.stamps ?? []).filter((s) => s.id !== selectedLayerId),
-          }));
-        }
-        setSelectedLayerId(null);
-        return;
-      }
-      if (
-        selectedLayerId &&
-        (e.key === "ArrowLeft" ||
-          e.key === "ArrowRight" ||
-          e.key === "ArrowUp" ||
-          e.key === "ArrowDown")
-      ) {
-        e.preventDefault();
-        const step = e.shiftKey ? 0.04 : 0.01;
-        const dx =
-          e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
-        const dy =
-          e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
-        if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
-          setConfig((prev) => ({
-            ...prev,
-            textX: (prev.textX ?? 0) + dx,
-            textY: (prev.textY ?? 0) + dy,
-          }));
-        } else {
-          setConfig((prev) => ({
-            ...prev,
-            stamps: (prev.stamps ?? []).map((s) =>
-              s.id === selectedLayerId
-                ? {
-                    ...s,
-                    x: s.x + dx,
-                    y: s.y + dy,
-                  }
-                : s
-            ),
-          }));
-        }
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo, selectedLayerId]);
-
   const addBuiltInStamp = useCallback(
     (def: BuiltInStickerDef, pos?: { x: number; y: number }) => {
       const id = `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
@@ -604,6 +529,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       textY?: number;
       textScale?: number;
       rotation?: number;
+      textOpacity?: number;
     }) => {
       const now = performance.now();
       const shouldPushHistory = now - lastHistoryPushRef.current > 350;
@@ -615,6 +541,82 @@ export function StudioClient({ preset }: StudioClientProps) {
         }
         return { ...prev, ...patch };
       });
+    },
+    []
+  );
+
+  const handleChangeMainText = useCallback(
+    (text: string) => {
+      const now = performance.now();
+      const shouldPushHistory = now - lastHistoryPushRef.current > 450;
+      lastHistoryPushRef.current = now;
+      setConfig((prev) => {
+        if (shouldPushHistory) {
+          setPast((p) => [...p.slice(-24), prev]);
+          setFuture([]);
+        }
+        return { ...prev, text };
+      });
+    },
+    []
+  );
+
+  const handleDeleteMainText = useCallback(() => {
+    setConfig((prev) => {
+      setPast((p) => [...p.slice(-24), prev]);
+      setFuture([]);
+      return {
+        ...prev,
+        text: "",
+        textX: 0,
+        textY: 0,
+        textScale: 1,
+      };
+    });
+    setSelectedLayerId(null);
+    pushToast("Deleted text");
+  }, [pushToast]);
+
+  const handleDuplicateMainText = useCallback(() => {
+    const newId = `tx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    setConfig((prev) => {
+      const clean = prev.text.replace(/\r?\n/g, " ").trim() || "STAY UP";
+      setPast((p) => [...p.slice(-24), prev]);
+      setFuture([]);
+      const copy: StickerStamp = {
+        id: newId,
+        kind: "text",
+        label: clean.slice(0, 22),
+        text: clean.slice(0, 28),
+        fontFamily: prev.fontFamily || "Rubik Bubbles",
+        outlineWidth: Math.max(4, Math.min(18, prev.outlineWidth || 8)),
+        x: (prev.textX ?? 0) + 0.06,
+        y: (prev.textY ?? 0) + 0.18,
+        scale: 0.34,
+        rotation: prev.rotation,
+        color: prev.fillColor || "#FFFFFF",
+        accentColor: prev.outlineColor || "#090809",
+        layer: "front",
+      };
+      return { ...prev, stamps: [...(prev.stamps ?? []), copy] };
+    });
+    setSelectedLayerId(newId);
+    pushToast("Duplicated as text layer");
+  }, [pushToast]);
+
+  const handleUnlockDieCut = useCallback(() => {
+    updateConfig({
+      substrate: "diecut",
+      dieCutWidth: 24,
+      dieCutColor: "#FFFFFF",
+    });
+    pushToast("Switched to free die-cut");
+  }, [updateConfig, pushToast]);
+
+  const handleOpenDockPanel = useCallback(
+    (panel: "text" | "style" | "finish" | "accents") => {
+      setPresetMenuOpen(false);
+      setOpenPanel(panel);
     },
     []
   );
@@ -637,6 +639,106 @@ export function StudioClient({ preset }: StudioClientProps) {
     });
     setSelectedLayerId(newId);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenPanel(null);
+        setPresetMenuOpen(false);
+        setSelectedLayerId(null);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
+      ) {
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedLayerId
+      ) {
+        e.preventDefault();
+        if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
+          handleDeleteMainText();
+        } else {
+          setConfig((prev) => {
+            setPast((p) => [...p.slice(-24), prev]);
+            setFuture([]);
+            return {
+              ...prev,
+              stamps: (prev.stamps ?? []).filter((s) => s.id !== selectedLayerId),
+            };
+          });
+          setSelectedLayerId(null);
+        }
+        return;
+      }
+      if (
+        selectedLayerId &&
+        (e.key === "ArrowLeft" ||
+          e.key === "ArrowRight" ||
+          e.key === "ArrowUp" ||
+          e.key === "ArrowDown")
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 0.04 : 0.01;
+        const dx =
+          e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy =
+          e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
+          setConfig((prev) => ({
+            ...prev,
+            textX: (prev.textX ?? 0) + dx,
+            textY: (prev.textY ?? 0) + dy,
+          }));
+        } else {
+          setConfig((prev) => ({
+            ...prev,
+            stamps: (prev.stamps ?? []).map((s) =>
+              s.id === selectedLayerId
+                ? {
+                    ...s,
+                    x: s.x + dx,
+                    y: s.y + dy,
+                  }
+                : s
+            ),
+          }));
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selectedLayerId) {
+        e.preventDefault();
+        if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
+          handleDuplicateMainText();
+        } else {
+          handleDuplicateStamp(selectedLayerId);
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    undo,
+    redo,
+    selectedLayerId,
+    handleDeleteMainText,
+    handleDuplicateMainText,
+    handleDuplicateStamp,
+  ]);
 
   const handleDeleteStamp = useCallback((id: string) => {
     setConfig((prev) => {
@@ -838,13 +940,17 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const trimmedFontQuery = fontSearch.trim().toLowerCase();
   const visibleFonts: CuratedFont[] = trimmedFontQuery
-    ? [...customFontList, ...CURATED_FONTS].filter(
-        (f) =>
+    ? [...customFontList, ...CURATED_FONTS].filter((f) => {
+        const catLabel =
+          FONT_CATEGORIES.find((c) => c.id === f.vibe)?.label.toLowerCase() ?? "";
+        return (
           f.label.toLowerCase().includes(trimmedFontQuery) ||
           f.family.toLowerCase().includes(trimmedFontQuery) ||
           f.foundry.toLowerCase().includes(trimmedFontQuery) ||
-          f.vibe.toLowerCase().includes(trimmedFontQuery)
-      )
+          f.vibe.toLowerCase().includes(trimmedFontQuery) ||
+          catLabel.includes(trimmedFontQuery)
+        );
+      })
     : fontTab === "custom"
     ? customFontList
     : CURATED_FONTS.filter((f) => f.vibe === fontTab);
@@ -930,8 +1036,15 @@ export function StudioClient({ preset }: StudioClientProps) {
     if (sub === "daisy-ring") {
       updateConfig({
         substrate: sub,
-        labelAccentColor: "#1B5E42",
+        labelAccentColor: "#1B5236",
         labelSubText: "FORWARD",
+      });
+      return;
+    }
+    if (sub === "vinyl-square") {
+      updateConfig({
+        substrate: sub,
+        labelAccentColor: "#FFE600",
       });
       return;
     }
@@ -1145,7 +1258,20 @@ export function StudioClient({ preset }: StudioClientProps) {
         selectedLayerId={selectedLayerId}
         onSelectLayer={setSelectedLayerId}
         onChangeStamp={handleUpdateStamp}
+        onChangeMainText={handleChangeMainText}
         onChangeMainTextTransform={handleUpdateMainTextTransform}
+        onDeleteMainText={handleDeleteMainText}
+        onDuplicateMainText={handleDuplicateMainText}
+        onDuplicateStamp={handleDuplicateStamp}
+        onDeleteStamp={handleDeleteStamp}
+        onMoveStampOrder={handleMoveStampOrder}
+        onUnlockDieCut={handleUnlockDieCut}
+        onOpenPanel={handleOpenDockPanel}
+        onUndo={undo}
+        onRedo={redo}
+        canUndo={past.length > 0}
+        canRedo={future.length > 0}
+        onResetBlank={handleResetBlank}
         onDropLibraryItem={handleDropLibraryItem}
         onQuickUploadFile={handleQuickUploadFiles}
         onAddQuickText={addTextStamp}
@@ -1425,7 +1551,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                     </div>
 
                     {!trimmedFontQuery ? (
-                      <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                      <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-1">
                         {FONT_CATEGORIES.map((cat) => {
                           const active = fontTab === cat.id;
                           return (

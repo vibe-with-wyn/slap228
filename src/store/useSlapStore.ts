@@ -39,7 +39,7 @@ interface SlapStoreState {
 export const useSlapStore = create<SlapStoreState>()(
   persist(
     (set, get) => ({
-      previewText: "ALL CITY",
+      previewText: "",
       setPreviewText: (text) => set({ previewText: text }),
 
       tray: [],
@@ -74,7 +74,6 @@ export const useSlapStore = create<SlapStoreState>()(
     {
       name: "slap228-local-v1",
       partialize: (state) => ({
-        previewText: state.previewText,
         tray: state.tray,
       }),
     }

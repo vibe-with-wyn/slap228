@@ -280,6 +280,7 @@ const SUBSTRATE_INDEX: Record<SubstrateType, number> = {
   "corp-oval": 0,
   "cloud-puff": 0,
   "daisy-ring": 0,
+  "vinyl-square": 0,
 };
 
 const GRIT_INDEX: Record<GritType, number> = {

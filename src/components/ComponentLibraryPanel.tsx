@@ -9,7 +9,8 @@ import type {
   StylePreset,
 } from "@/presets/types";
 import { CATEGORY_META, STYLE_PRESETS } from "@/presets/catalog";
-import { CURATED_FONTS } from "@/presets/fonts";
+import { CURATED_FONTS, FONT_CATEGORIES, type FontCategory } from "@/presets/fonts";
+import { loadStickerFont } from "@/lib/fontLoader";
 import {
   INSPO_STICKERS,
   STAMP_CATEGORIES,
@@ -61,7 +62,7 @@ const STAMP_SWATCHES = [
   "#EF4444",
 ];
 
-const QUICK_TEXT_FONTS = CURATED_FONTS.slice(0, 18);
+const QUICK_TEXT_FONTS = CURATED_FONTS;
 
 export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   open,
@@ -87,6 +88,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   const [search, setSearch] = useState("");
   const [stampCat, setStampCat] = useState<StampCategory | "all" | "inspo">("all");
   const [templateCat, setTemplateCat] = useState<StyleCategory | "all">("all");
+  const [stampFontCat, setStampFontCat] = useState<FontCategory>("graffiti");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
@@ -775,14 +777,31 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                 placeholder="Type text..."
                 className="h-7 w-full rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
               />
-              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-                {QUICK_TEXT_FONTS.map((f) => (
+              <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-0.5">
+                {FONT_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setStampFontCat(cat.id)}
+                    className={`press-btn shrink-0 rounded-[4px] px-1.5 py-0.5 font-mono text-[9px] ${
+                      stampFontCat === cat.id
+                        ? "bg-pink-soft text-pink-vivid border border-pink-vivid/40"
+                        : "bg-spray/70 text-ash-dark hover:text-wall"
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+              <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-0.5">
+                {QUICK_TEXT_FONTS.filter((f) => f.vibe === stampFontCat).map((f) => (
                   <button
                     key={f.id}
                     type="button"
-                    onClick={() =>
-                      onUpdateStamp(selectedStamp.id, { fontFamily: f.family })
-                    }
+                    onClick={() => {
+                      void loadStickerFont(f.family, f.weights[0] ?? 400);
+                      onUpdateStamp(selectedStamp.id, { fontFamily: f.family });
+                    }}
                     className={`press-btn shrink-0 rounded-[5px] px-2 py-0.5 text-[10px] ${
                       selectedStamp.fontFamily === f.family
                         ? "bg-pink-228 text-white"

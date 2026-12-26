@@ -74,9 +74,17 @@ function loadLocalFontEntry(entry: CuratedFont): Promise<void> {
   if (existing) return existing;
 
   const weight = String(entry.weights[0] ?? 400);
+  const url = entry.localUrl;
+  const fmt = url.endsWith(".woff2")
+    ? "woff2"
+    : url.endsWith(".woff")
+      ? "woff"
+      : url.endsWith(".otf")
+        ? "opentype"
+        : "truetype";
   const promise = (async () => {
     try {
-      const face = new FontFace(entry.family, `url(${entry.localUrl}) format("woff2")`, {
+      const face = new FontFace(entry.family, `url(${url}) format("${fmt}")`, {
         weight: "100 900",
         style: "normal",
         display: "swap",

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type {
   BackdropType,
   StickerConfig,
@@ -16,10 +16,11 @@ import {
   type PixelBounds,
   type WorldBox,
 } from "@/engine/typographyPass";
+import { isCardSubstrate } from "@/engine/substrates";
 import { needsShaderPass, sharedStickerEngine } from "@/engine/webglPipeline";
 import { loadFontsForConfig } from "@/lib/fontLoader";
 import { preloadStampsForConfig } from "@/engine/stampRegistry";
-import { GuidanceIcon } from "./GuidanceIcon";
+import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
 
 export const MAIN_TEXT_LAYER_ID = "__main_text__";
 
@@ -32,17 +33,46 @@ interface StudioCanvasProps {
   selectedLayerId: string | null;
   onSelectLayer: (id: string | null) => void;
   onChangeStamp: (id: string, patch: Partial<StickerStamp>) => void;
+  onChangeMainText: (text: string) => void;
   onChangeMainTextTransform: (patch: {
     textX?: number;
     textY?: number;
     textScale?: number;
     rotation?: number;
+    textOpacity?: number;
   }) => void;
+  onDeleteMainText?: () => void;
+  onDuplicateMainText?: () => void;
+  onDuplicateStamp?: (id: string) => void;
+  onDeleteStamp?: (id: string) => void;
+  onMoveStampOrder?: (id: string, dir: "up" | "down") => void;
+  onUnlockDieCut?: () => void;
+  onOpenPanel?: (panel: "text" | "style" | "finish" | "accents") => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onResetBlank?: () => void;
   onDropLibraryItem?: (payload: string, normX: number, normY: number) => void;
   onQuickUploadFile?: (files: FileList) => void;
   onAddQuickText?: () => void;
   onOpenComponents?: () => void;
   onStageClick?: () => void;
+}
+
+type ContextMenuState =
+  | { kind: "main-text"; x: number; y: number }
+  | { kind: "stamp"; stampId: string; x: number; y: number }
+  | { kind: "card"; x: number; y: number }
+  | { kind: "stage"; x: number; y: number };
+
+interface InlineEditState {
+  targetId: string; // MAIN_TEXT_LAYER_ID or stamp.id
+  clientX: number;
+  clientY: number;
+  originalText: string;
+  draft: string;
+  multiline: boolean;
 }
 
 const BACKDROP_CLASS: Record<BackdropType, string> = {
@@ -107,10 +137,19 @@ function getGeometryFingerprint(c: StickerConfig): string {
     outlineColor: c.outlineColor,
     outlineWidth: c.outlineWidth,
     innerHighlight: c.innerHighlight,
+    highlightStyle: c.highlightStyle,
+    gradientDirection: c.gradientDirection,
+    hollowFill: c.hollowFill,
     forcefieldColor: c.forcefieldColor,
     forcefieldWidth: c.forcefieldWidth,
+    forcefieldOuterInk: c.forcefieldOuterInk,
+    extrudeOutline: c.extrudeOutline,
+    hardOffsetShadow: c.hardOffsetShadow,
     glowColor: c.glowColor,
     verticalStack: c.verticalStack,
+    autoStack: c.autoStack,
+    sphereExtrude: c.sphereExtrude,
+    bleedOverSubstrate: c.bleedOverSubstrate,
     extrudeDepth: c.extrudeDepth,
     extrudeAngle: c.extrudeAngle,
     extrudeColor: c.extrudeColor,
@@ -144,7 +183,20 @@ export const StudioCanvas = memo(function StudioCanvas({
   selectedLayerId,
   onSelectLayer,
   onChangeStamp,
+  onChangeMainText,
   onChangeMainTextTransform,
+  onDeleteMainText,
+  onDuplicateMainText,
+  onDuplicateStamp,
+  onDeleteStamp,
+  onMoveStampOrder,
+  onUnlockDieCut,
+  onOpenPanel,
+  onUndo,
+  onRedo,
+  canUndo = false,
+  canRedo = false,
+  onResetBlank,
   onDropLibraryItem,
   onQuickUploadFile,
   onAddQuickText,
@@ -160,6 +212,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   const snapVRef = useRef<HTMLDivElement | null>(null);
   const snapHRef = useRef<HTMLDivElement | null>(null);
   const hitboxRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const inlineInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const passRef = useRef<InfiniteWorldPassResult | null>(null);
   const configRef = useRef<StickerConfig>(config);
@@ -183,6 +236,134 @@ export const StudioCanvas = memo(function StudioCanvas({
     Record<string, WorldBox>
   >({});
   const [dragOver, setDragOver] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [inlineEdit, setInlineEdit] = useState<InlineEditState | null>(null);
+  const inlineEditRef = useRef<InlineEditState | null>(null);
+  useEffect(() => {
+    inlineEditRef.current = inlineEdit;
+  }, [inlineEdit]);
+
+  const openInlineEditor = useCallback(
+    (targetId: string, anchorClientX?: number, anchorClientY?: number) => {
+      setContextMenu(null);
+      const originEl = worldOriginRef.current;
+      const originRect = originEl?.getBoundingClientRect();
+      const z = effZoomRef.current;
+
+      let cx = anchorClientX ?? window.innerWidth / 2;
+      let cy = anchorClientY ?? window.innerHeight / 2;
+
+      if (targetId === MAIN_TEXT_LAYER_ID) {
+        onSelectLayer(MAIN_TEXT_LAYER_ID);
+        if (originRect && textWorldBox) {
+          cx = originRect.left + textWorldBox.cx * z;
+          // Anchor cleanly BELOW the text box so the user watches the live sticker update unobstructed
+          cy = originRect.top + (textWorldBox.cy + textWorldBox.h / 2) * z + 18;
+        }
+        const cur = configRef.current.text;
+        setInlineEdit({
+          targetId: MAIN_TEXT_LAYER_ID,
+          clientX: cx,
+          clientY: cy,
+          originalText: cur,
+          draft: cur,
+          multiline: true,
+        });
+        return;
+      }
+
+      const stamp = (configRef.current.stamps ?? []).find(
+        (s) => s.id === targetId && s.kind === "text"
+      );
+      if (!stamp) return;
+      onSelectLayer(stamp.id);
+      const box = stampWorldBoxes[stamp.id];
+      if (originRect && box) {
+        cx = originRect.left + box.cx * z;
+        cy = originRect.top + (box.cy + box.h / 2) * z + 18;
+      }
+      const cur = stamp.text ?? stamp.label ?? "";
+      setInlineEdit({
+        targetId: stamp.id,
+        clientX: cx,
+        clientY: cy,
+        originalText: cur,
+        draft: cur,
+        multiline: false,
+      });
+    },
+    [onSelectLayer, textWorldBox, stampWorldBoxes]
+  );
+
+  const commitInlineEdit = useCallback(() => {
+    setInlineEdit(null);
+  }, []);
+
+  const cancelInlineEdit = useCallback(() => {
+    const cur = inlineEditRef.current;
+    setInlineEdit(null);
+    if (!cur) return;
+    if (cur.targetId === MAIN_TEXT_LAYER_ID) {
+      onChangeMainText(cur.originalText);
+    } else {
+      onChangeStamp(cur.targetId, {
+        text: cur.originalText,
+        label: cur.originalText.trim().slice(0, 22) || "Text",
+      });
+    }
+  }, [onChangeMainText, onChangeStamp]);
+
+  const handleInlineDraftChange = useCallback(
+    (nextVal: string) => {
+      const cur = inlineEditRef.current;
+      if (!cur) return;
+      if (cur.targetId === MAIN_TEXT_LAYER_ID) {
+        setInlineEdit({ ...cur, draft: nextVal });
+        onChangeMainText(nextVal);
+      } else {
+        const single = nextVal.replace(/\r?\n/g, " ");
+        setInlineEdit({ ...cur, draft: single });
+        onChangeStamp(cur.targetId, {
+          text: single,
+          label: single.trim().slice(0, 22) || "Text",
+        });
+      }
+    },
+    [onChangeMainText, onChangeStamp]
+  );
+
+  // Auto-focus and select all text whenever inline editor opens
+  useEffect(() => {
+    if (!inlineEdit) return;
+    const id = requestAnimationFrame(() => {
+      const el = inlineInputRef.current;
+      if (el) {
+        el.focus();
+        el.select();
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [inlineEdit?.targetId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Dismiss context menu cleanly on Escape, scroll, or window resize/blur
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [contextMenu]);
 
   const dockScale = dockOpen ? 0.76 : 1;
   const dockOffsetY = dockOpen ? -105 : 0;
@@ -311,6 +492,7 @@ export const StudioCanvas = memo(function StudioCanvas({
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      setContextMenu(null);
       const delta = -e.deltaY * 0.0012;
       setZoom((z) => Math.max(0.25, Math.min(3.0, +(z * (1 + delta)).toFixed(3))));
     };
@@ -579,6 +761,8 @@ export const StudioCanvas = memo(function StudioCanvas({
 
   const startStagePan = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.button !== 1) return;
+    setContextMenu(null);
+    if (inlineEdit) commitInlineEdit();
     setIsPanning(true);
     dragRef.current = {
       mode: "pan",
@@ -615,8 +799,14 @@ export const StudioCanvas = memo(function StudioCanvas({
     origRot: number,
     box: WorldBox
   ) => {
+    // Only primary left button initiates drag/resize/rotate; right-click opens context menu cleanly
+    if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
+    setContextMenu(null);
+    if (inlineEdit && inlineEdit.targetId !== targetId) {
+      commitInlineEdit();
+    }
     const originEl = worldOriginRef.current;
     if (!originEl) return;
     onSelectLayer(targetId);
@@ -695,18 +885,104 @@ export const StudioCanvas = memo(function StudioCanvas({
   };
 
   const stamps = config.stamps ?? [];
+  const isCard = isCardSubstrate(config.substrate);
   const isEmptyCanvas =
     config.text.trim().length === 0 &&
     stamps.length === 0 &&
     config.substrate === "diecut";
+
+  const openContextMenuAt = (state: ContextMenuState) => {
+    if (inlineEdit) commitInlineEdit();
+    setContextMenu(state);
+  };
+
+  const contextStamp =
+    contextMenu?.kind === "stamp"
+      ? stamps.find((s) => s.id === contextMenu.stampId) ?? null
+      : null;
+  const contextStampIdx = contextStamp
+    ? stamps.findIndex((s) => s.id === contextStamp.id)
+    : -1;
+
+  // Viewport-clamped geometry for context menu & inline text editor
+  const menuW = 248;
+  const menuEstH =
+    contextMenu?.kind === "stamp"
+      ? 356
+      : contextMenu?.kind === "main-text"
+        ? 290
+        : 240;
+  const clampedMenuX =
+    contextMenu && typeof window !== "undefined"
+      ? Math.max(12, Math.min(contextMenu.x, window.innerWidth - menuW - 12))
+      : 0;
+  const clampedMenuY =
+    contextMenu && typeof window !== "undefined"
+      ? Math.max(64, Math.min(contextMenu.y, window.innerHeight - menuEstH - 12))
+      : 0;
+
+  const editorW = 304;
+  const editorEstH = inlineEdit?.multiline ? 136 : 100;
+  const clampedEditorX =
+    inlineEdit && typeof window !== "undefined"
+      ? Math.max(
+          16,
+          Math.min(inlineEdit.clientX - editorW / 2, window.innerWidth - editorW - 16)
+        )
+      : 0;
+  const clampedEditorY =
+    inlineEdit && typeof window !== "undefined"
+      ? Math.max(
+          72,
+          Math.min(inlineEdit.clientY, window.innerHeight - editorEstH - 88)
+        )
+      : 0;
+
+  const renderMenuButton = (
+    label: string,
+    icon: GuidanceIconName,
+    onClick: () => void,
+    opts?: { shortcut?: string; destructive?: boolean; disabled?: boolean }
+  ) => (
+    <button
+      key={label}
+      type="button"
+      role="menuitem"
+      disabled={opts?.disabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        setContextMenu(null);
+        onClick();
+      }}
+      className={`flex w-full items-center justify-between gap-3 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium whitespace-nowrap transition-colors duration-100 disabled:pointer-events-none disabled:opacity-35 ${
+        opts?.destructive
+          ? "text-rose-400 hover:bg-rose-500/15 hover:text-rose-300"
+          : "text-wall hover:bg-pink-228 hover:text-white"
+      }`}
+    >
+      <span className="flex items-center gap-2">
+        <GuidanceIcon name={icon} size={14} className="shrink-0 opacity-85" />
+        <span>{label}</span>
+      </span>
+      {opts?.shortcut ? (
+        <span className="shrink-0 font-mono text-[10px] opacity-60">{opts.shortcut}</span>
+      ) : null}
+    </button>
+  );
 
   return (
     <div
       ref={stageRef}
       onPointerDown={startStagePan}
       onClick={() => {
+        setContextMenu(null);
+        if (inlineEdit) commitInlineEdit();
         onSelectLayer(null);
         onStageClick?.();
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        openContextMenuAt({ kind: "stage", x: e.clientX, y: e.clientY });
       }}
       onPointerMove={handlePointerMove}
       onDragOver={handleDragOver}
@@ -851,13 +1127,78 @@ export const StudioCanvas = memo(function StudioCanvas({
           </div>
         ) : null}
 
+        {/* Card Substrate Interactive Hitbox (supports right-click on card & double-click on Daisy Ring) */}
+        {isCard ? (
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              setContextMenu(null);
+              if (inlineEdit) commitInlineEdit();
+              onSelectLayer(
+                config.substrate === "daisy-ring" ? MAIN_TEXT_LAYER_ID : null
+              );
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              if (
+                config.substrate === "daisy-ring" ||
+                config.text.trim().length === 0
+              ) {
+                openInlineEditor(MAIN_TEXT_LAYER_ID, e.clientX, e.clientY);
+              } else {
+                onOpenPanel?.("text");
+              }
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openContextMenuAt(
+                config.substrate === "daisy-ring"
+                  ? { kind: "main-text", x: e.clientX, y: e.clientY }
+                  : { kind: "card", x: e.clientX, y: e.clientY }
+              );
+            }}
+            style={{
+              left: "0px",
+              top: "0px",
+              width: `${WORLD_REF_W * 0.84}px`,
+              height: `${WORLD_REF_H * 0.86}px`,
+              transform: "translate(-50%, -50%)",
+            }}
+            title={
+              config.substrate === "daisy-ring"
+                ? "Double-click to edit curved ring text · Right-click for menu"
+                : "Double-click to edit card labels · Right-click for menu"
+            }
+            className="absolute z-[15] cursor-default rounded-[12px]"
+          />
+        ) : null}
+
         {/* Free-Edit Hitbox for Main Typography Layer */}
         {textWorldBox ? (
           <div
+            data-layer-id={MAIN_TEXT_LAYER_ID}
             ref={(el) => {
               hitboxRefs.current[MAIN_TEXT_LAYER_ID] = el;
             }}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              setContextMenu(null);
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              openInlineEditor(MAIN_TEXT_LAYER_ID, e.clientX, e.clientY);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onSelectLayer(MAIN_TEXT_LAYER_ID);
+              openContextMenuAt({
+                kind: "main-text",
+                x: e.clientX,
+                y: e.clientY,
+              });
+            }}
             onPointerDown={(e) =>
               startLayerDrag(
                 e,
@@ -878,7 +1219,7 @@ export const StudioCanvas = memo(function StudioCanvas({
               transform: `translate(-50%, -50%) rotate(${config.rotation}deg)`,
               touchAction: "none",
             }}
-            title="Drag to move text layer (Arrows to nudge, Alt to bypass center snap)"
+            title="Drag to move · Double-click to edit text · Right-click for menu"
             className={`absolute z-20 cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] will-change-transform ${
               selectedLayerId === MAIN_TEXT_LAYER_ID
                 ? "border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
@@ -936,10 +1277,31 @@ export const StudioCanvas = memo(function StudioCanvas({
           return (
             <div
               key={stamp.id}
+              data-layer-id={stamp.id}
               ref={(el) => {
                 hitboxRefs.current[stamp.id] = el;
               }}
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setContextMenu(null);
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                if (stamp.kind === "text") {
+                  openInlineEditor(stamp.id, e.clientX, e.clientY);
+                }
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onSelectLayer(stamp.id);
+                openContextMenuAt({
+                  kind: "stamp",
+                  stampId: stamp.id,
+                  x: e.clientX,
+                  y: e.clientY,
+                });
+              }}
               onPointerDown={(e) =>
                 startLayerDrag(
                   e,
@@ -960,7 +1322,11 @@ export const StudioCanvas = memo(function StudioCanvas({
                 transform: `translate(-50%, -50%) rotate(${stamp.rotation}deg)`,
                 touchAction: "none",
               }}
-              title={`Drag to move ${stamp.label} (Arrows to nudge, Alt to bypass snap)`}
+              title={
+                stamp.kind === "text"
+                  ? "Drag to move · Double-click to edit text · Right-click for menu"
+                  : `Drag to move ${stamp.label} · Right-click for menu`
+              }
               className={`absolute z-20 cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] will-change-transform ${
                 isSelected
                   ? "border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
@@ -1020,6 +1386,318 @@ export const StudioCanvas = memo(function StudioCanvas({
         >
           <span className="h-1.5 w-1.5 rounded-full bg-pink-vivid animate-pulse" />
           <span>{loadingHint}</span>
+        </div>
+      ) : null}
+
+      {/* Inline Double-Click Floating Text Editor */}
+      {inlineEdit ? (
+        <div
+          role="dialog"
+          aria-label="Edit sticker text"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.stopPropagation()}
+          style={{
+            left: `${clampedEditorX}px`,
+            top: `${clampedEditorY}px`,
+            width: `${editorW}px`,
+          }}
+          className="anim-fade fixed z-50 rounded-[10px] border border-pink-vivid/75 bg-[#121115] p-2.5 shadow-[0_20px_48px_rgba(0,0,0,0.72)]"
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-pink-vivid">
+              {inlineEdit.targetId === MAIN_TEXT_LAYER_ID
+                ? "Edit Sticker Text"
+                : "Edit Text Layer"}
+            </span>
+            <div className="flex items-center gap-1">
+              {isCard && inlineEdit.targetId === MAIN_TEXT_LAYER_ID ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    commitInlineEdit();
+                    onOpenPanel?.("text");
+                  }}
+                  className="rounded-[5px] px-1.5 py-0.5 font-mono text-[10px] text-ash-dark hover:bg-spray-hover hover:text-wall"
+                >
+                  Card labels
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-label="Cancel edit"
+                onClick={cancelInlineEdit}
+                className="flex h-5 w-5 items-center justify-center rounded-[5px] text-ash-dark hover:bg-spray-hover hover:text-wall"
+              >
+                <GuidanceIcon name="remove-x-cross" size={11} />
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            ref={inlineInputRef}
+            rows={inlineEdit.multiline ? 2 : 1}
+            maxLength={inlineEdit.multiline ? 42 : 28}
+            value={inlineEdit.draft}
+            onChange={(e) => handleInlineDraftChange(e.target.value)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Escape") {
+                e.preventDefault();
+                cancelInlineEdit();
+                return;
+              }
+              if (
+                e.key === "Enter" &&
+                (!inlineEdit.multiline || e.ctrlKey || e.metaKey)
+              ) {
+                e.preventDefault();
+                commitInlineEdit();
+              }
+            }}
+            placeholder="Type your tag..."
+            className="w-full resize-none rounded-[7px] border border-hairline-dark bg-spray px-2.5 py-2 font-mono text-[13px] text-wall placeholder:text-ash-dark/45 focus:border-pink-vivid focus:outline-none"
+          />
+
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] text-ash-dark">
+              {inlineEdit.multiline
+                ? "Enter newline · Ctrl+Enter done"
+                : "Enter done · Esc cancel"}
+            </span>
+            <button
+              type="button"
+              onClick={commitInlineEdit}
+              className="press-btn rounded-[6px] bg-pink-228 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-pink-vivid"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Custom Right-Click Context Menu */}
+      {contextMenu ? (
+        <div
+          role="menu"
+          aria-label="Canvas context menu"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+          style={{
+            left: `${clampedMenuX}px`,
+            top: `${clampedMenuY}px`,
+            width: `${menuW}px`,
+          }}
+          className="anim-fade fixed z-50 rounded-[10px] border border-white/15 bg-[#121115] p-1.5 shadow-[0_20px_48px_rgba(0,0,0,0.72)]"
+        >
+          {contextMenu.kind === "main-text" ? (
+            <>
+              {renderMenuButton(
+                "Edit text",
+                "pen",
+                () => openInlineEditor(MAIN_TEXT_LAYER_ID, contextMenu.x, contextMenu.y),
+                { shortcut: "Dbl-click" }
+              )}
+              {renderMenuButton("Style & font", "tools", () =>
+                onOpenPanel?.("style")
+              )}
+              {onDuplicateMainText
+                ? renderMenuButton(
+                    "Duplicate as text layer",
+                    "more-add-plus",
+                    onDuplicateMainText,
+                    { shortcut: "Ctrl+D" }
+                  )
+                : null}
+              <div className="my-1 h-[1px] bg-hairline-dark" />
+              {renderMenuButton("Center on canvas", "gallery", () =>
+                onChangeMainTextTransform({ textX: 0, textY: 0 })
+              )}
+              {renderMenuButton("Reset transform", "recycling", () =>
+                onChangeMainTextTransform({
+                  textX: 0,
+                  textY: 0,
+                  textScale: 1,
+                  rotation: 0,
+                  textOpacity: 1,
+                })
+              )}
+              {isCard && onUnlockDieCut
+                ? renderMenuButton(
+                    "Switch to free die-cut",
+                    "card",
+                    onUnlockDieCut
+                  )
+                : null}
+              <div className="my-1 h-[1px] bg-hairline-dark" />
+              {onDeleteMainText
+                ? renderMenuButton("Delete text", "bin", onDeleteMainText, {
+                    shortcut: "Del",
+                    destructive: true,
+                  })
+                : null}
+            </>
+          ) : null}
+
+          {contextMenu.kind === "stamp" && contextStamp ? (
+            <>
+              {contextStamp.kind === "text"
+                ? renderMenuButton(
+                    "Edit text",
+                    "pen",
+                    () =>
+                      openInlineEditor(
+                        contextStamp.id,
+                        contextMenu.x,
+                        contextMenu.y
+                      ),
+                    { shortcut: "Dbl-click" }
+                  )
+                : null}
+              {onDuplicateStamp
+                ? renderMenuButton(
+                    "Duplicate",
+                    "more-add-plus",
+                    () => onDuplicateStamp(contextStamp.id),
+                    { shortcut: "Ctrl+D" }
+                  )
+                : null}
+              <div className="my-1 h-[1px] bg-hairline-dark" />
+              {renderMenuButton(
+                contextStamp.layer === "front" ? "Send behind text" : "Bring in front of text",
+                contextStamp.layer === "front" ? "down-arrow" : "up-arrow",
+                () =>
+                  onChangeStamp(contextStamp.id, {
+                    layer: contextStamp.layer === "front" ? "back" : "front",
+                  })
+              )}
+              {onMoveStampOrder
+                ? renderMenuButton(
+                    "Move forward",
+                    "up-arrow",
+                    () => onMoveStampOrder(contextStamp.id, "up"),
+                    { disabled: contextStampIdx >= stamps.length - 1 }
+                  )
+                : null}
+              {onMoveStampOrder
+                ? renderMenuButton(
+                    "Move backward",
+                    "down-arrow",
+                    () => onMoveStampOrder(contextStamp.id, "down"),
+                    { disabled: contextStampIdx <= 0 }
+                  )
+                : null}
+              <div className="my-1 h-[1px] bg-hairline-dark" />
+              {renderMenuButton("Flip horizontal", "right-arrow", () =>
+                onChangeStamp(contextStamp.id, { flipX: !contextStamp.flipX })
+              )}
+              {renderMenuButton("Flip vertical", "down-arrow", () =>
+                onChangeStamp(contextStamp.id, { flipY: !contextStamp.flipY })
+              )}
+              {renderMenuButton("Center on canvas", "gallery", () =>
+                onChangeStamp(contextStamp.id, { x: 0, y: 0 })
+              )}
+              {renderMenuButton("Reset angle & size", "recycling", () =>
+                onChangeStamp(contextStamp.id, {
+                  rotation: 0,
+                  scale: 0.36,
+                  opacity: 1,
+                })
+              )}
+              <div className="my-1 h-[1px] bg-hairline-dark" />
+              {onDeleteStamp
+                ? renderMenuButton(
+                    "Delete layer",
+                    "bin",
+                    () => onDeleteStamp(contextStamp.id),
+                    { shortcut: "Del", destructive: true }
+                  )
+                : null}
+            </>
+          ) : null}
+
+          {contextMenu.kind === "card" ? (
+            <>
+              {renderMenuButton(
+                "Edit text",
+                "pen",
+                () =>
+                  openInlineEditor(
+                    MAIN_TEXT_LAYER_ID,
+                    contextMenu.x,
+                    contextMenu.y
+                  ),
+                { shortcut: "Dbl-click" }
+              )}
+              {renderMenuButton("Edit card labels", "card", () =>
+                onOpenPanel?.("text")
+              )}
+              {onUnlockDieCut
+                ? renderMenuButton(
+                    "Switch to free die-cut",
+                    "tools",
+                    onUnlockDieCut
+                  )
+                : null}
+              <div className="my-1 h-[1px] bg-hairline-dark" />
+              {onAddQuickText
+                ? renderMenuButton("Add text layer", "more-add-plus", onAddQuickText)
+                : null}
+              {onOpenComponents
+                ? renderMenuButton("Components & stickers", "gallery", onOpenComponents)
+                : null}
+              {onResetBlank ? (
+                <>
+                  <div className="my-1 h-[1px] bg-hairline-dark" />
+                  {renderMenuButton("Clear to blank canvas", "bin", onResetBlank, {
+                    destructive: true,
+                  })}
+                </>
+              ) : null}
+            </>
+          ) : null}
+
+          {contextMenu.kind === "stage" ? (
+            <>
+              {onAddQuickText
+                ? renderMenuButton("Add text layer", "pen", onAddQuickText)
+                : null}
+              {onOpenComponents
+                ? renderMenuButton("Components & stickers", "gallery", onOpenComponents)
+                : null}
+              {renderMenuButton(
+                "Reset zoom & center",
+                "recycling",
+                () => {
+                  setZoom(1);
+                  setPan({ x: 0, y: 0 });
+                },
+                { shortcut: `${Math.round(zoom * 100)}%` }
+              )}
+              <div className="my-1 h-[1px] bg-hairline-dark" />
+              {onUndo
+                ? renderMenuButton("Undo", "left-angle-arrow", onUndo, {
+                    shortcut: "Ctrl+Z",
+                    disabled: !canUndo,
+                  })
+                : null}
+              {onRedo
+                ? renderMenuButton("Redo", "right-arrow", onRedo, {
+                    shortcut: "Ctrl+Y",
+                    disabled: !canRedo,
+                  })
+                : null}
+              {!isEmptyCanvas && onResetBlank ? (
+                <>
+                  <div className="my-1 h-[1px] bg-hairline-dark" />
+                  {renderMenuButton("Clear canvas", "bin", onResetBlank, {
+                    destructive: true,
+                  })}
+                </>
+              ) : null}
+            </>
+          ) : null}
         </div>
       ) : null}
 

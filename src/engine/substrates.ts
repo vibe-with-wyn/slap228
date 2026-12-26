@@ -393,10 +393,10 @@ export function drawEggshellSubstrate(
     );
   }
 
-  // White matte writable belly
-  const bellyInset = Math.round(cardW * 0.024);
+  // White matte writable belly (full edge-to-edge on bleedOverSubstrate like inspo/templates/6.jpg)
+  const bellyInset = config.bleedOverSubstrate ? 0 : Math.round(cardW * 0.024);
   const bellyY = padY + headerH;
-  const bellyH = cardH - headerH - Math.round(cardH * 0.08);
+  const bellyH = cardH - headerH - Math.round(cardH * 0.085);
   ctx.fillStyle = "#FAF8F3";
   ctx.fillRect(padX + bellyInset, bellyY, cardW - bellyInset * 2, bellyH);
 
@@ -425,7 +425,8 @@ export function isCardSubstrate(sub: SubstrateType): boolean {
     sub === "hot-strip" ||
     sub === "corp-oval" ||
     sub === "cloud-puff" ||
-    sub === "daisy-ring"
+    sub === "daisy-ring" ||
+    sub === "vinyl-square"
   );
 }
 
@@ -874,8 +875,35 @@ export function drawCloudPuffSubstrate(
 }
 
 /**
- * Retro circular patch with curved top & bottom groovy lettering around a
- * smiling cream daisy (inspired by inspo/templates/25.jpg KEEP PUSHING FORWARD).
+ * Solid matte square vinyl tile sticker (inspo/templates/20.jpg Taxi Yellow Goo & 24.jpg Lilac Orb).
+ */
+export function drawVinylSquareSubstrate(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  config: StickerConfig
+) {
+  const side = Math.min(width * 0.8, height * 0.88);
+  const padX = (width - side) / 2;
+  const padY = (height - side) / 2;
+  const radius = Math.round(side * 0.035);
+  const base = config.labelAccentColor || "#FFE600";
+
+  ctx.save();
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.32)";
+  ctx.shadowBlur = Math.round(width * 0.022);
+  ctx.shadowOffsetY = Math.round(height * 0.012);
+  drawRoundedRectPath(ctx, padX, padY, side, side, radius);
+  ctx.fillStyle = base;
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+
+/**
+ * Retro circular patch with chunky glossy curved groovy pink lettering tightly
+ * hugging an organic wavy-petal smiling cream daisy (exact inspo/templates/25.jpg).
  */
 export function drawDaisyRingSubstrate(
   ctx: CanvasRenderingContext2D,
@@ -885,12 +913,11 @@ export function drawDaisyRingSubstrate(
 ) {
   const cx = width * 0.5;
   const cy = height * 0.5;
-  const r = Math.min(width, height) * 0.435;
-  const bg = config.labelAccentColor || "#1B5E42";
-  const textFill = config.fillColor || "#E49AC2";
-  const ink = "#141413";
+  const r = Math.min(width, height) * 0.455;
+  const bg = config.labelAccentColor || "#1B5236";
+  const textFill = config.fillColor || "#DE83C0";
 
-  // Split live text cleanly across top & bottom arcs (supports newline or 2+ words)
+  // Split live text cleanly across top & bottom arcs
   const raw = (config.text || "KEEP PUSHING\nFORWARD").trim();
   const display = config.uppercase ? raw.toUpperCase() : raw;
   const lines = display.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -915,100 +942,96 @@ export function drawDaisyRingSubstrate(
 
   ctx.save();
 
-  // Outer crisp vinyl cut rim + soft drop shadow
+  // Deep forest green circular vinyl sticker with subtle elevation shadow (no white ring like 25.jpg)
   ctx.save();
   ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
   ctx.shadowBlur = Math.round(r * 0.08);
-  ctx.shadowOffsetY = Math.round(r * 0.05);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 1.045, 0, Math.PI * 2);
-  ctx.fillStyle = "#FAF8F3";
-  ctx.fill();
-  ctx.restore();
-
-  // Forest green circular badge body
+  ctx.shadowOffsetY = Math.round(r * 0.045);
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fillStyle = bg;
   ctx.fill();
+  ctx.restore();
 
-  // Center groovy smiling cream daisy
+  // Organic wavy psychedelic 11-petal cream daisy (no black outlines, wavy S-curve petals like 25.jpg)
   const petals = 11;
-  const petalOuter = r * 0.54;
-  const petalWidth = r * 0.16;
   ctx.save();
   ctx.translate(cx, cy);
   for (let i = 0; i < petals; i++) {
-    const a = (i / petals) * Math.PI * 2 - Math.PI / 2;
+    const a = (i / petals) * Math.PI * 2 - Math.PI / 2 + (i % 2 === 0 ? 0.03 : -0.04);
+    const len = r * (i % 3 === 0 ? 0.56 : i % 2 === 0 ? 0.52 : 0.49);
+    const bend = (i % 2 === 0 ? 1 : -1) * r * 0.095;
+    const tipW = r * (i % 2 === 0 ? 0.13 : 0.115);
+
     ctx.save();
     ctx.rotate(a);
     ctx.beginPath();
-    ctx.moveTo(0, -r * 0.14);
+    ctx.moveTo(-r * 0.055, -r * 0.12);
     ctx.bezierCurveTo(
-      -petalWidth,
-      -petalOuter * 0.62,
-      -petalWidth * 0.85,
-      -petalOuter,
-      0,
-      -petalOuter
+      -r * 0.12 + bend * 0.45,
+      -len * 0.45,
+      -tipW + bend,
+      -len * 0.88,
+      bend * 0.5,
+      -len
     );
     ctx.bezierCurveTo(
-      petalWidth * 0.85,
-      -petalOuter,
-      petalWidth,
-      -petalOuter * 0.62,
-      0,
-      -r * 0.14
+      tipW * 1.15 + bend,
+      -len * 0.94,
+      r * 0.11 + bend * 0.35,
+      -len * 0.42,
+      r * 0.055,
+      -r * 0.12
     );
     ctx.closePath();
-    ctx.fillStyle = "#FDF5DC";
+    ctx.fillStyle = "#FCF7DE";
     ctx.fill();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = Math.max(1.8, r * 0.014);
-    ctx.stroke();
     ctx.restore();
   }
 
-  // Sunny center face
-  const faceR = r * 0.17;
+  // Warm sunny yellow center face (no black outer ring, matching 25.jpg)
+  const faceR = r * 0.125;
   ctx.beginPath();
   ctx.arc(0, 0, faceR, 0, Math.PI * 2);
-  ctx.fillStyle = "#FACC15";
+  ctx.fillStyle = "#FBC638";
   ctx.fill();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = Math.max(2, r * 0.015);
-  ctx.stroke();
 
-  // Cute sleepy-happy eyes + smile
-  ctx.fillStyle = ink;
-  ctx.beginPath();
-  ctx.arc(-faceR * 0.34, -faceR * 0.1, faceR * 0.11, 0, Math.PI * 2);
-  ctx.arc(faceR * 0.34, -faceR * 0.1, faceR * 0.11, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(0, faceR * 0.08, faceR * 0.32, 0.18 * Math.PI, 0.82 * Math.PI);
-  ctx.lineWidth = Math.max(1.6, r * 0.013);
+  // Cute closed happy downward-arc eyes (u u) & smiling mouth
+  ctx.strokeStyle = "#1E1B16";
+  ctx.lineWidth = Math.max(2, r * 0.014);
   ctx.lineCap = "round";
+  // Left closed happy eye
+  ctx.beginPath();
+  ctx.arc(-faceR * 0.36, -faceR * 0.1, faceR * 0.16, 0.12 * Math.PI, 0.88 * Math.PI);
+  ctx.stroke();
+  // Right closed happy eye
+  ctx.beginPath();
+  ctx.arc(faceR * 0.36, -faceR * 0.1, faceR * 0.16, 0.12 * Math.PI, 0.88 * Math.PI);
+  ctx.stroke();
+  // Cute U smile
+  ctx.beginPath();
+  ctx.arc(0, faceR * 0.14, faceR * 0.26, 0.12 * Math.PI, 0.88 * Math.PI);
   ctx.stroke();
   ctx.restore();
 
-  // Chunky curved groovy arc text along top & bottom perimeter
-  const drawOutlinedArc = (str: string, bottom: boolean) => {
+  // Super chunky bubbly pink groovy letters tightly wrapping the daisy with glossy white shines
+  const drawGroovyArc = (str: string, bottom: boolean) => {
     const clean = str.trim();
     if (!clean) return;
     const chars = Array.from(clean);
     const count = chars.length;
-    const arcR = r * 0.765;
-    const maxSpan = bottom ? 1.85 : 2.15;
-    const stepRad = Math.min(0.24, maxSpan / Math.max(1, count));
+    const arcR = r * 0.725;
+    // Generous wide wrap tightly hugging top/bottom of daisy (up to 160deg)
+    const maxSpan = bottom ? 2.25 : 2.65;
+    const stepRad = Math.min(0.36, maxSpan / Math.max(1, count - 0.15));
     const totalSpan = stepRad * Math.max(0, count - 1);
     const startAngle = bottom
       ? Math.PI / 2 + totalSpan / 2
       : -Math.PI / 2 - totalSpan / 2;
 
-    const fontPx = Math.round(r * (count > 10 ? 0.25 : 0.3));
+    const fontPx = Math.round(r * (count > 10 ? 0.34 : count > 6 ? 0.4 : 0.44));
     ctx.save();
-    ctx.font = `${config.fontWeight} ${fontPx}px "${config.fontFamily}", "Shrikhand", cursive`;
+    ctx.font = `${config.fontWeight} ${fontPx}px "${config.fontFamily}", "Super Woobly", "Shrikhand", cursive`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
@@ -1024,18 +1047,29 @@ export function drawDaisyRingSubstrate(
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(rot);
-      ctx.strokeStyle = config.outlineColor || ink;
-      ctx.lineWidth = Math.max(3, r * 0.032);
+      ctx.scale(0.95, 1.18);
+
+      // Subtle forest-green separation halo so neighboring chunky letters read crisp
+      ctx.strokeStyle = bg;
+      ctx.lineWidth = Math.max(3, r * 0.022);
       ctx.strokeText(ch, 0, 0);
+
+      // Chunky pink bubble fill
       ctx.fillStyle = textFill;
       ctx.fillText(ch, 0, 0);
+
+      // Crisp glossy white bubble highlight stroke on top curve of each letter
+      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.beginPath();
+      ctx.ellipse(-fontPx * 0.14, -fontPx * 0.25, fontPx * 0.11, fontPx * 0.045, -0.35, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     });
     ctx.restore();
   };
 
-  drawOutlinedArc(topArc, false);
-  drawOutlinedArc(bottomArc, true);
+  drawGroovyArc(topArc, false);
+  drawGroovyArc(bottomArc, true);
 
   ctx.restore();
 }
@@ -1054,6 +1088,18 @@ export function drawCardSubstrate(
     drawDaisyRingSubstrate(ctx, width, height, config);
     return { x: width * 0.5, y: height * 0.5, w: 0, h: 0 };
   }
+  if (config.substrate === "vinyl-square") {
+    drawVinylSquareSubstrate(ctx, width, height, config);
+    const side = Math.min(width * 0.8, height * 0.88);
+    const padX = (width - side) / 2;
+    const padY = (height - side) / 2;
+    return {
+      x: padX + side * 0.08,
+      y: padY + side * 0.08,
+      w: side * 0.84,
+      h: side * 0.84,
+    };
+  }
   if (config.substrate === "label228") {
     drawLabel228Substrate(ctx, width, height, config);
     return {
@@ -1065,6 +1111,15 @@ export function drawCardSubstrate(
   }
   if (config.substrate === "eggshell") {
     drawEggshellSubstrate(ctx, width, height, config);
+    if (config.bleedOverSubstrate) {
+      // Oversized bombing zone that slashes right across "MY NAME IS" and the bottom red bar (inspo/templates/6.jpg)
+      return {
+        x: width * 0.11,
+        y: height * 0.19,
+        w: width * 0.78,
+        h: height * 0.71,
+      };
+    }
     return {
       x: width * 0.14,
       y: height * 0.36,

@@ -16,7 +16,8 @@ export type SubstrateType =
   | "hot-strip"
   | "corp-oval"
   | "cloud-puff"
-  | "daisy-ring";
+  | "daisy-ring"
+  | "vinyl-square";
 
 export type MaterialType =
   | "solid"
@@ -43,11 +44,25 @@ export type OrnamentType =
   | "cybersigil"
   | "drips"
   | "crown"
+  | "crown-only"
   | "barbed-wire"
   | "splatter"
   | "halo-swoosh"
   | "spike-burst"
+  | "pink-splash"
+  | "splash-left"
+  | "red-brow"
+  | "airbrush-flare"
+  | "arrow-whip"
   | "goo-drops";
+
+export type HighlightStyle =
+  | "classic"
+  | "gloss-pills"
+  | "balloon-crease"
+  | "cel-mint"
+  | "pencil-bevel"
+  | "foil-silver";
 
 export type GritType = "none" | "xerox" | "halftone" | "vhs" | "weathered";
 
@@ -100,13 +115,31 @@ export interface StickerConfig {
   outlineColor: string;
   outlineWidth: number; // 0 to 28
   innerHighlight: boolean;
+  /** Specialized interior highlight / shading / texture pass */
+  highlightStyle?: HighlightStyle;
+  /** Gradient sweep axis for gradient fills */
+  gradientDirection?: "vertical" | "horizontal";
+  /** Draw hollow outline-only lettering with transparent interior */
+  hollowFill?: boolean;
   /** Optional outer forcefield / double keyline stroke around outline & shadow */
   forcefieldColor?: string;
   forcefieldWidth?: number;
+  /** Optional razor-thin dark outer stroke around the forcefield */
+  forcefieldOuterInk?: string;
+  /** Also stroke the 3D extrusion with outlineColor (classic throw-up 3D) */
+  extrudeOutline?: boolean;
+  /** Single crisp offset drop copy behind handstyle tags */
+  hardOffsetShadow?: { dx: number; dy: number; color: string };
   /** Optional contrasting outer glow color for airbrush aura templates */
   glowColor?: string;
   /** Stack characters vertically for tall pole/street tags */
   verticalStack?: boolean;
+  /** Auto-stack multi-word text vertically into 2-3 expressive rows */
+  autoStack?: boolean;
+  /** Radial inward 3D extrusion inside circular Globe (sphere) warp */
+  sphereExtrude?: boolean;
+  /** Allow graffiti tags to slash over card substrate headers & borders */
+  bleedOverSubstrate?: boolean;
 
   extrudeDepth: number; // 0 to 36
   extrudeAngle: number; // degrees (0 to 360)

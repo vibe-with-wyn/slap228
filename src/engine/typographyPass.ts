@@ -202,21 +202,37 @@ function layoutLines(
     }
   }
 
-  // Auto-stack multi-word phrases into a round globe when Globe (sphere) warp is active
-  if (config.warp === "sphere" && lines.length === 1) {
+  // Auto-stack multi-word phrases into expressive vertical rows (sphere globes & psychedelic stacks)
+  if ((config.warp === "sphere" || config.autoStack) && lines.length === 1) {
     const words = lines[0].trim().split(/\s+/).filter(Boolean);
     if (words.length >= 2 && words.length <= 3) {
       lines = words;
     } else if (words.length > 3) {
       const mid = Math.ceil(words.length / 2);
       lines = [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
+    } else if (config.warp === "sphere" && words.length === 1 && words[0].length >= 6) {
+      const w0 = words[0];
+      const mid = Math.ceil(w0.length / 2);
+      lines = [w0.slice(0, mid), w0.slice(mid)];
     }
   }
 
   const safeLines = lines.length > 0 ? lines : ["SLAP228"];
 
-  const maxTextW = config.verticalStack ? refW * 0.24 : refW * 0.58;
-  const maxTextH = config.verticalStack ? refH * 0.78 : refH * 0.46;
+  const maxTextW = config.verticalStack
+    ? refW * 0.24
+    : config.warp === "sphere"
+      ? refW * 0.46
+      : config.autoStack
+        ? refW * 0.44
+        : refW * 0.58;
+  const maxTextH = config.verticalStack
+    ? refH * 0.78
+    : config.warp === "sphere"
+      ? refH * 0.66
+      : config.autoStack
+        ? refH * 0.64
+        : refH * 0.46;
 
   const refSize = 100;
   ctx.font = `${config.fontWeight} ${refSize}px "${config.fontFamily}", sans-serif`;
@@ -268,18 +284,21 @@ function layoutLines(
       widths.reduce((acc, w) => acc + w, 0) +
       Math.max(0, chars.length - 1) * spacing;
 
-    let cursorX = -totalLineW / 2;
+    // On Globe (sphere) warp, normalize every row independently to fill the full source width
+    // so short top/bottom lines (e.g. "ALL" / "GOOD" / "HOLY") wrap edge-to-edge into a full circle!
+    const sphereRowStretch =
+      config.warp === "sphere" && config.warpStrength > 10 && totalLineW > 0
+        ? Math.max(0.75, Math.min(1.85, (maxTextW / Math.max(0.5, config.scaleX)) / totalLineW))
+        : 1;
+
+    const effTotalLineW = totalLineW * sphereRowStretch;
+    let cursorX = -effTotalLineW / 2;
     const baseLineY = startY + lineIdx * stepY;
 
-    const lineNorm =
-      safeLines.length <= 1
-        ? 0
-        : (lineIdx / (safeLines.length - 1)) * 2 - 1;
-
     chars.forEach((ch, idx) => {
-      const cw = widths[idx];
+      const cw = widths[idx] * sphereRowStretch;
       const gx = cursorX + cw / 2;
-      const norm = totalLineW > 0 ? gx / (totalLineW / 2) : 0;
+      const norm = effTotalLineW > 0 ? gx / (effTotalLineW / 2) : 0;
 
       let offsetY = 0;
       let angle = 0;
@@ -306,19 +325,19 @@ function layoutLines(
         gScaleX = 1 + 0.42 * warpFactor;
         gScaleY = 1 - 0.14 * warpFactor;
       } else if (config.warp === "sphere" && warpFactor > 0) {
-        const bell = Math.max(0, 1 - norm * norm);
-        const edge = norm * norm;
-        if (safeLines.length <= 1) {
-          gScaleY = 1 + bell * 0.45 * warpFactor;
-          gScaleX = 1 - edge * 0.12 * warpFactor;
-        } else {
-          // Circular psychedelic fish-eye globe (GOOD VIBES / SILENT DISCO / HOLY SHIT)
-          offsetY =
-            lineNorm * (edge * 0.48 - bell * 0.14) * fontSize * warpFactor;
-          gScaleY = 1 + (bell * 0.34 - edge * 0.18) * warpFactor;
-          gScaleX = 1 - Math.abs(lineNorm) * 0.12 * warpFactor;
-          angle = -lineNorm * norm * 0.42 * warpFactor;
-        }
+        // Row width is pre-normalized by sphereRowStretch so every row fills 100% edge-to-edge
+        gScaleX = sphereRowStretch;
+      }
+
+      // Psychedelic 3-row middle-word tuck (inspo/templates/21.jpg FEEL / THE / VIBE)
+      if (
+        config.autoStack &&
+        safeLines.length === 3 &&
+        lineIdx === 1 &&
+        line.length <= 4
+      ) {
+        gScaleX *= 0.6;
+        gScaleY *= 0.56;
       }
 
       const finalX = centerX + gx * config.scaleX;
@@ -351,7 +370,7 @@ function layoutLines(
       minY = Math.min(minY, finalY - halfH);
       maxY = Math.max(maxY, finalY + halfH);
 
-      cursorX += cw + spacing;
+      cursorX += cw + spacing * sphereRowStretch;
     });
   });
 
@@ -528,15 +547,160 @@ function createFillStyle(
     return grad;
   }
 
-  const grad = ctx.createLinearGradient(
-    bbox.x,
-    bbox.y,
-    bbox.x,
-    bbox.y + bbox.h
-  );
+  const grad =
+    config.gradientDirection === "horizontal"
+      ? ctx.createLinearGradient(bbox.x, bbox.y, bbox.x + bbox.w, bbox.y)
+      : ctx.createLinearGradient(bbox.x, bbox.y, bbox.x, bbox.y + bbox.h);
   grad.addColorStop(0, config.fillColor);
   grad.addColorStop(1, config.fillColor2);
   return grad;
+}
+
+let foilPatternCanvas: HTMLCanvasElement | null = null;
+function getFoilNoiseCanvas(): HTMLCanvasElement {
+  if (foilPatternCanvas) return foilPatternCanvas;
+  const size = 128;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+  let s = 1337;
+  const next = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  for (let i = 0; i < d.length; i += 4) {
+    const v = next() > 0.52 ? 255 : next() > 0.25 ? 165 : 65;
+    d[i] = v;
+    d[i + 1] = v;
+    d[i + 2] = v;
+    d[i + 3] = 95;
+  }
+  ctx.putImageData(img, 0, 0);
+  foilPatternCanvas = c;
+  return c;
+}
+
+/**
+ * True pixel-accurate circular psychedelic disc warp (Envelope Distort -> Circle).
+ * Projects a tightly bounded typography bitmap column-by-column onto a true circle
+ * so GOOD VIBES ONLY (#22), SILENT DISCO (#23), and HOLY SHIT (#24) form razor-sharp
+ * circular orbs with optional radial perspective 3D extrusion.
+ */
+function applyCircularSphereWarp(
+  srcCanvas: HTMLCanvasElement,
+  dstCanvas: HTMLCanvasElement,
+  workW: number,
+  workH: number,
+  refW: number,
+  refH: number,
+  config: StickerConfig,
+  scaleFactor: number
+): BBox | null {
+  const sb = findOpaqueBounds(srcCanvas, 1);
+  if (!sb || sb.w < 4 || sb.h < 4) return null;
+
+  const diameter = Math.round(Math.min(refW, refH) * 0.72);
+  const r = diameter / 2;
+  const cx = workW * 0.5;
+  const cy = workH * 0.5;
+
+  const circleFace = getPooledCanvas("sphere-circle-face", workW, workH);
+  const cfCtx = circleFace.getContext("2d")!;
+  cfCtx.imageSmoothingEnabled = true;
+  cfCtx.imageSmoothingQuality = "high";
+
+  const warpAmt = Math.max(0.25, Math.min(1, config.warpStrength / 100));
+  const slicePx = 2;
+  const halfPi = Math.PI / 2;
+
+  for (let dx = -r + 1; dx < r - 1; dx += slicePx) {
+    const nx = Math.max(-0.992, Math.min(0.992, (dx + slicePx * 0.5) / r));
+    const chordFrac = Math.sqrt(Math.max(0.015, 1 - nx * nx));
+    const targetH = diameter * (1 - warpAmt + warpAmt * chordFrac);
+
+    // Blend spherical arcsin horizontal bulge with linear x so edges curve cleanly around globe
+    const curvedNx = Math.asin(nx) / halfPi;
+    const mapNx = nx * (1 - warpAmt * 0.55) + curvedNx * (warpAmt * 0.55);
+    const sx0 = sb.x + (mapNx * 0.5 + 0.5) * sb.w;
+    const swSlice = Math.max(1.2, (slicePx / diameter) * sb.w * 1.12);
+
+    // Subtle S-wave equator lift for 2-line retro globes (#23 SILENT DISCO / #24 HOLY SHIT)
+    const waveShift =
+      config.sphereExtrude ? -Math.sin(nx * Math.PI * 0.75) * r * 0.045 : 0;
+
+    cfCtx.drawImage(
+      srcCanvas,
+      Math.max(sb.x, Math.min(sb.x + sb.w - swSlice, sx0 - swSlice * 0.5)),
+      sb.y,
+      swSlice,
+      sb.h,
+      cx + dx,
+      cy - targetH / 2 + waveShift,
+      slicePx + 0.65,
+      targetH
+    );
+  }
+
+  const dstCtx = dstCanvas.getContext("2d")!;
+  dstCtx.setTransform(1, 0, 0, 1, 0, 0);
+  dstCtx.clearRect(0, 0, workW, workH);
+
+  // Optional radial inward 3D tunnel extrusion (inspo/templates/23.jpg & 24.jpg)
+  if (config.sphereExtrude && config.extrudeDepth > 0) {
+    const steps = Math.max(8, Math.round(config.extrudeDepth * scaleFactor * 1.15));
+    const tintDark = getPooledCanvas("sphere-ext-dark", workW, workH);
+    const tdCtx = tintDark.getContext("2d")!;
+    tdCtx.drawImage(circleFace, 0, 0);
+    tdCtx.globalCompositeOperation = "source-in";
+    tdCtx.fillStyle = config.extrudeColor || "#D92600";
+    tdCtx.fillRect(0, 0, workW, workH);
+    tdCtx.globalCompositeOperation = "source-over";
+
+    // Deeper core shadow tint for authentic 3D depth shading
+    const tintDeep = getPooledCanvas("sphere-ext-deep", workW, workH);
+    const tdpCtx = tintDeep.getContext("2d")!;
+    tdpCtx.drawImage(circleFace, 0, 0);
+    tdpCtx.globalCompositeOperation = "source-in";
+    tdpCtx.fillStyle = config.outlineColor || "#5A0A00";
+    tdpCtx.fillRect(0, 0, workW, workH);
+    tdpCtx.globalCompositeOperation = "source-over";
+
+    const ang = (config.extrudeAngle * Math.PI) / 180;
+    const dirX = Math.cos(ang);
+    const dirY = Math.sin(ang);
+
+    for (let i = steps; i >= 1; i--) {
+      const t = i / steps; // 1 = deepest back, 0 = front face
+      const sc = 1 - t * 0.14;
+      const ox = dirX * t * r * 0.08;
+      const oy = dirY * t * r * 0.12;
+      dstCtx.save();
+      dstCtx.translate(cx + ox, cy + oy);
+      dstCtx.scale(sc, sc);
+      dstCtx.translate(-cx, -cy);
+      dstCtx.drawImage(tintDark, 0, 0);
+      if (t > 0.35) {
+        dstCtx.globalAlpha = Math.min(0.65, (t - 0.35) * 0.95);
+        dstCtx.drawImage(tintDeep, 0, 0);
+      }
+      dstCtx.restore();
+    }
+  }
+
+  // Stamp razor-sharp front circular face cleanly on top
+  dstCtx.drawImage(circleFace, 0, 0);
+
+  return {
+    x: cx - r,
+    y: cy - r,
+    w: diameter,
+    h: diameter,
+    cx,
+    cy,
+  };
 }
 
 /**
@@ -631,10 +795,20 @@ function buildTextCacheKey(
     config.outlineColor,
     config.outlineWidth,
     config.innerHighlight ? 1 : 0,
+    config.highlightStyle ?? "classic",
+    config.gradientDirection ?? "vertical",
+    config.hollowFill ? 1 : 0,
     config.forcefieldColor ?? "",
     config.forcefieldWidth ?? 0,
+    config.forcefieldOuterInk ?? "",
+    config.extrudeOutline ? 1 : 0,
+    config.hardOffsetShadow
+      ? `${config.hardOffsetShadow.dx},${config.hardOffsetShadow.dy},${config.hardOffsetShadow.color}`
+      : "",
     config.glowColor ?? "",
     config.verticalStack ? 1 : 0,
+    config.autoStack ? 1 : 0,
+    config.sphereExtrude ? 1 : 0,
     config.extrudeDepth,
     config.extrudeAngle,
     config.extrudeColor,
@@ -686,8 +860,11 @@ function getOrRenderTextLayer(
   }
 
   const layout = layoutLines(artCtx, config, width, height, workW, workH);
-  const { glyphs, fontSize, bbox } = layout;
+  const { glyphs, fontSize } = layout;
+  let { bbox } = layout;
   const scaleFactor = width / 1000;
+
+  const isTrueSphere = config.warp === "sphere" && config.warpStrength > 10;
 
   drawOrnamentLayer(
     artCtx,
@@ -702,91 +879,297 @@ function getOrRenderTextLayer(
   if (config.material === "ransom") {
     drawRansomBlocks(artCtx, glyphs, fontSize, config);
   } else {
+    // 1. Optional razor-thin dark outer border around the forcefield (inspo/templates/1.jpg)
     const ffW = (config.forcefieldWidth ?? 0) * scaleFactor;
+    const extrudeStepsAll = isTrueSphere && config.sphereExtrude ? 0 : Math.round(config.extrudeDepth * scaleFactor);
+    const extAng = (config.extrudeAngle * Math.PI) / 180;
+    const extDx = Math.cos(extAng);
+    const extDy = Math.sin(extAng);
+
     if (config.forcefieldColor && ffW > 0) {
+      const baseStroke = config.outlineWidth * scaleFactor * 1.5;
+      if (config.forcefieldOuterInk) {
+        artCtx.strokeStyle = config.forcefieldOuterInk;
+        artCtx.lineWidth = baseStroke + ffW * 2 + Math.max(4, 5 * scaleFactor);
+        drawGlyphSet(artCtx, glyphs, fontSize, config, "stroke");
+        if (extrudeStepsAll > 0) {
+          drawGlyphSet(
+            artCtx,
+            glyphs,
+            fontSize,
+            config,
+            "stroke",
+            extDx * extrudeStepsAll,
+            extDy * extrudeStepsAll
+          );
+        }
+      }
       artCtx.strokeStyle = config.forcefieldColor;
-      artCtx.lineWidth = (config.outlineWidth * scaleFactor * 1.5) + ffW * 2;
+      artCtx.lineWidth = baseStroke + ffW * 2;
       drawGlyphSet(artCtx, glyphs, fontSize, config, "stroke");
-      const extrudeStepsFf = Math.round(config.extrudeDepth * scaleFactor);
-      if (extrudeStepsFf > 0) {
-        const ang = (config.extrudeAngle * Math.PI) / 180;
+      if (extrudeStepsAll > 0) {
         drawGlyphSet(
           artCtx,
           glyphs,
           fontSize,
           config,
           "stroke",
-          Math.cos(ang) * extrudeStepsFf,
-          Math.sin(ang) * extrudeStepsFf
+          extDx * extrudeStepsAll,
+          extDy * extrudeStepsAll
         );
       }
     }
 
-    const extrudeSteps = Math.round(config.extrudeDepth * scaleFactor);
-    if (extrudeSteps > 0) {
-      const ang = (config.extrudeAngle * Math.PI) / 180;
-      const dx = Math.cos(ang);
-      const dy = Math.sin(ang);
+    // 2. Single crisp hard-offset shadow copy behind handstyle tags (inspo #11 SENSEI & #12 DECODE)
+    if (config.hardOffsetShadow) {
+      const hs = config.hardOffsetShadow;
+      artCtx.fillStyle = hs.color;
+      drawGlyphSet(
+        artCtx,
+        glyphs,
+        fontSize,
+        config,
+        "fill",
+        hs.dx * scaleFactor,
+        hs.dy * scaleFactor
+      );
+    }
+
+    // 3. Stepped 3D extrusion (with optional crisp black outer silhouette outline for colored throw-up 3D!)
+    if (extrudeStepsAll > 0) {
+      const stride = fastPreview && extrudeStepsAll > 10 ? 2 : 1;
+      if (config.extrudeOutline && config.outlineWidth > 0) {
+        artCtx.strokeStyle = config.outlineColor;
+        artCtx.lineWidth = config.outlineWidth * scaleFactor * 1.5;
+        for (let step = extrudeStepsAll; step >= 1; step -= stride) {
+          drawGlyphSet(
+            artCtx,
+            glyphs,
+            fontSize,
+            config,
+            "stroke",
+            extDx * step,
+            extDy * step
+          );
+        }
+      }
 
       artCtx.fillStyle = config.extrudeColor;
       artCtx.strokeStyle = config.extrudeColor;
-      artCtx.lineWidth = Math.max(0, config.outlineWidth * scaleFactor * 1.45);
+      artCtx.lineWidth = config.extrudeOutline
+        ? 0
+        : Math.max(0, config.outlineWidth * scaleFactor * 1.45);
 
-      const stride = fastPreview && extrudeSteps > 10 ? 2 : 1;
-      for (let step = extrudeSteps; step >= 1; step -= stride) {
-        const ox = dx * step;
-        const oy = dy * step;
-        if (config.outlineWidth > 0) {
+      for (let step = extrudeStepsAll; step >= 1; step -= stride) {
+        const ox = extDx * step;
+        const oy = extDy * step;
+        if (!config.extrudeOutline && config.outlineWidth > 0) {
           drawGlyphSet(artCtx, glyphs, fontSize, config, "stroke", ox, oy);
         }
         drawGlyphSet(artCtx, glyphs, fontSize, config, "fill", ox, oy);
       }
     }
 
+    // 4. Primary ink outline
     if (config.outlineWidth > 0) {
       artCtx.strokeStyle = config.outlineColor;
       artCtx.lineWidth = config.outlineWidth * scaleFactor * 1.5;
       drawGlyphSet(artCtx, glyphs, fontSize, config, "stroke");
     }
 
-    if (config.material === "airbrush") {
+    // 5. Airbrush glow aura halo
+    if (config.material === "airbrush" && !config.hollowFill) {
       artCtx.save();
       artCtx.shadowColor = config.glowColor || config.fillColor;
-      artCtx.shadowBlur = Math.round(32 * scaleFactor);
+      const isThinScratch = config.ornament === "crown-only";
+      artCtx.shadowBlur = Math.round((isThinScratch ? 14 : config.glowColor ? 24 : 30) * scaleFactor);
       artCtx.fillStyle = createFillStyle(artCtx, config, bbox);
       drawGlyphSet(artCtx, glyphs, fontSize, config, "fill");
-      if (config.glowColor) {
-        // Double pass strengthens contrasting aura halos (inspo/templates/21.jpg & 11.jpg)
+      if (config.glowColor && !isThinScratch) {
         drawGlyphSet(artCtx, glyphs, fontSize, config, "fill");
       }
       artCtx.restore();
     }
 
-    artCtx.fillStyle = createFillStyle(artCtx, config, bbox);
-    drawGlyphSet(artCtx, glyphs, fontSize, config, "fill");
+    // 6. Face fill + specialized interior shading / highlights / texture passes
+    if (!config.hollowFill) {
+      const hStyle = config.highlightStyle ?? (config.innerHighlight ? "classic" : undefined);
 
-    if (config.innerHighlight) {
-      const hiCanvas = getPooledCanvas("typo-work-hi", workW, workH);
-      const hiCtx = hiCanvas.getContext("2d")!;
+      if (hStyle && hStyle !== "classic") {
+        // Render face into isolated buffer so interior highlights/bevels/foil stay 100% inside glyphs!
+        const faceBuf = getPooledCanvas("typo-face-styled", workW, workH);
+        const fbCtx = faceBuf.getContext("2d")!;
+        fbCtx.fillStyle = createFillStyle(fbCtx, config, bbox);
+        drawGlyphSet(fbCtx, glyphs, fontSize, config, "fill");
 
-      hiCtx.fillStyle = "#FFFFFF";
-      drawGlyphSet(hiCtx, glyphs, fontSize, config, "fill");
-      hiCtx.globalCompositeOperation = "destination-out";
-      drawGlyphSet(
-        hiCtx,
-        glyphs,
-        fontSize,
-        config,
-        "fill",
-        5 * scaleFactor,
-        7 * scaleFactor
-      );
+        if (hStyle === "foil-silver") {
+          // Grainy hammered NYC metallic silver spray paint texture (inspo/templates/14.jpg RUTKUS)
+          fbCtx.save();
+          fbCtx.globalCompositeOperation = "source-atop";
+          const pat = fbCtx.createPattern(getFoilNoiseCanvas(), "repeat");
+          if (pat) {
+            fbCtx.fillStyle = pat;
+            fbCtx.fillRect(0, 0, workW, workH);
+          }
+          fbCtx.restore();
+        } else if (hStyle === "cel-mint") {
+          // Darker cel-shaded bottom-left inner shadow + bright glossy white upper-right jelly pills (inspo #13)
+          const shBuf = getPooledCanvas("typo-work-hi", workW, workH);
+          const shCtx = shBuf.getContext("2d")!;
+          shCtx.fillStyle = "#487B75";
+          drawGlyphSet(shCtx, glyphs, fontSize, config, "fill");
+          shCtx.globalCompositeOperation = "destination-out";
+          drawGlyphSet(shCtx, glyphs, fontSize, config, "fill", 7 * scaleFactor, -10 * scaleFactor);
+          fbCtx.save();
+          fbCtx.globalCompositeOperation = "source-atop";
+          fbCtx.globalAlpha = 0.85;
+          fbCtx.drawImage(shBuf, 0, 0);
 
-      artCtx.save();
-      artCtx.globalAlpha = 0.55;
-      artCtx.drawImage(hiCanvas, 0, 0);
-      artCtx.restore();
+          // Crisp inset white jelly-shine pills
+          const hiBuf = getPooledCanvas("typo-work-hi2", workW, workH);
+          const hiCtx = hiBuf.getContext("2d")!;
+          hiCtx.fillStyle = "#FFFFFF";
+          drawGlyphSet(hiCtx, glyphs, fontSize, config, "fill", -4 * scaleFactor, 4 * scaleFactor);
+          hiCtx.globalCompositeOperation = "destination-out";
+          drawGlyphSet(hiCtx, glyphs, fontSize, config, "fill", -11 * scaleFactor, 12 * scaleFactor);
+          fbCtx.globalAlpha = 0.92;
+          fbCtx.drawImage(hiBuf, 0, 0);
+          fbCtx.restore();
+        } else if (hStyle === "pencil-bevel") {
+          // Deep crimson inner bevel + subtle grain + cream-white inset highlight (inspo #7 GOSH.)
+          const bevBuf = getPooledCanvas("typo-work-hi", workW, workH);
+          const bevCtx = bevBuf.getContext("2d")!;
+          bevCtx.fillStyle = "#DC0E4E";
+          drawGlyphSet(bevCtx, glyphs, fontSize, config, "fill");
+          bevCtx.globalCompositeOperation = "destination-out";
+          drawGlyphSet(bevCtx, glyphs, fontSize, config, "fill", -9 * scaleFactor, -8 * scaleFactor);
+          fbCtx.save();
+          fbCtx.globalCompositeOperation = "source-atop";
+          fbCtx.globalAlpha = 0.92;
+          fbCtx.drawImage(bevBuf, 0, 0);
+
+          const pat = fbCtx.createPattern(getFoilNoiseCanvas(), "repeat");
+          if (pat) {
+            fbCtx.globalAlpha = 0.25;
+            fbCtx.fillStyle = pat;
+            fbCtx.fillRect(0, 0, workW, workH);
+          }
+
+          const hiBuf = getPooledCanvas("typo-work-hi2", workW, workH);
+          const hiCtx = hiBuf.getContext("2d")!;
+          hiCtx.fillStyle = "#FFF5F7";
+          drawGlyphSet(hiCtx, glyphs, fontSize, config, "fill", 4 * scaleFactor, 4 * scaleFactor);
+          hiCtx.globalCompositeOperation = "destination-out";
+          drawGlyphSet(hiCtx, glyphs, fontSize, config, "fill", 12 * scaleFactor, 12 * scaleFactor);
+          fbCtx.globalAlpha = 0.85;
+          fbCtx.drawImage(hiBuf, 0, 0);
+          fbCtx.restore();
+        } else if (hStyle === "gloss-pills") {
+          // Crisp bright white inset curve highlights (inspo #1 SOSS, #2 SNOCK, #3 SPLASH, #20 DAMN!)
+          const hiBuf = getPooledCanvas("typo-work-hi", workW, workH);
+          const hiCtx = hiBuf.getContext("2d")!;
+          hiCtx.fillStyle = "#FFFFFF";
+          drawGlyphSet(hiCtx, glyphs, fontSize, config, "fill", -3.5 * scaleFactor, 3.5 * scaleFactor);
+          hiCtx.globalCompositeOperation = "destination-out";
+          drawGlyphSet(hiCtx, glyphs, fontSize, config, "fill", -10 * scaleFactor, 10 * scaleFactor);
+          fbCtx.save();
+          fbCtx.globalCompositeOperation = "source-atop";
+          fbCtx.globalAlpha = 0.9;
+          fbCtx.drawImage(hiBuf, 0, 0);
+          fbCtx.restore();
+        } else if (hStyle === "balloon-crease") {
+          // Iconic curved black cartoon-balloon inner crease lines (inspo #19 DAMN!)
+          const crBuf = getPooledCanvas("typo-work-hi", workW, workH);
+          const crCtx = crBuf.getContext("2d")!;
+          crCtx.fillStyle = "#090809";
+          drawGlyphSet(crCtx, glyphs, fontSize, config, "fill", -6 * scaleFactor, 6 * scaleFactor);
+          crCtx.globalCompositeOperation = "destination-out";
+          drawGlyphSet(crCtx, glyphs, fontSize, config, "fill", -14 * scaleFactor, 12 * scaleFactor);
+          // Inset cleanly from outer contour so black crease arcs float inside the cream face
+          const insetMask = getPooledCanvas("typo-work-hi2", workW, workH);
+          const imCtx = insetMask.getContext("2d")!;
+          imCtx.fillStyle = "#000000";
+          drawGlyphSet(imCtx, glyphs, fontSize, config, "fill");
+          imCtx.globalCompositeOperation = "destination-out";
+          imCtx.strokeStyle = "#000000";
+          imCtx.lineWidth = Math.max(7, 11 * scaleFactor);
+          drawGlyphSet(imCtx, glyphs, fontSize, config, "stroke");
+
+          crCtx.globalCompositeOperation = "destination-in";
+          crCtx.drawImage(insetMask, 0, 0);
+
+          fbCtx.save();
+          fbCtx.globalCompositeOperation = "source-atop";
+          fbCtx.globalAlpha = 1.0;
+          fbCtx.drawImage(crBuf, 0, 0);
+          fbCtx.restore();
+        }
+
+        artCtx.drawImage(faceBuf, 0, 0);
+      } else {
+        artCtx.fillStyle = createFillStyle(artCtx, config, bbox);
+        drawGlyphSet(artCtx, glyphs, fontSize, config, "fill");
+
+        if (config.innerHighlight) {
+          const hiCanvas = getPooledCanvas("typo-work-hi", workW, workH);
+          const hiCtx = hiCanvas.getContext("2d")!;
+
+          hiCtx.fillStyle = "#FFFFFF";
+          drawGlyphSet(hiCtx, glyphs, fontSize, config, "fill");
+          hiCtx.globalCompositeOperation = "destination-out";
+          drawGlyphSet(
+            hiCtx,
+            glyphs,
+            fontSize,
+            config,
+            "fill",
+            5 * scaleFactor,
+            7 * scaleFactor
+          );
+
+          artCtx.save();
+          artCtx.globalAlpha = 0.55;
+          artCtx.drawImage(hiCanvas, 0, 0);
+          artCtx.restore();
+        }
+      }
     }
+  }
+
+  // 7. True Circular Envelope Distortion for Globe (sphere) templates (#22, #23, #24)
+  if (isTrueSphere && config.material !== "ransom") {
+    const preSphere = getPooledCanvas("sphere-src-copy", workW, workH);
+    preSphere.getContext("2d")!.drawImage(artCanvas, 0, 0);
+    const sphereBox = applyCircularSphereWarp(
+      preSphere,
+      artCanvas,
+      workW,
+      workH,
+      width,
+      height,
+      config,
+      scaleFactor
+    );
+    if (sphereBox) bbox = sphereBox;
+  }
+
+  // Front ornaments (also duplicate soft offset if hardOffsetShadow is active, e.g. #11 SENSEI)
+  if (config.hardOffsetShadow && config.ornament !== "none") {
+    artCtx.save();
+    artCtx.translate(
+      config.hardOffsetShadow.dx * scaleFactor,
+      config.hardOffsetShadow.dy * scaleFactor
+    );
+    drawOrnamentLayer(
+      artCtx,
+      config.ornament,
+      config.hardOffsetShadow.color,
+      config.hardOffsetShadow.color,
+      bbox,
+      config.text,
+      "front"
+    );
+    artCtx.restore();
   }
 
   drawOrnamentLayer(
@@ -1155,6 +1538,11 @@ export function renderTypographyPass(
       const destX = belly.x + (belly.w - scaledW) / 2 + cardTextOffX;
       const destY = belly.y + (belly.h - scaledH) / 2 + cardTextOffY;
 
+      const cardMaxUp =
+        config.substrate === "vinyl-square" || config.bleedOverSubstrate
+          ? 2.1 * textScale
+          : 1.15 * textScale;
+
       blitFitted(
         compCtx,
         workArtCanvas,
@@ -1163,7 +1551,7 @@ export function renderTypographyPass(
         destY,
         scaledW,
         scaledH,
-        1.15 * textScale
+        cardMaxUp
       );
       writePackedFaceMask(
         artBounds,
@@ -1171,7 +1559,7 @@ export function renderTypographyPass(
         destY,
         scaledW,
         scaledH,
-        1.15 * textScale
+        cardMaxUp
       );
       textRect = {
         cx: (destX + scaledW / 2) / width,
@@ -1223,11 +1611,11 @@ export function renderTypographyPass(
 
     const dieCutPx = Math.round(config.dieCutWidth * scaleFactor);
 
-    if (config.substrate === "diecut" || config.substrate === "holo") {
+    if ((config.substrate === "diecut" || config.substrate === "holo") && dieCutPx > 0) {
       const contourQuality = interactiveScrub ? 0.42 : fastPreview ? 0.55 : 1;
       const contour = buildSmoothContourCanvas(
         workArtCanvas,
-        Math.max(10, dieCutPx),
+        dieCutPx,
         config.dieCutColor || "#FFFFFF",
         contourQuality
       );
@@ -1781,7 +2169,11 @@ export function renderInfiniteWorldPass(
       const scaledH = belly.h * textScale;
       const cx = belly.x - WORLD_REF_W / 2 + belly.w / 2 + textOffX;
       const cy = belly.y - WORLD_REF_H / 2 + belly.h / 2 + textOffY;
-      const fit = Math.min(1.15 * textScale, scaledW / tb.w, scaledH / tb.h);
+      const cardMaxUp =
+        config.substrate === "vinyl-square" || config.bleedOverSubstrate
+          ? 2.1 * textScale
+          : 1.15 * textScale;
+      const fit = Math.min(cardMaxUp, scaledW / tb.w, scaledH / tb.h);
       const drawW = tb.w * fit;
       const drawH = tb.h * fit;
 
@@ -1903,11 +2295,11 @@ export function renderInfiniteWorldPass(
     }
 
     const dieCutPx = Math.round(config.dieCutWidth * (WORLD_REF_W / 1000) * dprScale);
-    if (config.substrate === "diecut" || config.substrate === "holo") {
+    if ((config.substrate === "diecut" || config.substrate === "holo") && dieCutPx > 0) {
       const contourQuality = interactiveScrub ? 0.45 : 0.65;
       const contour = buildSmoothContourCanvas(
         artCanvas,
-        Math.max(8, dieCutPx),
+        dieCutPx,
         config.dieCutColor || "#FFFFFF",
         contourQuality
       );
