@@ -1,4 +1,5 @@
 import type { StampCategory, StickerStamp } from "@/presets/types";
+import { registerStampRenderer } from "./stampRegistry";
 
 export interface BuiltInStickerDef {
   id: string;
@@ -1415,6 +1416,8 @@ export function drawPlacedStamp(
   ctx.restore();
 }
 
+registerStampRenderer(drawPlacedStamp);
+
 const thumbCache = new Map<string, string>();
 
 /**
@@ -1436,3 +1439,5 @@ export function getBuiltInStickerThumb(def: BuiltInStickerDef): string {
   thumbCache.set(def.id, url);
   return url;
 }
+
+registerStampRenderer(drawPlacedStamp);

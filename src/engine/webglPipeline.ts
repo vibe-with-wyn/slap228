@@ -331,10 +331,9 @@ class SharedWebGLStickerEngine {
   private locations: Record<string, WebGLUniformLocation | null> = {};
   private failed = false;
 
-  // GPU texture identity cache: avoids re-uploading 11+ MB on Studio pointermove
-  private lastComposite: HTMLCanvasElement | null = null;
-  private lastFace: HTMLCanvasElement | null = null;
-  private lastSub: HTMLCanvasElement | null = null;
+  // GPU texture version cache: avoids re-uploading 11+ MB on Studio pointermove
+  // while still uploading fresh pixels when pooled canvases are rewritten.
+  private lastPassVersion = -1;
   private lastW = 0;
   private lastH = 0;
 
@@ -422,7 +421,8 @@ class SharedWebGLStickerEngine {
       width,
       height,
       lightX,
-      lightY
+      lightY,
+      pass.passVersion
     );
     return pass;
   }
@@ -440,7 +440,8 @@ class SharedWebGLStickerEngine {
     width: number,
     height: number,
     lightX = 0.2,
-    lightY = 0.25
+    lightY = 0.25,
+    passVersion?: number
   ) {
     if (target.width !== width) target.width = width;
     if (target.height !== height) target.height = height;
@@ -492,20 +493,17 @@ class SharedWebGLStickerEngine {
     };
 
     const samePass =
+      passVersion !== undefined &&
+      this.lastPassVersion === passVersion &&
       this.lastW === width &&
-      this.lastH === height &&
-      this.lastComposite === compositeCanvas &&
-      this.lastFace === faceMaskCanvas &&
-      this.lastSub === substrateMaskCanvas;
+      this.lastH === height;
 
     bindAndUpload(0, this.texComposite!, compositeCanvas, "uComposite", !samePass);
     bindAndUpload(1, this.texFaceMask!, faceMaskCanvas, "uFaceMask", !samePass);
     bindAndUpload(2, this.texSubMask!, substrateMaskCanvas, "uSubMask", !samePass);
 
     if (!samePass) {
-      this.lastComposite = compositeCanvas;
-      this.lastFace = faceMaskCanvas;
-      this.lastSub = substrateMaskCanvas;
+      this.lastPassVersion = passVersion ?? -1;
       this.lastW = width;
       this.lastH = height;
     }

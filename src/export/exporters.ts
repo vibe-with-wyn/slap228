@@ -1,6 +1,7 @@
 import type { SavedSlap, StickerConfig } from "@/presets/types";
 import { findOpaqueBounds } from "@/engine/typographyPass";
 import { sharedStickerEngine } from "@/engine/webglPipeline";
+import { ensureStampRendererLoaded } from "@/engine/stampRegistry";
 import { loadFontsForConfig } from "@/lib/fontLoader";
 
 function slugifyFilename(text: string): string {
@@ -63,11 +64,20 @@ export function renderHighResCanvas(
   return trimTransparentCanvas(canvas, 36);
 }
 
+async function ensureExportAssets(config: StickerConfig) {
+  const jobs: Promise<unknown>[] = [loadFontsForConfig(config)];
+  if (config.stamps && config.stamps.length > 0) {
+    jobs.push(ensureStampRendererLoaded());
+  }
+  await Promise.all(jobs);
+}
+
 export async function exportPng300Dpi(
   config: StickerConfig,
   lightX = 0.22,
   lightY = 0.25
 ) {
+  await ensureExportAssets(config);
   const canvas = renderHighResCanvas(config, 2200, 1460, lightX, lightY);
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/png")
@@ -88,6 +98,7 @@ export async function copyPngToClipboard(
   ) {
     return false;
   }
+  await ensureExportAssets(config);
   const canvas = renderHighResCanvas(config, 1600, 1080, lightX, lightY);
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/png")
@@ -102,6 +113,7 @@ export async function exportChatStickerWebP(
   lightX = 0.22,
   lightY = 0.25
 ) {
+  await ensureExportAssets(config);
   const trimmed = renderHighResCanvas(config, 1400, 960, lightX, lightY);
   const square = document.createElement("canvas");
   square.width = 512;
@@ -129,6 +141,7 @@ export async function exportCutReadySvg(
   lightX = 0.22,
   lightY = 0.25
 ) {
+  await ensureExportAssets(config);
   const trimmed = renderHighResCanvas(config, 1800, 1200, lightX, lightY);
   const pngDataUrl = trimmed.toDataURL("image/png");
   const w = trimmed.width;

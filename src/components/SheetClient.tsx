@@ -33,6 +33,7 @@ export function SheetClient() {
   const [showCutGuides, setShowCutGuides] = useState(true);
   const [openPanel, setOpenPanel] = useState<SheetPanel>(null);
   const [exporting, setExporting] = useState(false);
+  const [loadingPack, setLoadingPack] = useState(false);
 
   const effectiveCols = paper === "label228" ? 1 : columns;
   const effectiveRows = paper === "label228" ? 1 : rows;
@@ -47,28 +48,34 @@ export function SheetClient() {
   }, []);
 
   const handleLoadSamplePack = async () => {
-    const picks = [
-      STYLE_PRESETS[0],
-      STYLE_PRESETS[2],
-      STYLE_PRESETS[4],
-      STYLE_PRESETS[7],
-    ];
-    const configs = picks.map((p) => ({ p, cfg: presetToConfig(p) }));
-    await Promise.all(configs.map(({ cfg }) => loadFontsForConfig(cfg)));
+    if (loadingPack) return;
+    setLoadingPack(true);
+    try {
+      const picks = [
+        STYLE_PRESETS[0],
+        STYLE_PRESETS[2],
+        STYLE_PRESETS[4],
+        STYLE_PRESETS[7],
+      ];
+      const configs = picks.map((p) => ({ p, cfg: presetToConfig(p) }));
+      await Promise.all(configs.map(({ cfg }) => loadFontsForConfig(cfg)));
 
-    configs.forEach(({ p, cfg }, idx) => {
-      const dataUrl = renderThumbnailDataUrl(cfg);
-      addToTray({
-        id: `sample-${Date.now()}-${idx}`,
-        name: p.name,
-        presetId: p.id,
-        text: cfg.text,
-        config: cfg,
-        dataUrl,
-        createdAt: Date.now() + idx,
+      configs.forEach(({ p, cfg }, idx) => {
+        const dataUrl = renderThumbnailDataUrl(cfg);
+        addToTray({
+          id: `sample-${Date.now()}-${idx}`,
+          name: p.name,
+          presetId: p.id,
+          text: cfg.text,
+          config: cfg,
+          dataUrl,
+          createdAt: Date.now() + idx,
+        });
       });
-    });
-    pushToast("Loaded 4 starter slaps");
+      pushToast("Loaded 4 starter slaps");
+    } finally {
+      setLoadingPack(false);
+    }
   };
 
   const handleExportPdf = async () => {
@@ -128,14 +135,15 @@ export function SheetClient() {
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
+                disabled={loadingPack}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleLoadSamplePack();
                 }}
-                className="press-btn inline-flex h-10 items-center gap-2 rounded-[8px] bg-pink-228 hover:bg-pink-vivid px-4 text-[13px] font-semibold text-white"
+                className="press-btn inline-flex h-10 items-center gap-2 rounded-[8px] bg-pink-228 hover:bg-pink-vivid px-4 text-[13px] font-semibold text-white disabled:opacity-65"
               >
                 <GuidanceIcon name="more-add-plus" size={15} />
-                <span>Load Starter Pack</span>
+                <span>{loadingPack ? "Loading pack..." : "Load Starter Pack"}</span>
               </button>
               <Link
                 href="/"

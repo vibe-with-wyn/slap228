@@ -13,6 +13,7 @@ import {
 } from "@/engine/typographyPass";
 import { needsShaderPass, sharedStickerEngine } from "@/engine/webglPipeline";
 import { loadFontsForConfig } from "@/lib/fontLoader";
+import { ensureStampRendererLoaded } from "@/engine/stampRegistry";
 import { preloadUploadedStampImage } from "@/engine/stickerLibrary";
 import { GuidanceIcon } from "./GuidanceIcon";
 
@@ -49,6 +50,8 @@ const BACKDROP_CLASS: Record<BackdropType, string> = {
 
 const STAGE_W = 1200;
 const STAGE_H = 800;
+const INTERACTIVE_W = 720;
+const INTERACTIVE_H = 480;
 
 type DragMode = "move" | "scale" | "rotate" | "pan";
 
@@ -98,6 +101,10 @@ export function StudioCanvas({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
+  const [stageReady, setStageReady] = useState(false);
+  const [loadingHint, setLoadingHint] = useState<string | null>(null);
+  const passDimsRef = useRef<{ w: number; h: number }>({ w: STAGE_W, h: STAGE_H });
+  const settleTimerRef = useRef<number | null>(null);
 
   const [stampRects, setStampRects] = useState<
     Record<string, ProjectedStampRect>
@@ -108,13 +115,32 @@ export function StudioCanvas({
   useEffect(() => {
     configRef.current = config;
     let cancelled = false;
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
 
-    const runRender = () => {
+    const isDraggingLayer =
+      dragRef.current !== null && dragRef.current.mode !== "pan";
+
+    // Only surface the corner loading badge if fonts/images take >140ms (zero flicker on cached hits)
+    const loadingTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        setLoadingHint(
+          config.stamps?.some((s) => s.kind === "upload")
+            ? "Preparing artwork..."
+            : "Loading font..."
+        );
+      }
+    }, 140);
+
+    const runRender = (w: number, h: number) => {
       if (cancelled || !canvasRef.current) return;
-      const pass = renderTypographyPass(config, STAGE_W, STAGE_H, {
+      const pass = renderTypographyPass(config, w, h, {
         fastPreview: true,
       });
       passRef.current = pass;
+      passDimsRef.current = { w, h };
       setStampRects(pass.stampRects);
       setTextRect(pass.textRect);
       sharedStickerEngine.shadePassToCanvas(
@@ -123,23 +149,47 @@ export function StudioCanvas({
         pass.faceMaskCanvas,
         pass.substrateMaskCanvas,
         config,
-        STAGE_W,
-        STAGE_H,
+        w,
+        h,
         lightRef.current.x,
-        lightRef.current.y
+        lightRef.current.y,
+        pass.passVersion
       );
+      setStageReady(true);
+      setLoadingHint(null);
     };
 
-    const uploadPromises = (config.stamps ?? [])
-      .filter((s) => s.kind === "upload" && s.customSrc)
-      .map((s) => preloadUploadedStampImage(s.customSrc!).catch(() => null));
+    const stampJobs: Promise<unknown>[] = [];
+    if (config.stamps && config.stamps.length > 0) {
+      stampJobs.push(ensureStampRendererLoaded());
+      for (const s of config.stamps) {
+        if (s.kind === "upload" && s.customSrc) {
+          stampJobs.push(preloadUploadedStampImage(s.customSrc).catch(() => null));
+        }
+      }
+    }
 
-    Promise.all([loadFontsForConfig(config), ...uploadPromises]).finally(() => {
-      if (!cancelled) requestAnimationFrame(runRender);
+    Promise.all([loadFontsForConfig(config), ...stampJobs]).finally(() => {
+      window.clearTimeout(loadingTimer);
+      if (cancelled) return;
+      if (isDraggingLayer) {
+        // Fast 720x480 render during live drag/scale/rotate, snapping to full 1200x800 on settle
+        requestAnimationFrame(() => runRender(INTERACTIVE_W, INTERACTIVE_H));
+        settleTimerRef.current = window.setTimeout(() => {
+          if (!cancelled) requestAnimationFrame(() => runRender(STAGE_W, STAGE_H));
+        }, 110);
+      } else {
+        requestAnimationFrame(() => runRender(STAGE_W, STAGE_H));
+      }
     });
 
     return () => {
       cancelled = true;
+      window.clearTimeout(loadingTimer);
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+      }
     };
   }, [config, lightRef]);
 
@@ -270,16 +320,18 @@ export function StudioCanvas({
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
       if (!passRef.current || !canvasRef.current) return;
+      const { w, h } = passDimsRef.current;
       sharedStickerEngine.shadePassToCanvas(
         canvasRef.current,
         passRef.current.compositeCanvas,
         passRef.current.faceMaskCanvas,
         passRef.current.substrateMaskCanvas,
         configRef.current,
-        STAGE_W,
-        STAGE_H,
+        w,
+        h,
         lightRef.current.x,
-        lightRef.current.y
+        lightRef.current.y,
+        passRef.current.passVersion
       );
     });
   };
@@ -423,26 +475,43 @@ export function StudioCanvas({
         isPanning ? "cursor-grabbing" : "cursor-default"
       } ${sidebarOpen ? "xl:pl-[316px]" : ""} ${BACKDROP_CLASS[backdrop]}`}
     >
-      {/* Free Draw.io Pannable + Zoomable Artboard */}
+      {/* Free Draw.io Pannable + Zoomable Exact 3:2 Artboard (zero letterbox drift) */}
       <div
         style={{
+          width: sidebarOpen
+            ? "min(90vw, 920px, calc(70vh * 1.5), calc(100vw - 356px))"
+            : "min(90vw, 920px, calc(70vh * 1.5))",
+          aspectRatio: "3 / 2",
           transform: `translate3d(${pan.x}px, ${pan.y + dockOffsetY}px, 0) scale(${
             zoom * dockScale
           })`,
         }}
-        className={`relative z-10 aspect-[3/2] w-full max-w-[90vw] lg:max-w-[920px] max-h-[70vh] flex items-center justify-center will-change-transform ${
+        className={`relative z-10 shrink-0 flex items-center justify-center will-change-transform ${
           isPanning ? "" : "transition-transform duration-150 ease-out"
         }`}
       >
         <canvas
           ref={canvasRef}
-          className={`h-full w-full object-contain rounded-[10px] ${
+          className={`block h-full w-full rounded-[10px] transition-opacity duration-200 ${
+            stageReady ? "opacity-100" : "opacity-0"
+          } ${
             dragOver
               ? "ring-2 ring-pink-vivid/75 ring-offset-2 ring-offset-spray-stage"
               : ""
           }`}
           aria-label={`Sticker canvas: ${config.text || "Blank canvas"}`}
         />
+
+        {/* Subtle non-blocking initial skeleton while Studio's first font/canvas mounts */}
+        {!stageReady && !isEmptyCanvas ? (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="h-44 w-72 sm:h-52 sm:w-96 rounded-[14px] border border-white/10 bg-white/[0.03] animate-pulse flex items-center justify-center">
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ash-dark">
+                {loadingHint ?? "Pressing canvas..."}
+              </span>
+            </div>
+          </div>
+        ) : null}
 
         {/* Blank Canvas Empty State Guide (when user starts with empty canvas) */}
         {isEmptyCanvas ? (
@@ -669,6 +738,18 @@ export function StudioCanvas({
           );
         })}
       </div>
+
+      {/* Subtle non-blocking loading indicator during async font / upload decode */}
+      {loadingHint && stageReady ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="anim-fade pointer-events-none fixed bottom-22 right-4 z-30 flex items-center gap-2 rounded-[8px] spray-dock px-3 py-1.5 font-mono text-[11px] text-wall"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-pink-vivid animate-pulse" />
+          <span>{loadingHint}</span>
+        </div>
+      ) : null}
 
       {/* Draw.io Bottom-Right Zoom & Pan Reset Bar */}
       <div

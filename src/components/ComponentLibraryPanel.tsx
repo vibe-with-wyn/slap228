@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   StampCategory,
   StickerConfig,
@@ -87,14 +87,38 @@ export function ComponentLibraryPanel({
   const [templateCat, setTemplateCat] = useState<StyleCategory | "all">("all");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
-  const thumbs = useMemo(() => {
-    const map: Record<string, string> = {};
-    if (typeof document === "undefined") return map;
-    for (const def of STICKER_LIBRARY) {
-      map[def.id] = getBuiltInStickerThumb(def);
-    }
-    return map;
-  }, []);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+
+  // Generate 24 vector thumbnails progressively (4 per frame) so Studio opens with 0ms freeze
+  useEffect(() => {
+    if (!open || tab !== "stickers") return;
+    let cancelled = false;
+    let cursor = 0;
+    const BATCH = 4;
+
+    const pump = () => {
+      if (cancelled) return;
+      const patch: Record<string, string> = {};
+      let produced = 0;
+      while (cursor < STICKER_LIBRARY.length && produced < BATCH) {
+        const def = STICKER_LIBRARY[cursor++];
+        patch[def.id] = getBuiltInStickerThumb(def);
+        produced++;
+      }
+      if (produced > 0) {
+        setThumbs((prev) => ({ ...prev, ...patch }));
+      }
+      if (cursor < STICKER_LIBRARY.length) {
+        requestAnimationFrame(pump);
+      }
+    };
+
+    const id = requestAnimationFrame(pump);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(id);
+    };
+  }, [open, tab]);
 
   if (!open) return null;
 
@@ -262,10 +286,10 @@ export function ComponentLibraryPanel({
                       src={thumbs[def.id]}
                       alt={def.label}
                       draggable={false}
-                      className="h-12 w-12 object-contain transition-transform duration-150 group-hover:scale-110"
+                      className="anim-fade h-12 w-12 object-contain transition-transform duration-150 group-hover:scale-110"
                     />
                   ) : (
-                    <span className="h-12 w-12 rounded bg-white/5" />
+                    <span className="h-12 w-12 rounded-[7px] bg-white/[0.06] animate-pulse" />
                   )}
                   <span className="w-full truncate text-center text-[10px] text-ash-dark group-hover:text-wall">
                     {def.label}

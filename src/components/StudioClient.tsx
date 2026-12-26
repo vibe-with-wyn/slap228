@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type {
@@ -39,12 +40,38 @@ import {
 } from "@/engine/stickerLibrary";
 import { MAIN_TEXT_LAYER_ID, StudioCanvas } from "./StudioCanvas";
 import { CustomColorPicker } from "./CustomColorPicker";
-import {
-  ComponentLibraryPanel,
-  type UploadedComponentItem,
-} from "./ComponentLibraryPanel";
-import { ExportDialog } from "./ExportDialog";
+import type { UploadedComponentItem } from "./ComponentLibraryPanel";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
+
+const ComponentLibraryPanel = dynamic(
+  () =>
+    import("./ComponentLibraryPanel").then((m) => m.ComponentLibraryPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <aside
+        aria-label="Loading components"
+        className="fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-22 z-30 flex w-[286px] sm:w-[298px] flex-col gap-3 rounded-[14px] spray-dock p-3.5"
+      >
+        <div className="h-5 w-28 rounded bg-white/10 animate-pulse" />
+        <div className="h-8 w-full rounded-[7px] bg-white/[0.06] animate-pulse" />
+        <div className="grid grid-cols-3 gap-1.5 pt-2">
+          {Array.from({ length: 9 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-20 rounded-[9px] bg-white/[0.05] animate-pulse"
+            />
+          ))}
+        </div>
+      </aside>
+    ),
+  }
+);
+
+const ExportDialog = dynamic(
+  () => import("./ExportDialog").then((m) => m.ExportDialog),
+  { ssr: false }
+);
 import {
   ensureFontStylesheet,
   getCustomFonts,
@@ -272,6 +299,7 @@ export function StudioClient({ preset }: StudioClientProps) {
     () => getFontEntry(preset.config.fontFamily)?.vibe ?? "graffiti"
   );
   const [fontSearch, setFontSearch] = useState("");
+  const [loadingFonts, setLoadingFonts] = useState(false);
   const [customFontList, setCustomFontList] = useState<CuratedFont[]>(() =>
     getCustomFonts()
   );
@@ -650,10 +678,15 @@ export function StudioClient({ preset }: StudioClientProps) {
     runViewTransition(() => router.push(href));
   };
 
+  const triggerCategoryFontLoad = (cat: FontCategory) => {
+    setLoadingFonts(true);
+    void loadFontCategory(cat).finally(() => setLoadingFonts(false));
+  };
+
   const togglePanel = (panel: Exclude<DockPanel, null>) => {
     setPresetMenuOpen(false);
     if (panel === "text" && fontTab !== "custom") {
-      void loadFontCategory(fontTab);
+      triggerCategoryFontLoad(fontTab);
     }
     setOpenPanel((cur) => (cur === panel ? null : panel));
   };
@@ -662,7 +695,7 @@ export function StudioClient({ preset }: StudioClientProps) {
     setFontTab(tab);
     setFontSearch("");
     if (tab !== "custom") {
-      void loadFontCategory(tab);
+      triggerCategoryFontLoad(tab);
     }
   };
 
@@ -996,29 +1029,31 @@ export function StudioClient({ preset }: StudioClientProps) {
         }}
       />
 
-      {/* Draw.io-Style Component Library Sidebar (Stickers, Styles, Uploads, Layers) */}
-      <ComponentLibraryPanel
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        config={config}
-        selectedLayerId={selectedLayerId}
-        onSelectLayer={setSelectedLayerId}
-        onAddBuiltInStamp={(def) => addBuiltInStamp(def)}
-        onAddTextStamp={addTextStamp}
-        onAddUploadedStamp={(item) => addUploadedStamp(item)}
-        onUpdateStamp={handleUpdateStamp}
-        onMoveStampOrder={handleMoveStampOrder}
-        onDuplicateStamp={handleDuplicateStamp}
-        onDeleteStamp={handleDeleteStamp}
-        onUpdateMainText={(patch) => updateConfig(patch)}
-        onApplyTemplate={handleApplyTemplate}
-        onResetBlank={handleResetBlank}
-        uploads={uploadedComponents}
-        onUploadFiles={(files) => handleUploadComponentFiles(files, false)}
-        onRemoveUpload={(id) =>
-          setUploadedComponents((prev) => prev.filter((u) => u.id !== id))
-        }
-      />
+      {/* Draw.io-Style Component Library Sidebar (lazy chunk, only loaded when open) */}
+      {sidebarOpen ? (
+        <ComponentLibraryPanel
+          open={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          config={config}
+          selectedLayerId={selectedLayerId}
+          onSelectLayer={setSelectedLayerId}
+          onAddBuiltInStamp={(def) => addBuiltInStamp(def)}
+          onAddTextStamp={addTextStamp}
+          onAddUploadedStamp={(item) => addUploadedStamp(item)}
+          onUpdateStamp={handleUpdateStamp}
+          onMoveStampOrder={handleMoveStampOrder}
+          onDuplicateStamp={handleDuplicateStamp}
+          onDeleteStamp={handleDeleteStamp}
+          onUpdateMainText={(patch) => updateConfig(patch)}
+          onApplyTemplate={handleApplyTemplate}
+          onResetBlank={handleResetBlank}
+          uploads={uploadedComponents}
+          onUploadFiles={(files) => handleUploadComponentFiles(files, false)}
+          onRemoveUpload={(id) =>
+            setUploadedComponents((prev) => prev.filter((u) => u.id !== id))
+          }
+        />
+      ) : null}
 
       {/* Floating Top-Left: Back + Components Toggle + Visual Preset Switcher */}
       <div
@@ -1232,6 +1267,12 @@ export function StudioClient({ preset }: StudioClientProps) {
                         <span className="font-mono text-[10px] text-ash-dark/70">
                           {CURATED_FONTS.length + customFontList.length}
                         </span>
+                        {loadingFonts ? (
+                          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-pink-vivid">
+                            <span className="h-1.5 w-1.5 rounded-full bg-pink-vivid animate-pulse" />
+                            Loading...
+                          </span>
+                        ) : null}
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -1781,13 +1822,15 @@ export function StudioClient({ preset }: StudioClientProps) {
         </nav>
       </div>
 
-      <ExportDialog
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-        config={config}
-        lightRef={lightRef}
-        onSaveToTray={handleSaveToTray}
-      />
+      {exportOpen ? (
+        <ExportDialog
+          open={exportOpen}
+          onClose={() => setExportOpen(false)}
+          config={config}
+          lightRef={lightRef}
+          onSaveToTray={handleSaveToTray}
+        />
+      ) : null}
     </div>
   );
 }

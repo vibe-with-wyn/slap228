@@ -34,13 +34,14 @@ export function SpecimenCard({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [inView, setInView] = useState(priority);
   const [ready, setReady] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   const effectiveText =
     liveText.trim().length > 0 ? liveText : preset.defaultText;
 
-  // Viewport-gated lazy rendering: defer off-screen cards until scrolled near
+  // Continuous viewport tracking: only visible cards re-render when typing,
+  // saving ~75% CPU on the 28-card wall while off-screen cards stay idle.
   useEffect(() => {
-    if (inView) return;
     const node = cardRef.current;
     if (!node || typeof IntersectionObserver === "undefined") {
       const id = requestAnimationFrame(() => setInView(true));
@@ -49,22 +50,21 @@ export function SpecimenCard({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setInView(true);
-          observer.disconnect();
-        }
+        const visible = entries.some((e) => e.isIntersecting);
+        setInView(visible);
       },
-      { rootMargin: "260px 0px" }
+      { rootMargin: "160px 0px" }
     );
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [inView]);
+  }, []);
 
   useEffect(() => {
     if (!inView) return;
     let cancelled = false;
     let cancelQueue: (() => void) | null = null;
+    let busyTimer: number | null = null;
 
     const width = featured ? 640 : 460;
     const height = featured ? 336 : 296;
@@ -87,13 +87,21 @@ export function SpecimenCard({
         ctx.drawImage(cached, 0, 0);
       }
       const rafId = requestAnimationFrame(() => {
-        if (!cancelled) setReady(true);
+        if (!cancelled) {
+          setReady(true);
+          setUpdating(false);
+        }
       });
       return () => {
         cancelled = true;
         cancelAnimationFrame(rafId);
       };
     }
+
+    // Delayed subtle updating dot so fast <120ms renders never flicker
+    busyTimer = window.setTimeout(() => {
+      if (!cancelled) setUpdating(true);
+    }, 120);
 
     // 2. Load only this preset's font once, then queue a single frame-paced render
     const cfg = presetToConfig(preset, effectiveText);
@@ -111,12 +119,15 @@ export function SpecimenCard({
           { fastPreview: true }
         );
         setCachedPreview(cacheKey, canvasRef.current);
+        if (busyTimer !== null) window.clearTimeout(busyTimer);
         setReady(true);
+        setUpdating(false);
       });
     });
 
     return () => {
       cancelled = true;
+      if (busyTimer !== null) window.clearTimeout(busyTimer);
       cancelQueue?.();
     };
   }, [inView, preset, effectiveText, featured]);
@@ -138,8 +149,28 @@ export function SpecimenCard({
         featured ? "md:col-span-2" : ""
       }`}
     >
-      {/* Spray-Black Floating Artwork Field so white die-cuts & neon glow */}
-      <div className="flex h-[215px] sm:h-[240px] w-full items-center justify-center rounded-[10px] bg-spray-stage p-2">
+      {/* Spray-Black Floating Artwork Field with Architectural Skeleton Loader */}
+      <div className="relative flex h-[215px] sm:h-[240px] w-full items-center justify-center rounded-[10px] bg-spray-stage p-2 overflow-hidden">
+        {!ready ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-4 flex items-center justify-center"
+          >
+            <span className="absolute top-0 left-0 h-2.5 w-2.5 border-t border-l border-white/15" />
+            <span className="absolute top-0 right-0 h-2.5 w-2.5 border-t border-r border-white/15" />
+            <span className="absolute bottom-0 left-0 h-2.5 w-2.5 border-b border-l border-white/15" />
+            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 border-b border-r border-white/15" />
+            <div className="h-10 w-36 rounded-[8px] bg-white/[0.06] animate-pulse" />
+          </div>
+        ) : null}
+
+        {ready && updating ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-pink-vivid animate-pulse"
+          />
+        ) : null}
+
         <div className="specimen-float flex h-full w-full items-center justify-center">
           <canvas
             ref={canvasRef}

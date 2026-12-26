@@ -1,12 +1,14 @@
 import type { StickerConfig } from "@/presets/types";
 import { drawOrnamentLayer, type BBox } from "./ornaments";
-import { drawPlacedStamp } from "./stickerLibrary";
+import { drawRegisteredStamp } from "./stampRegistry";
 import {
   buildSmoothContourCanvas,
   drawCardSubstrate,
   getPooledCanvas,
   isCardSubstrate,
 } from "./substrates";
+
+let globalPassSeq = 0;
 
 export interface ProjectedStampRect {
   /** Normalized center X (0..1 of output width) */
@@ -39,6 +41,8 @@ export interface TypographyPassResult {
   textRect: ProjectedStampRect | null;
   /** Exact projected screen rect per placed StickerStamp id for interactive selection */
   stampRects: Record<string, ProjectedStampRect>;
+  /** Monotonic version id so pooled canvases always trigger fresh WebGL2 uploads */
+  passVersion: number;
 }
 
 interface PixelBounds {
@@ -572,7 +576,7 @@ export function renderTypographyPass(
   if (!isCard && stamps.length > 0) {
     for (const stamp of stamps) {
       if (stamp.layer === "back") {
-        drawPlacedStamp(artCtx, stamp, workW * 0.5, workH * 0.5, width, height);
+        drawRegisteredStamp(artCtx, stamp, workW * 0.5, workH * 0.5, width, height);
       }
     }
   }
@@ -673,7 +677,7 @@ export function renderTypographyPass(
   if (!isCard && stamps.length > 0) {
     for (const stamp of stamps) {
       if (stamp.layer === "front") {
-        drawPlacedStamp(artCtx, stamp, workW * 0.5, workH * 0.5, width, height);
+        drawRegisteredStamp(artCtx, stamp, workW * 0.5, workH * 0.5, width, height);
       }
     }
   }
@@ -686,20 +690,40 @@ export function renderTypographyPass(
     faceCtx.restore();
   }
 
-  // Final output canvases at exact target dimensions
-  const compositeCanvas = document.createElement("canvas");
-  compositeCanvas.width = width;
-  compositeCanvas.height = height;
+  // Reuse pooled output canvases in fastPreview mode (0 bytes GC churn per frame);
+  // exports (fastPreview=false) keep dedicated unshared canvases.
+  const compositeCanvas = fastPreview
+    ? getPooledCanvas("typo-out-comp", width, height)
+    : (() => {
+        const c = document.createElement("canvas");
+        c.width = width;
+        c.height = height;
+        return c;
+      })();
   const compCtx = compositeCanvas.getContext("2d")!;
 
-  const faceMaskCanvas = document.createElement("canvas");
-  faceMaskCanvas.width = bevelActive ? width : 1;
-  faceMaskCanvas.height = bevelActive ? height : 1;
+  const faceW = bevelActive ? width : 1;
+  const faceH = bevelActive ? height : 1;
+  const faceMaskCanvas = fastPreview
+    ? getPooledCanvas("typo-out-face", faceW, faceH)
+    : (() => {
+        const c = document.createElement("canvas");
+        c.width = faceW;
+        c.height = faceH;
+        return c;
+      })();
 
-  const substrateMaskCanvas = document.createElement("canvas");
   const needSubMask = config.substrate === "holo";
-  substrateMaskCanvas.width = needSubMask ? width : 1;
-  substrateMaskCanvas.height = needSubMask ? height : 1;
+  const subW = needSubMask ? width : 1;
+  const subH = needSubMask ? height : 1;
+  const substrateMaskCanvas = fastPreview
+    ? getPooledCanvas("typo-out-sub", subW, subH)
+    : (() => {
+        const c = document.createElement("canvas");
+        c.width = subW;
+        c.height = subH;
+        return c;
+      })();
 
   /**
    * Packs crisp face alpha into RED and pre-smoothed 3D bevel height into GREEN
@@ -749,7 +773,7 @@ export function renderTypographyPass(
 
     for (const stamp of stamps) {
       if (stamp.layer === "back") {
-        drawPlacedStamp(compCtx, stamp, width * 0.5, height * 0.5, width, height);
+        drawRegisteredStamp(compCtx, stamp, width * 0.5, height * 0.5, width, height);
       }
     }
 
@@ -791,7 +815,7 @@ export function renderTypographyPass(
 
     for (const stamp of stamps) {
       if (stamp.layer === "front") {
-        drawPlacedStamp(compCtx, stamp, width * 0.5, height * 0.5, width, height);
+        drawRegisteredStamp(compCtx, stamp, width * 0.5, height * 0.5, width, height);
       }
       stampRects[stamp.id] = {
         cx: 0.5 + stamp.x,
@@ -900,5 +924,6 @@ export function renderTypographyPass(
     bbox,
     textRect,
     stampRects,
+    passVersion: ++globalPassSeq,
   };
 }

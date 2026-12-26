@@ -53,7 +53,7 @@ interface QueuedTask {
 
 const renderQueue: QueuedTask[] = [];
 let rafScheduled = false;
-const CARDS_PER_FRAME = 2;
+const CARDS_PER_FRAME = 1;
 
 function flushRenderQueue() {
   rafScheduled = false;
