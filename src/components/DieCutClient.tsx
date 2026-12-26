@@ -101,7 +101,7 @@ export function DieCutClient() {
 
   const loadFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
-      pushToast("Wrong file type", "Use a PNG, WebP, or SVG.");
+      pushToast("Nice try, wrong file", "Feed it a PNG, WebP, or SVG.");
       return;
     }
     const url = URL.createObjectURL(file);
@@ -157,12 +157,12 @@ export function DieCutClient() {
     a.download = `slap228-diecut-${fileName.replace(/\.[^.]+$/, "") || "graphic"}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1200);
-    pushToast("Saved PNG");
+    pushToast("PNG bagged. Make the buff squad work.");
   };
 
   const copyPng = async () => {
     if (!image || !navigator.clipboard || typeof ClipboardItem === "undefined") {
-      pushToast("Clipboard blocked", "Grab the PNG download instead.");
+      pushToast("Clipboard gatekept it", "Hit Export PNG and move on.");
       return;
     }
     const out = document.createElement("canvas");
@@ -180,7 +180,7 @@ export function DieCutClient() {
     );
     if (!blob) return;
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-    pushToast("Copied PNG");
+    pushToast("Copied. Go paste it everywhere.");
   };
 
   const saveToTray = () => {
@@ -204,7 +204,7 @@ export function DieCutClient() {
       dataUrl: out.toDataURL("image/png"),
       createdAt: Date.now(),
     });
-    pushToast("Stashed in tray");
+    pushToast("Stashed in your tray for the print run.");
   };
 
   return (
@@ -304,9 +304,10 @@ export function DieCutClient() {
             />
           </div>
 
-          <p className="mt-3 max-w-[40ch] text-[14px] leading-relaxed text-ash">
-            Drop your own PNG, WebP, or SVG. Wrap it in a thick vinyl cutline,
-            holo foil, or a 228 postal slap.
+          <p className="mt-3 max-w-[42ch] text-[14px] leading-relaxed text-ash">
+            Toss your PNG, WebP, or SVG in here before some paid app charges you
+            monthly to draw a white outline around it. Wrap it in thick vinyl,
+            holo foil, or a 228 postal slap and take it home.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-6">
@@ -319,7 +320,7 @@ export function DieCutClient() {
               className="press-btn inline-flex h-10 items-center gap-2 rounded-[8px] bg-pink-228 hover:bg-pink-vivid px-5 text-[13px] font-semibold text-white"
             >
               <GuidanceIcon name="image" size={16} />
-              <span>Pick Artwork</span>
+              <span>Drop Your Art</span>
             </button>
             <span className="font-mono text-[11px] text-ash">
               PNG / WebP / SVG

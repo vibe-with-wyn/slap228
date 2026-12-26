@@ -109,7 +109,7 @@ export function HomeClient() {
               value={previewText}
               onChange={(e) => setPreviewText(e.target.value)}
               maxLength={24}
-              placeholder="type your tag..."
+              placeholder="type something worth slapping..."
               className="w-full bg-transparent py-2 font-display lowercase text-[40px] sm:text-[56px] lg:text-[68px] leading-[1.12] tracking-[0.015em] text-spray placeholder:text-ash/45 focus:outline-none focus-visible:outline-none"
             />
 
@@ -190,9 +190,9 @@ export function HomeClient() {
               className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-mortar-line pt-5"
             >
               <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ash">
-                Showing {String(rangeStart).padStart(2, "0")}-
+                Cuts {String(rangeStart).padStart(2, "0")}-
                 {String(rangeEnd).padStart(2, "0")} of {filteredPresets.length}{" "}
-                styles
+                / pick one or keep scrolling
               </p>
 
               <div className="flex items-center gap-1.5">

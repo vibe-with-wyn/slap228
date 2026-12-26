@@ -220,7 +220,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search stickers, styles..."
+          placeholder="Dig through stickers & styles..."
           className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/45 focus:border-pink-vivid focus:outline-none"
         />
 
@@ -301,7 +301,8 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
             </div>
 
             <p className="font-mono text-[10px] text-ash-dark/70">
-              Click or drag onto canvas. Scroll to zoom, drag stage to pan.
+              Click or drag onto the board. Scroll zooms, dragging the background
+              pans.
             </p>
 
             <div className="grid grid-cols-3 gap-1.5">
@@ -369,7 +370,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                     Blank Canvas
                   </div>
                   <div className="font-mono text-[9px] text-ash-dark">
-                    Clear everything and build from scratch
+                    Nuke the board and start from zero
                   </div>
                 </div>
                 <GuidanceIcon name="more-add-plus" size={13} className="text-pink-vivid" />
@@ -454,10 +455,10 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
             >
               <GuidanceIcon name="up-arrow" size={18} className="text-pink-vivid" />
               <span className="text-[12px] font-medium text-wall">
-                Upload sticker graphic
+                Bring your own art
               </span>
               <span className="font-mono text-[10px] text-ash-dark">
-                PNG, WebP, SVG (stays local)
+                PNG, WebP, or SVG. Never leaves your browser.
               </span>
             </button>
 
@@ -505,7 +506,9 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
               </div>
             ) : (
               <p className="text-center font-mono text-[10px] text-ash-dark/65">
-                Drop in characters, logos, or transparent PNGs to freely edit on canvas.
+                Drop characters, bootleg logos, or transparent PNGs here. We
+                don&apos;t upload them anywhere because we don&apos;t care to host
+                your files.
               </p>
             )}
           </div>
@@ -535,8 +538,8 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                     </div>
                     <div className="font-mono text-[9px] text-ash-dark">
                       {isTemplateMode
-                        ? "Template Text (dbl-click to edit)"
-                        : "Main Text (drag on stage)"}
+                        ? "Template text (locked base, dbl-click)"
+                        : "Main text (drag anywhere)"}
                     </div>
                   </div>
                 </div>
@@ -563,7 +566,8 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
 
             {stamps.length === 0 && config.text.trim().length === 0 ? (
               <p className="py-6 text-center font-mono text-[10px] text-ash-dark/70">
-                Canvas is empty. Add text, stickers, or upload art to begin.
+                Dead empty. Drop a sticker, upload art, or add text so this board
+                earns its keep.
               </p>
             ) : (
               stamps.map((stamp, idx) => {
@@ -815,7 +819,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                     label: e.target.value || "Text",
                   })
                 }
-                placeholder="Type text..."
+                placeholder="Write your line..."
                 className="h-7 w-full rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
               />
               <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-0.5">

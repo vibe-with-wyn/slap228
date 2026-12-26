@@ -663,7 +663,7 @@ export const StudioCanvas = memo(function StudioCanvas({
       scheduleRender();
     } else {
       loadingTimer = window.setTimeout(() => {
-        if (!cancelled) setLoadingHint("Loading font...");
+        if (!cancelled) setLoadingHint("Pulling font...");
       }, 140);
       loadFontsForConfig(config).finally(() => {
         if (loadingTimer !== null) window.clearTimeout(loadingTimer);
@@ -1243,8 +1243,8 @@ export const StudioCanvas = memo(function StudioCanvas({
             }}
             title={
               config.substrate === "daisy-ring"
-                ? "Double-click to edit curved ring text · Right-click for menu"
-                : "Template base (locked) · Double-click text to edit"
+                ? "Double-click to rewrite the ring. Right-click for controls."
+                : "Template base stays put. Double-click the text to make it yours."
             }
             className="absolute z-[12] cursor-default rounded-[12px]"
           />
@@ -1339,7 +1339,7 @@ export const StudioCanvas = memo(function StudioCanvas({
           }
           title={
             textWorldBox
-              ? "Drag to move · Double-click to edit text · Right-click for menu"
+              ? "Drag it. Double-click to rewrite. Right-click for controls."
               : undefined
           }
           className={`absolute z-[20] rounded-[6px] transition-[border-color] will-change-transform ${
@@ -1433,7 +1433,7 @@ export const StudioCanvas = memo(function StudioCanvas({
           <div className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
             <div className="h-44 w-72 sm:h-52 sm:w-96 rounded-[14px] border border-white/10 bg-white/[0.03] animate-pulse flex items-center justify-center">
               <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ash-dark">
-                {loadingHint ?? "Pressing canvas..."}
+                {loadingHint ?? "Shaking the can..."}
               </span>
             </div>
           </div>
@@ -1456,7 +1456,8 @@ export const StudioCanvas = memo(function StudioCanvas({
                 blank canvas
               </p>
               <p className="mt-2 font-mono text-[11px] text-ash-dark">
-                Drop stickers, upload PNG/SVG art, or add text layers anywhere.
+                Empty wall. Toss stickers on it, upload your own PNG, or throw
+                down text. Nobody&apos;s doing it for you.
               </p>
 
               <input
@@ -1588,15 +1589,15 @@ export const StudioCanvas = memo(function StudioCanvas({
                 commitInlineEdit();
               }
             }}
-            placeholder="Type your tag..."
+            placeholder="Type something decent..."
             className="w-full resize-none rounded-[7px] border border-hairline-dark bg-spray px-2.5 py-2 font-mono text-[13px] text-wall placeholder:text-ash-dark/45 focus:border-pink-vivid focus:outline-none"
           />
 
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className="font-mono text-[10px] text-ash-dark">
               {inlineEdit.multiline
-                ? "Enter newline · Ctrl+Enter done"
-                : "Enter done · Esc cancel"}
+                ? "Enter newline · Ctrl+Enter lock it in"
+                : "Enter lock it in · Esc bail out"}
             </span>
             <button
               type="button"

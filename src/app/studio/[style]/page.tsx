@@ -20,7 +20,7 @@ export async function generateMetadata({
   const preset = getPresetBySlug(style);
   return {
     title: `${preset.name} | Slap228`,
-    description: `${preset.shortNote}. Tweak the type, throw on chrome or foil, and export print-ready PNG, WebP, SVG, or 228 sheets.`,
+    description: `${preset.shortNote}. Rewrite the tag, stack chrome or foil, and export clean 300 DPI PNG, WebP, SVG, or 228 sheets without a login screen.`,
   };
 }
 
@@ -47,7 +47,7 @@ export default async function StudioPage({
       <Suspense
         fallback={
           <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-center justify-center p-12 text-[13px] text-ash">
-            Loading studio...
+            Setting up the press...
           </div>
         }
       >

@@ -426,7 +426,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         return { ...prev, stamps: [...existing, stamp] };
       });
       setSelectedLayerId(id);
-      pushToast(`Added ${def.label}`);
+      pushToast(`Slapped ${def.label} on the board`);
     },
     [pushToast]
   );
@@ -455,7 +455,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       return { ...prev, stamps: [...existing, stamp] };
     });
     setSelectedLayerId(id);
-    pushToast("Added text layer");
+    pushToast("Fresh text layer dropped. Make it count.");
   }, [pushToast]);
 
   const addUploadedStamp = useCallback(
@@ -483,7 +483,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         return { ...prev, stamps: [...existing, stamp] };
       });
       setSelectedLayerId(id);
-      pushToast(`Stamped ${item.label}`);
+      pushToast(`Dropped ${item.label} right on stage`);
     },
     [pushToast]
   );
@@ -565,7 +565,7 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const handleDeleteMainText = useCallback(() => {
     if (config.presetId !== "blank") {
-      pushToast("Templates cannot be deleted. Double-click text to edit.");
+      pushToast("Nice try. Templates stay put. Double-click the text to rewrite it.");
       return;
     }
     setConfig((prev) => {
@@ -580,7 +580,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       };
     });
     setSelectedLayerId(null);
-    pushToast("Deleted text");
+    pushToast("Text wiped.");
   }, [config.presetId, pushToast]);
 
   const handleDuplicateMainText = useCallback(() => {
@@ -607,7 +607,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       return { ...prev, stamps: [...(prev.stamps ?? []), copy] };
     });
     setSelectedLayerId(newId);
-    pushToast("Duplicated as text layer");
+    pushToast("Cloned as a free text layer.");
   }, [pushToast]);
 
   const handleUnlockDieCut = useCallback(() => {
@@ -616,7 +616,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       dieCutWidth: 24,
       dieCutColor: "#FFFFFF",
     });
-    pushToast("Switched to free die-cut");
+    pushToast("Unchained to free die-cut.");
   }, [updateConfig, pushToast]);
 
   const handleOpenDockPanel = useCallback(
@@ -778,7 +778,7 @@ export function StudioClient({ preset }: StudioClientProps) {
           if (autoStamp) {
             addUploadedStamp(item);
           } else {
-            pushToast(`Added ${label} to Uploads`);
+            pushToast(`${label} stashed in Uploads.`);
           }
         };
         reader.readAsDataURL(file);
@@ -789,7 +789,7 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const handleResetBlank = useCallback(() => {
     if (config.presetId !== "blank") {
-      pushToast("Templates cannot be deleted. Use Canvas for a blank board.");
+      pushToast("Hands off the template. Open Canvas if you want an empty board.");
       return;
     }
     updateConfig({
@@ -802,7 +802,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       stamps: [],
     });
     setSelectedLayerId(null);
-    pushToast("Cleared to blank canvas");
+    pushToast("Board wiped clean. Your turn.");
   }, [config.presetId, updateConfig, pushToast]);
 
   const handleDropLibraryItem = useCallback(
@@ -836,7 +836,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         };
       });
       setFontTab(getFontEntry(nextPreset.config.fontFamily)?.vibe ?? "graffiti");
-      pushToast(`Applied ${nextPreset.name}`);
+      pushToast(`Swapped to ${nextPreset.name}`);
     },
     [pushToast]
   );
@@ -876,7 +876,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       dataUrl,
       createdAt: Date.now(),
     });
-    pushToast("Stashed in tray");
+    pushToast("Stashed in your tray. Stack 'em up.");
   };
 
   const handleCopyQuick = async () => {
@@ -886,7 +886,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         lightRef.current.x,
         lightRef.current.y
       );
-      if (ok) pushToast("Copied PNG");
+      if (ok) pushToast("Copied. Go paste it.");
       else setExportOpen(true);
     } catch {
       setExportOpen(true);
@@ -898,9 +898,9 @@ export function StudioClient({ preset }: StudioClientProps) {
     const url = `${window.location.origin}/studio/${preset.slug}?r=${encoded}`;
     try {
       await navigator.clipboard.writeText(url);
-      pushToast("Remix link copied");
+      pushToast("Remix link copied. Send it to the crew.");
     } catch {
-      pushToast("Copy the address bar to share");
+      pushToast("Clipboard said no. Grab the URL bar yourself.");
     }
   };
 
@@ -931,9 +931,9 @@ export function StudioClient({ preset }: StudioClientProps) {
       setFontTab("custom");
       setFontSearch("");
       updateConfig({ fontFamily: entry.family, fontWeight: 400 });
-      pushToast(`Loaded ${entry.label}`);
+      pushToast(`Loaded ${entry.label}. Solid taste.`);
     } catch {
-      pushToast("Could not load that font file");
+      pushToast("Browser hated that font file. Try a real .ttf, .otf, or .woff2.");
     }
   };
 
@@ -1287,7 +1287,7 @@ export function StudioClient({ preset }: StudioClientProps) {
             maxLength={32}
             value={config.labelSubText ?? ""}
             onChange={(e) => updateConfig({ labelSubText: e.target.value })}
-            placeholder="Bottom caption (blank to hide)"
+            placeholder="Bottom line (leave blank to kill it)"
             className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
           />
         </label>
@@ -1538,7 +1538,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                           updateConfig({ text: preset.defaultText || "SLAP228" });
                         }
                       }}
-                      placeholder="Write your tag (Enter for new line)..."
+                      placeholder="Write your tag. Hit Enter if you need another line..."
                       className="flex-1 resize-none rounded-[8px] border border-hairline-dark bg-spray px-3 py-2 text-[15px] font-medium text-wall placeholder:text-ash-dark/50 focus:border-pink-vivid focus:outline-none"
                     />
                     <button
@@ -1577,7 +1577,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                         {loadingFonts ? (
                           <span className="inline-flex items-center gap-1 font-mono text-[10px] text-pink-vivid">
                             <span className="h-1.5 w-1.5 rounded-full bg-pink-vivid animate-pulse" />
-                            Loading...
+                            Pulling ink...
                           </span>
                         ) : null}
                       </div>
@@ -1692,8 +1692,8 @@ export function StudioClient({ preset }: StudioClientProps) {
                       <div className="rounded-[8px] border border-dashed border-hairline-dark bg-spray/60 px-3 py-5 text-center">
                         <p className="text-[12px] text-ash-dark">
                           {fontTab === "custom"
-                            ? "Drop in any .ttf, .otf, or .woff2 font from your machine."
-                            : `No fonts matching "${fontSearch}".`}
+                            ? "Bring your own .ttf, .otf, or .woff2 if 297 fonts somehow still aren't enough for you."
+                            : `Nothing called "${fontSearch}" in the crate.`}
                         </p>
                         {fontTab === "custom" ? (
                           <button
@@ -1964,7 +1964,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                         onClick={() => updateConfig({ substrate: "diecut" })}
                         className="press-btn w-full rounded-[8px] border border-dashed border-hairline-dark bg-spray/70 py-2 font-mono text-[11px] text-wall hover:border-pink-vivid hover:text-pink-vivid"
                       >
-                        Switch to Free Die-Cut (unlock full canvas)
+                        Ditch the card frame (free die-cut)
                       </button>
                     </div>
                   ) : null}
@@ -2067,7 +2067,8 @@ export function StudioClient({ preset }: StudioClientProps) {
 
                   {tray.length === 0 ? (
                     <p className="py-3 text-center text-[12px] text-ash-dark">
-                      Tray is empty. Stash a slap here to pack a print sheet.
+                      Nothing in the tray yet. Stash a slap here when you&apos;re
+                      ready to run a full print sheet.
                     </p>
                   ) : (
                     <div className="snap-rail flex items-center gap-2 pb-1">
@@ -2080,7 +2081,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                             type="button"
                             onClick={() => {
                               setConfig(item.config);
-                              pushToast("Loaded", item.text);
+                              pushToast("Pulled from tray", item.text);
                             }}
                             className="flex h-full w-full items-center justify-center"
                           >

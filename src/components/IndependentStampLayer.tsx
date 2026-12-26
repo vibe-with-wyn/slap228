@@ -204,8 +204,8 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
       }}
       title={
         stamp.kind === "text"
-          ? "Drag to move · Double-click to edit text · Right-click for menu"
-          : `Drag to move ${stamp.label} · Right-click for menu`
+          ? "Drag it anywhere. Double-click to rewrite. Right-click for controls."
+          : `Drag ${stamp.label} anywhere. Right-click for controls.`
       }
       className={`absolute cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] will-change-transform ${
         isSelected

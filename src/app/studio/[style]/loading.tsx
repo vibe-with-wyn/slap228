@@ -19,7 +19,7 @@ export default function StudioLoading() {
         <span className="absolute bottom-0 right-0 h-3 w-3 border-b border-r border-pink-vivid/50" />
         <div className="h-16 w-64 rounded-[10px] bg-white/[0.06] animate-pulse" />
         <span className="font-mono text-[11px] text-ash-dark">
-          Warming up studio...
+          Shaking the can...
         </span>
       </div>
 

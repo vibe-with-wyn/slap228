@@ -29,7 +29,7 @@ const ibmMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Slap228 | Street Sticker Press",
   description:
-    "Make throw-ups, handstyles, blackletter, Y2K chrome, eggshell tags, and 228 slap sheets right in your browser. No account, no watermark.",
+    "Press your own throw-ups, handstyles, blackletter, Y2K chrome, eggshell tags, and 228 slap sheets straight in the browser. No AI, no login wall, no watermark.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

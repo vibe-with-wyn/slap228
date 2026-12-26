@@ -49,7 +49,7 @@ export function ExportDialog({
       pushToast(title);
       onClose();
     } catch {
-      pushToast("Couldn't export", "Grab the PNG download instead.");
+      pushToast("Browser choked on that", "Grab the PNG download instead.");
     } finally {
       setBusy(null);
     }
@@ -65,21 +65,25 @@ export function ExportDialog({
           const ok = await copyPngToClipboard(config, lx, ly);
           if (!ok) throw new Error("Clipboard unavailable");
         },
-        "Copied PNG"
+        "Copied. Go paste it."
       );
     } else if (key === "png") {
-      runAction("png", () => exportPng300Dpi(config, lx, ly), "Saved PNG");
+      runAction(
+        "png",
+        () => exportPng300Dpi(config, lx, ly),
+        "300 DPI PNG bagged. Zero watermark."
+      );
     } else if (key === "webp") {
       runAction(
         "webp",
         () => exportChatStickerWebP(config, lx, ly),
-        "Saved WebP"
+        "WebP packed. Ruin the group chat."
       );
     } else if (key === "svg") {
       runAction(
         "svg",
         () => exportCutReadySvg(config, lx, ly),
-        "Saved SVG"
+        "SVG bagged. Fire up the plotter."
       );
     } else if (key === "tray") {
       onSaveToTray();
@@ -100,8 +104,8 @@ export function ExportDialog({
       key: "copy",
       icon: "send",
       title: "Copy PNG",
-      busyTitle: "Copying...",
-      hint: "Drop straight into Stories, IG, or Discord",
+      busyTitle: "Grabbing...",
+      hint: "Paste straight into Stories, IG, or Discord before you overthink it",
       tag: "PNG",
       primary: true,
     },
@@ -109,32 +113,32 @@ export function ExportDialog({
       key: "png",
       icon: "down-arrow",
       title: "Download PNG",
-      busyTitle: "Saving...",
-      hint: "Transparent 300 DPI cut-ready vinyl file",
+      busyTitle: "Pressing...",
+      hint: "300 DPI transparent vinyl file. Print shop will actually respect you",
       tag: "300 DPI",
     },
     {
       key: "webp",
       icon: "image",
       title: "Chat sticker",
-      busyTitle: "Saving...",
-      hint: "512x512 WebP sized for Telegram and WhatsApp",
+      busyTitle: "Packing...",
+      hint: "512x512 WebP so your group chat finally gets decent stickers",
       tag: "WEBP",
     },
     {
       key: "svg",
       icon: "paper",
       title: "Download SVG",
-      busyTitle: "Saving...",
-      hint: "Vector wrapper for Cricut, Silhouette, or layout",
+      busyTitle: "Wrapping...",
+      hint: "Clean vector wrapper for Cricut, Silhouette, or whatever cutter you own",
       tag: "SVG",
     },
     {
       key: "tray",
       icon: "more-add-plus",
       title: "Stash in tray",
-      busyTitle: "Saving...",
-      hint: "Hold it here for a printable slap sheet",
+      busyTitle: "Stashing...",
+      hint: "Park it here for a full printable slap sheet run",
       tag: "SHEET",
     },
   ];

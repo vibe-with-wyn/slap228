@@ -72,7 +72,10 @@ export function SheetClient() {
           createdAt: Date.now() + idx,
         });
       });
-      pushToast("Loaded 4 starter slaps");
+      pushToast(
+        "Dropped 4 starter slaps in your tray",
+        "Just don't tell anyone you drew them."
+      );
     } finally {
       setLoadingPack(false);
     }
@@ -87,9 +90,9 @@ export function SheetClient() {
         rows: effectiveRows,
         showCutGuides,
       });
-      pushToast("PDF sheet saved");
+      pushToast("Sheet PDF bagged. Feed the printer.");
     } catch {
-      pushToast("Tray is empty", "Stash at least one slap first.");
+      pushToast("Printing thin air?", "Stash at least one slap first.");
     } finally {
       setExporting(false);
     }
@@ -113,9 +116,9 @@ export function SheetClient() {
             />
           </div>
 
-          <p className="mt-3 max-w-[42ch] text-[14px] leading-relaxed text-ash">
-            Stash slaps from the studio and lay them out on A4, Letter, or 4x6
-            thermal 228 labels ready to print.
+          <p className="mt-3 max-w-[44ch] text-[14px] leading-relaxed text-ash">
+            Pack your stashed slaps onto A4, Letter, or 4x6 thermal 228 sheets
+            so you stop wasting half a roll printing one sticker at a time.
           </p>
 
           {/* Minimalist cut-guide sheet schematic */}
@@ -143,13 +146,15 @@ export function SheetClient() {
                 className="press-btn inline-flex h-10 items-center gap-2 rounded-[8px] bg-pink-228 hover:bg-pink-vivid px-4 text-[13px] font-semibold text-white disabled:opacity-65"
               >
                 <GuidanceIcon name="more-add-plus" size={15} />
-                <span>{loadingPack ? "Loading pack..." : "Load Starter Pack"}</span>
+                <span>
+                  {loadingPack ? "Pressing 4 slaps..." : "Steal 4 Starter Slaps"}
+                </span>
               </button>
               <Link
                 href="/"
                 className="press-btn inline-flex h-10 items-center gap-2 rounded-[8px] bg-mortar px-4 text-[13px] font-medium text-spray hover:bg-mortar-hover"
               >
-                <span>Browse Styles</span>
+                <span>Hit the Wall</span>
                 <GuidanceIcon name="up-right-arrow" size={14} />
               </Link>
             </div>
@@ -311,7 +316,7 @@ export function SheetClient() {
 
                   {tray.length === 0 ? (
                     <p className="py-3 text-center text-[12px] text-ash-dark">
-                      Your tray is empty.
+                      Empty tray. You haven&apos;t stashed a single slap yet.
                     </p>
                   ) : (
                     <div className="space-y-1.5 max-h-[220px] overflow-y-auto">
@@ -401,7 +406,7 @@ export function SheetClient() {
             }`}
           >
             <GuidanceIcon name="down-arrow" size={15} />
-            <span>{exporting ? "Building..." : "Export PDF"}</span>
+            <span>{exporting ? "Pressing PDF..." : "Export PDF"}</span>
           </button>
         </div>
       </div>

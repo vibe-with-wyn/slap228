@@ -38,9 +38,10 @@ export function Footer() {
               />
             </Link>
             <p className="text-[13px] leading-relaxed text-ash">
-              Built for people who would rather press their own 228 slaps than
-              beg a prompt box to fake a handstyle. Everything renders locally
-              on your machine and exports clean without a login screen in sight.
+              Made for people who still press their own 228 slaps instead of
+              begging a prompt box to fake a handstyle. Everything runs straight
+              on your machine, exports clean, and skips the mandatory login wall
+              everybody else loves.
             </p>
           </div>
 
@@ -113,8 +114,8 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col gap-2 border-t border-hairline pt-6 text-[12px] text-ash sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Slap228. Stay up.</p>
-          <p className="font-mono text-[11px]">Zero AI / Runs local</p>
+          <p>© 2026 Slap228. Stay up. Buff squad hates this.</p>
+          <p className="font-mono text-[11px]">No AI / Runs on your rig</p>
         </div>
       </div>
     </footer>
