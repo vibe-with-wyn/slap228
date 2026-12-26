@@ -1,6 +1,6 @@
 export default function StudioLoading() {
   return (
-    <div className="relative flex flex-1 min-h-[calc(100vh-56px)] items-center justify-center stage-spray overflow-hidden">
+    <div className="slap-dark-surface relative flex flex-1 min-h-[calc(100vh-56px)] items-center justify-center stage-spray overflow-hidden">
       {/* Top-left dock skeleton */}
       <div className="fixed top-18 left-4 sm:left-6 z-20 flex items-center gap-2">
         <div className="h-10 w-52 rounded-[10px] border border-hairline-dark bg-spray/85 animate-pulse" />

@@ -89,6 +89,16 @@ export interface StickerStamp {
   text?: string;
   fontFamily?: string;
   outlineWidth?: number;
+  /** Live color & vinyl FX customization for image cutouts, uploads, vectors, and text stamps */
+  hue?: number; // -180..180 deg
+  saturation?: number; // 0..200% (default 100)
+  brightness?: number; // 50..150% (default 100)
+  contrast?: number; // 50..180% (default 100)
+  tintColor?: string;
+  tintStrength?: number; // 0..100% (default 0)
+  borderWidth?: number; // 0..18 px die-cut vinyl border around this sticker
+  borderColor?: string;
+  shadow?: boolean; // Peel drop shadow toggle
 }
 
 export interface StickerConfig {
@@ -149,6 +159,15 @@ export interface StickerConfig {
   dieCutColor: string;
   dieCutWidth: number; // 0 to 44
   labelAccentColor: string;
+  /** Secondary template fill (paper belly on Eggshell/228, petals on Daisy, puffs on Cloud, rim on Corp Oval) */
+  labelSecondaryColor?: string;
+  /** Ink / stroke / sub-caption color across card templates */
+  labelInkColor?: string;
+  /** Optional outer vinyl cutline border color & thickness on card templates */
+  labelBorderColor?: string;
+  labelBorderWidth?: number; // 0..24 px
+  /** Optional corner roundness (0..100%) on rectangular/square templates */
+  labelRadius?: number;
   labelTopText: string;
   labelSubText?: string;
   labelCodeText?: string;

@@ -66,6 +66,47 @@ const STAMP_SWATCHES = [
   "#EF4444",
 ];
 
+function MiniSwatchRow({
+  label,
+  value,
+  onChange,
+  ariaPrefix,
+}: {
+  label: string;
+  value: string;
+  onChange: (hex: string) => void;
+  ariaPrefix: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="font-mono text-[9px] text-ash-dark shrink-0">{label}</span>
+      <div className="flex items-center gap-1">
+        {STAMP_SWATCHES.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            aria-label={`Set ${ariaPrefix} to ${hex}`}
+            onClick={() => onChange(hex)}
+            style={{ backgroundColor: hex }}
+            className={`h-4 w-4 rounded-full border press-btn ${
+              value.toLowerCase() === hex.toLowerCase()
+                ? "border-pink-vivid ring-1 ring-pink-vivid"
+                : "border-white/20"
+            }`}
+          />
+        ))}
+        <CustomColorPicker
+          value={value}
+          onChange={onChange}
+          ariaLabel={`Custom ${ariaPrefix}`}
+          size="sm"
+          align="right"
+        />
+      </div>
+    </div>
+  );
+}
+
 const QUICK_TEXT_FONTS = CURATED_FONTS;
 
 export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
@@ -671,131 +712,247 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
         ) : null}
       </div>
 
-      {/* Template Background Inspector Footer (Move, Resize, Rotate, Recolor) */}
-      {baseTemplateSelected ? (
-        <div className="border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[11px] font-semibold text-wall">
-              Template Background
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateMainText({
-                    bgX: 0,
-                    bgY: 0,
-                    bgScale: 1,
-                    bgRotation: 0,
-                    bgOpacity: 1,
-                  })
-                }
-                className="press-btn rounded-[5px] bg-spray px-2 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
-              >
-                Reset
-              </button>
-              {onOpenFinishPanel ? (
+      {/* Template Background Inspector Footer (Move, Resize, Rotate, Full Colors, Border, Roundness) */}
+      {baseTemplateSelected ? (() => {
+        const sub = config.substrate;
+        const hasSecondary =
+          sub === "eggshell" ||
+          sub === "label228" ||
+          sub === "daisy-ring" ||
+          sub === "cloud-puff" ||
+          sub === "corp-oval";
+        const secondaryLabel =
+          sub === "daisy-ring"
+            ? "Petals"
+            : sub === "cloud-puff"
+              ? "Puffs"
+              : sub === "corp-oval"
+                ? "Rim"
+                : "Paper";
+        const defaultSecondary =
+          sub === "daisy-ring"
+            ? "#FCF7DE"
+            : sub === "cloud-puff"
+              ? "#E5E7EB"
+              : sub === "corp-oval"
+                ? "#F9FAFB"
+                : "#FAF8F3";
+
+        const hasInk = sub !== "vinyl-square";
+        const inkLabel =
+          sub === "daisy-ring"
+            ? "Center"
+            : sub === "street-plate"
+              ? "Frame"
+              : sub === "corp-oval" || sub === "cloud-puff"
+                ? "Line Ink"
+                : "Label Ink";
+        const defaultInk =
+          sub === "daisy-ring"
+            ? "#FBC638"
+            : sub === "eggshell" || sub === "label228"
+              ? "#FAF8F3"
+              : sub === "crate-stack"
+                ? config.fillColor || "#FACC15"
+                : sub === "hot-strip"
+                  ? "#F5F5F5"
+                  : "#141413";
+
+        const hasRadius =
+          sub === "eggshell" ||
+          sub === "label228" ||
+          sub === "crate-stack" ||
+          sub === "hot-strip" ||
+          sub === "street-plate" ||
+          sub === "vinyl-square";
+
+        return (
+          <div className="max-h-[46vh] overflow-y-auto border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-[11px] font-semibold text-wall">
+                Template Background
+              </span>
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={onOpenFinishPanel}
-                  className="press-btn rounded-[5px] bg-pink-228 px-2 py-1 font-mono text-[9px] text-white hover:bg-pink-vivid"
+                  onClick={() =>
+                    onUpdateMainText({
+                      bgX: 0,
+                      bgY: 0,
+                      bgScale: 1,
+                      bgRotation: 0,
+                      bgOpacity: 1,
+                      labelSecondaryColor: undefined,
+                      labelInkColor: undefined,
+                      labelBorderColor: undefined,
+                      labelBorderWidth: 0,
+                      labelRadius: undefined,
+                    })
+                  }
+                  className="press-btn rounded-[5px] bg-spray px-2 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
                 >
-                  Finish
+                  Reset
                 </button>
-              ) : null}
+                {onOpenFinishPanel ? (
+                  <button
+                    type="button"
+                    onClick={onOpenFinishPanel}
+                    className="press-btn rounded-[5px] bg-pink-228 px-2 py-1 font-mono text-[9px] text-white hover:bg-pink-vivid"
+                  >
+                    Finish
+                  </button>
+                ) : null}
+              </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <label className="space-y-1">
-              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                <span>Size</span>
-                <span className="text-wall">
-                  {Math.round((config.bgScale ?? 1) * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                className="pink-range"
-                min={0.3}
-                max={2.0}
-                step={0.05}
-                value={config.bgScale ?? 1}
-                onChange={(e) =>
-                  onUpdateMainText({ bgScale: parseFloat(e.target.value) })
-                }
-              />
-            </label>
-            <label className="space-y-1">
-              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                <span>Angle</span>
-                <span className="text-wall">{config.bgRotation ?? 0}deg</span>
-              </div>
-              <input
-                type="range"
-                className="pink-range"
-                min={-45}
-                max={45}
-                step={1}
-                value={config.bgRotation ?? 0}
-                onChange={(e) =>
-                  onUpdateMainText({ bgRotation: parseInt(e.target.value, 10) })
-                }
-              />
-            </label>
-            <label className="space-y-1">
-              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                <span>Opacity</span>
-                <span className="text-wall">
-                  {Math.round((config.bgOpacity ?? 1) * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                className="pink-range"
-                min={0.15}
-                max={1}
-                step={0.05}
-                value={config.bgOpacity ?? 1}
-                onChange={(e) =>
-                  onUpdateMainText({ bgOpacity: parseFloat(e.target.value) })
-                }
-              />
-            </label>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[9px] text-ash-dark">Color</span>
-            <div className="flex items-center gap-1">
-              {STAMP_SWATCHES.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  aria-label={`Set background color to ${hex}`}
-                  onClick={() => onUpdateMainText({ labelAccentColor: hex })}
-                  style={{ backgroundColor: hex }}
-                  className={`h-4 w-4 rounded-full border press-btn ${
-                    config.labelAccentColor.toLowerCase() === hex.toLowerCase()
-                      ? "border-pink-vivid ring-1 ring-pink-vivid"
-                      : "border-white/20"
-                  }`}
+            <div className="grid grid-cols-3 gap-2">
+              <label className="space-y-1">
+                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                  <span>Size</span>
+                  <span className="text-wall">
+                    {Math.round((config.bgScale ?? 1) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="pink-range"
+                  min={0.3}
+                  max={2.0}
+                  step={0.05}
+                  value={config.bgScale ?? 1}
+                  onChange={(e) =>
+                    onUpdateMainText({ bgScale: parseFloat(e.target.value) })
+                  }
                 />
-              ))}
-              <CustomColorPicker
+              </label>
+              <label className="space-y-1">
+                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                  <span>Angle</span>
+                  <span className="text-wall">{config.bgRotation ?? 0}deg</span>
+                </div>
+                <input
+                  type="range"
+                  className="pink-range"
+                  min={-45}
+                  max={45}
+                  step={1}
+                  value={config.bgRotation ?? 0}
+                  onChange={(e) =>
+                    onUpdateMainText({ bgRotation: parseInt(e.target.value, 10) })
+                  }
+                />
+              </label>
+              <label className="space-y-1">
+                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                  <span>Opacity</span>
+                  <span className="text-wall">
+                    {Math.round((config.bgOpacity ?? 1) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="pink-range"
+                  min={0.15}
+                  max={1}
+                  step={0.05}
+                  value={config.bgOpacity ?? 1}
+                  onChange={(e) =>
+                    onUpdateMainText({ bgOpacity: parseFloat(e.target.value) })
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="space-y-1.5 border-t border-hairline-dark/70 pt-2">
+              <MiniSwatchRow
+                label="Base"
                 value={config.labelAccentColor}
                 onChange={(hex) => onUpdateMainText({ labelAccentColor: hex })}
-                ariaLabel="Custom background color"
-                size="sm"
-                align="right"
+                ariaPrefix="background color"
               />
+              {hasSecondary ? (
+                <MiniSwatchRow
+                  label={secondaryLabel}
+                  value={config.labelSecondaryColor ?? defaultSecondary}
+                  onChange={(hex) =>
+                    onUpdateMainText({ labelSecondaryColor: hex })
+                  }
+                  ariaPrefix={secondaryLabel.toLowerCase()}
+                />
+              ) : null}
+              {hasInk ? (
+                <MiniSwatchRow
+                  label={inkLabel}
+                  value={config.labelInkColor ?? defaultInk}
+                  onChange={(hex) => onUpdateMainText({ labelInkColor: hex })}
+                  ariaPrefix={inkLabel.toLowerCase()}
+                />
+              ) : null}
             </div>
+
+            <div className="grid grid-cols-2 gap-2 border-t border-hairline-dark/70 pt-2">
+              <label className="space-y-1">
+                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                  <span>Border</span>
+                  <span className="text-wall">
+                    {config.labelBorderWidth ?? 0}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="pink-range"
+                  min={0}
+                  max={24}
+                  step={1}
+                  value={config.labelBorderWidth ?? 0}
+                  onChange={(e) =>
+                    onUpdateMainText({
+                      labelBorderWidth: parseInt(e.target.value, 10),
+                      labelBorderColor: config.labelBorderColor || "#FFFFFF",
+                    })
+                  }
+                />
+              </label>
+              {hasRadius ? (
+                <label className="space-y-1">
+                  <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                    <span>Corners</span>
+                    <span className="text-wall">
+                      {config.labelRadius ?? 12}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    className="pink-range"
+                    min={0}
+                    max={100}
+                    step={2}
+                    value={config.labelRadius ?? 12}
+                    onChange={(e) =>
+                      onUpdateMainText({
+                        labelRadius: parseInt(e.target.value, 10),
+                      })
+                    }
+                  />
+                </label>
+              ) : null}
+            </div>
+
+            {(config.labelBorderWidth ?? 0) > 0 ? (
+              <MiniSwatchRow
+                label="Border"
+                value={config.labelBorderColor ?? "#FFFFFF"}
+                onChange={(hex) => onUpdateMainText({ labelBorderColor: hex })}
+                ariaPrefix="template border color"
+              />
+            ) : null}
           </div>
-        </div>
-      ) : null}
+        );
+      })() : null}
 
       {/* Main Text Free-Edit Inspector Footer */}
       {mainTextSelected ? (
-        <div className="border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
+        <div className="max-h-[44vh] overflow-y-auto border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-[11px] font-semibold text-wall">
               Main Text Layer
@@ -809,6 +966,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                     textY: 0,
                     textScale: 1,
                     rotation: 0,
+                    textOpacity: 1,
                   })
                 }
                 className="press-btn rounded-[5px] bg-spray px-2 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
@@ -888,268 +1046,472 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
               />
             </label>
           </div>
+
+          <div className="space-y-1.5 border-t border-hairline-dark/70 pt-2">
+            <MiniSwatchRow
+              label="Fill"
+              value={config.fillColor}
+              onChange={(hex) => onUpdateMainText({ fillColor: hex })}
+              ariaPrefix="main text fill"
+            />
+            {config.material !== "solid" ? (
+              <MiniSwatchRow
+                label="Fill 2"
+                value={config.fillColor2}
+                onChange={(hex) => onUpdateMainText({ fillColor2: hex })}
+                ariaPrefix="main text gradient"
+              />
+            ) : null}
+            <MiniSwatchRow
+              label="Outline"
+              value={config.outlineColor}
+              onChange={(hex) => onUpdateMainText({ outlineColor: hex })}
+              ariaPrefix="main text outline"
+            />
+            {config.extrudeDepth > 0 ? (
+              <MiniSwatchRow
+                label="3D Ink"
+                value={config.extrudeColor}
+                onChange={(hex) => onUpdateMainText({ extrudeColor: hex })}
+                ariaPrefix="main text shadow"
+              />
+            ) : null}
+          </div>
         </div>
       ) : null}
 
-      {/* Selected Sticker / Text Stamp Inspector Footer */}
-      {selectedStamp ? (
-        <div className="border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[11px] font-semibold text-wall">
-              {selectedStamp.kind === "text"
-                ? "Text Layer"
-                : selectedStamp.label}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateStamp(selectedStamp.id, {
-                    layer: selectedStamp.layer === "front" ? "back" : "front",
-                  })
-                }
-                className="press-btn rounded-[5px] bg-spray px-1.5 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
-              >
-                {selectedStamp.layer === "front" ? "Back" : "Front"}
-              </button>
-              <button
-                type="button"
-                title="Flip horizontal"
-                onClick={() =>
-                  onUpdateStamp(selectedStamp.id, {
-                    flipX: !selectedStamp.flipX,
-                  })
-                }
-                className={`press-btn rounded-[5px] px-1.5 py-1 font-mono text-[9px] ${
-                  selectedStamp.flipX
-                    ? "bg-pink-228 text-white"
-                    : "bg-spray text-wall hover:bg-spray-hover"
-                }`}
-              >
-                Flip H
-              </button>
-              <button
-                type="button"
-                title="Flip vertical"
-                onClick={() =>
-                  onUpdateStamp(selectedStamp.id, {
-                    flipY: !selectedStamp.flipY,
-                  })
-                }
-                className={`press-btn rounded-[5px] px-1.5 py-1 font-mono text-[9px] ${
-                  selectedStamp.flipY
-                    ? "bg-pink-228 text-white"
-                    : "bg-spray text-wall hover:bg-spray-hover"
-                }`}
-              >
-                Flip V
-              </button>
-              <button
-                type="button"
-                onClick={() => onDuplicateStamp(selectedStamp.id)}
-                title="Duplicate"
-                className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-wall"
-              >
-                <GuidanceIcon name="more-add-plus" size={11} />
-              </button>
-              <button
-                type="button"
-                onClick={() => onDeleteStamp(selectedStamp.id)}
-                title="Delete"
-                className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-pink-vivid"
-              >
-                <GuidanceIcon name="bin" size={11} />
-              </button>
-            </div>
-          </div>
+      {/* Selected Sticker / Text Stamp Inspector Footer (Full Color, Hue, Tint, Border & Shadow FX) */}
+      {selectedStamp ? (() => {
+        const isImageStamp =
+          selectedStamp.kind !== "text" &&
+          (selectedStamp.kind === "upload" ||
+            Boolean(getStampImageSrc(selectedStamp)));
+        const hasFxChanges =
+          Boolean(selectedStamp.hue) ||
+          (selectedStamp.saturation ?? 100) !== 100 ||
+          (selectedStamp.brightness ?? 100) !== 100 ||
+          (selectedStamp.tintStrength ?? 0) > 0 ||
+          (selectedStamp.borderWidth ?? 0) > 0 ||
+          Boolean(selectedStamp.shadow);
 
-          {selectedStamp.kind === "text" ? (
-            <div className="space-y-1.5">
-              <input
-                type="text"
-                maxLength={32}
-                value={selectedStamp.text ?? ""}
-                onChange={(e) =>
-                  onUpdateStamp(selectedStamp.id, {
-                    text: e.target.value,
-                    label: e.target.value || "Text",
-                  })
-                }
-                placeholder="Write your line..."
-                className="h-7 w-full rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
-              />
-              <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-0.5">
-                {FONT_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setStampFontCat(cat.id)}
-                    className={`press-btn shrink-0 rounded-[4px] px-1.5 py-0.5 font-mono text-[9px] ${
-                      stampFontCat === cat.id
-                        ? "bg-pink-soft text-pink-vivid border border-pink-vivid/40"
-                        : "bg-spray/70 text-ash-dark hover:text-wall"
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
+        return (
+          <div className="max-h-[48vh] overflow-y-auto border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-[11px] font-semibold text-wall">
+                {selectedStamp.kind === "text"
+                  ? "Text Layer"
+                  : selectedStamp.label}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateStamp(selectedStamp.id, {
+                      layer: selectedStamp.layer === "front" ? "back" : "front",
+                    })
+                  }
+                  className="press-btn rounded-[5px] bg-spray px-1.5 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
+                >
+                  {selectedStamp.layer === "front" ? "Back" : "Front"}
+                </button>
+                <button
+                  type="button"
+                  title="Flip horizontal"
+                  onClick={() =>
+                    onUpdateStamp(selectedStamp.id, {
+                      flipX: !selectedStamp.flipX,
+                    })
+                  }
+                  className={`press-btn rounded-[5px] px-1.5 py-1 font-mono text-[9px] ${
+                    selectedStamp.flipX
+                      ? "bg-pink-228 text-white"
+                      : "bg-spray text-wall hover:bg-spray-hover"
+                  }`}
+                >
+                  Flip H
+                </button>
+                <button
+                  type="button"
+                  title="Flip vertical"
+                  onClick={() =>
+                    onUpdateStamp(selectedStamp.id, {
+                      flipY: !selectedStamp.flipY,
+                    })
+                  }
+                  className={`press-btn rounded-[5px] px-1.5 py-1 font-mono text-[9px] ${
+                    selectedStamp.flipY
+                      ? "bg-pink-228 text-white"
+                      : "bg-spray text-wall hover:bg-spray-hover"
+                  }`}
+                >
+                  Flip V
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDuplicateStamp(selectedStamp.id)}
+                  title="Duplicate"
+                  className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-wall"
+                >
+                  <GuidanceIcon name="more-add-plus" size={11} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteStamp(selectedStamp.id)}
+                  title="Delete"
+                  className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-pink-vivid"
+                >
+                  <GuidanceIcon name="bin" size={11} />
+                </button>
               </div>
-              <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-0.5">
-                {QUICK_TEXT_FONTS.filter((f) => f.vibe === stampFontCat).map((f) => (
+            </div>
+
+            {selectedStamp.kind === "text" ? (
+              <div className="space-y-1.5">
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={selectedStamp.text ?? ""}
+                  onChange={(e) =>
+                    onUpdateStamp(selectedStamp.id, {
+                      text: e.target.value,
+                      label: e.target.value || "Text",
+                    })
+                  }
+                  placeholder="Write your line..."
+                  className="h-7 w-full rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
+                />
+                <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-0.5">
+                  {FONT_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setStampFontCat(cat.id)}
+                      className={`press-btn shrink-0 rounded-[4px] px-1.5 py-0.5 font-mono text-[9px] ${
+                        stampFontCat === cat.id
+                          ? "bg-pink-soft text-pink-vivid border border-pink-vivid/40"
+                          : "bg-spray/70 text-ash-dark hover:text-wall"
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-0.5">
+                  {QUICK_TEXT_FONTS.filter((f) => f.vibe === stampFontCat).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        void loadStickerFont(f.family, f.weights[0] ?? 400);
+                        onUpdateStamp(selectedStamp.id, { fontFamily: f.family });
+                      }}
+                      className={`press-btn shrink-0 rounded-[5px] px-2 py-0.5 text-[10px] ${
+                        selectedStamp.fontFamily === f.family
+                          ? "bg-pink-228 text-white"
+                          : "bg-spray text-ash-dark hover:text-wall"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-3 gap-2">
+              <label className="space-y-1">
+                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                  <span>Size</span>
+                  <span className="text-wall">
+                    {Math.round(selectedStamp.scale * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="pink-range"
+                  min={0.12}
+                  max={1.4}
+                  step={0.02}
+                  value={selectedStamp.scale}
+                  onChange={(e) =>
+                    onUpdateStamp(selectedStamp.id, {
+                      scale: parseFloat(e.target.value),
+                    })
+                  }
+                />
+              </label>
+              <label className="space-y-1">
+                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                  <span>Angle</span>
+                  <span className="text-wall">{selectedStamp.rotation}deg</span>
+                </div>
+                <input
+                  type="range"
+                  className="pink-range"
+                  min={-180}
+                  max={180}
+                  step={1}
+                  value={selectedStamp.rotation}
+                  onChange={(e) =>
+                    onUpdateStamp(selectedStamp.id, {
+                      rotation: parseInt(e.target.value, 10),
+                    })
+                  }
+                />
+              </label>
+              <label className="space-y-1">
+                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                  <span>Opacity</span>
+                  <span className="text-wall">
+                    {Math.round((selectedStamp.opacity ?? 1) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="pink-range"
+                  min={0.15}
+                  max={1}
+                  step={0.05}
+                  value={selectedStamp.opacity ?? 1}
+                  onChange={(e) =>
+                    onUpdateStamp(selectedStamp.id, {
+                      opacity: parseFloat(e.target.value),
+                    })
+                  }
+                />
+              </label>
+            </div>
+
+            {!isImageStamp ? (
+              <div className="space-y-1.5 border-t border-hairline-dark/70 pt-2">
+                <MiniSwatchRow
+                  label="Fill"
+                  value={selectedStamp.color}
+                  onChange={(hex) =>
+                    onUpdateStamp(selectedStamp.id, { color: hex })
+                  }
+                  ariaPrefix="sticker fill"
+                />
+                <MiniSwatchRow
+                  label={selectedStamp.kind === "text" ? "Outline" : "Accent"}
+                  value={selectedStamp.accentColor}
+                  onChange={(hex) =>
+                    onUpdateStamp(selectedStamp.id, { accentColor: hex })
+                  }
+                  ariaPrefix="sticker accent"
+                />
+                {selectedStamp.kind === "text" ? (
+                  <label className="block space-y-1 pt-0.5">
+                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                      <span>Stroke</span>
+                      <span className="text-wall">
+                        {selectedStamp.outlineWidth ?? 10}px
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      className="pink-range"
+                      min={0}
+                      max={22}
+                      step={1}
+                      value={selectedStamp.outlineWidth ?? 10}
+                      onChange={(e) =>
+                        onUpdateStamp(selectedStamp.id, {
+                          outlineWidth: parseInt(e.target.value, 10),
+                        })
+                      }
+                    />
+                  </label>
+                ) : null}
+              </div>
+            ) : (
+              <div className="space-y-2 border-t border-hairline-dark/70 pt-2">
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="space-y-1">
+                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                      <span>Hue</span>
+                      <span className="text-wall">{selectedStamp.hue ?? 0}°</span>
+                    </div>
+                    <input
+                      type="range"
+                      className="pink-range"
+                      min={-180}
+                      max={180}
+                      step={2}
+                      value={selectedStamp.hue ?? 0}
+                      onChange={(e) =>
+                        onUpdateStamp(selectedStamp.id, {
+                          hue: parseInt(e.target.value, 10),
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                      <span>Sat</span>
+                      <span className="text-wall">
+                        {selectedStamp.saturation ?? 100}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      className="pink-range"
+                      min={0}
+                      max={200}
+                      step={5}
+                      value={selectedStamp.saturation ?? 100}
+                      onChange={(e) =>
+                        onUpdateStamp(selectedStamp.id, {
+                          saturation: parseInt(e.target.value, 10),
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                      <span>Bright</span>
+                      <span className="text-wall">
+                        {selectedStamp.brightness ?? 100}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      className="pink-range"
+                      min={50}
+                      max={150}
+                      step={5}
+                      value={selectedStamp.brightness ?? 100}
+                      onChange={(e) =>
+                        onUpdateStamp(selectedStamp.id, {
+                          brightness: parseInt(e.target.value, 10),
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+
+                <MiniSwatchRow
+                  label="Tint"
+                  value={selectedStamp.tintColor ?? "#FD2AB0"}
+                  onChange={(hex) =>
+                    onUpdateStamp(selectedStamp.id, {
+                      tintColor: hex,
+                      tintStrength:
+                        (selectedStamp.tintStrength ?? 0) > 0
+                          ? selectedStamp.tintStrength
+                          : 55,
+                    })
+                  }
+                  ariaPrefix="sticker tint"
+                />
+
+                {(selectedStamp.tintStrength ?? 0) > 0 ? (
+                  <label className="block space-y-1">
+                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                      <span>Tint mix</span>
+                      <span className="text-wall">
+                        {selectedStamp.tintStrength ?? 0}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      className="pink-range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={selectedStamp.tintStrength ?? 0}
+                      onChange={(e) =>
+                        onUpdateStamp(selectedStamp.id, {
+                          tintStrength: parseInt(e.target.value, 10),
+                        })
+                      }
+                    />
+                  </label>
+                ) : null}
+              </div>
+            )}
+
+            {/* Vinyl Cutline Border & Peel Shadow Controls for All Stickers */}
+            <div className="space-y-2 border-t border-hairline-dark/70 pt-2">
+              <div className="flex items-center justify-between gap-2">
+                {selectedStamp.kind !== "text" ? (
+                  <label className="flex-1 space-y-1">
+                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                      <span>Cutline</span>
+                      <span className="text-wall">
+                        {selectedStamp.borderWidth ?? 0}px
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      className="pink-range"
+                      min={0}
+                      max={16}
+                      step={1}
+                      value={selectedStamp.borderWidth ?? 0}
+                      onChange={(e) =>
+                        onUpdateStamp(selectedStamp.id, {
+                          borderWidth: parseInt(e.target.value, 10),
+                          borderColor: selectedStamp.borderColor || "#FFFFFF",
+                        })
+                      }
+                    />
+                  </label>
+                ) : null}
+                <div className="flex items-center gap-1 pt-2">
                   <button
-                    key={f.id}
                     type="button"
-                    onClick={() => {
-                      void loadStickerFont(f.family, f.weights[0] ?? 400);
-                      onUpdateStamp(selectedStamp.id, { fontFamily: f.family });
-                    }}
-                    className={`press-btn shrink-0 rounded-[5px] px-2 py-0.5 text-[10px] ${
-                      selectedStamp.fontFamily === f.family
+                    aria-pressed={Boolean(selectedStamp.shadow)}
+                    onClick={() =>
+                      onUpdateStamp(selectedStamp.id, {
+                        shadow: !selectedStamp.shadow,
+                      })
+                    }
+                    className={`press-btn rounded-[5px] px-2 py-1 font-mono text-[9px] ${
+                      selectedStamp.shadow
                         ? "bg-pink-228 text-white"
-                        : "bg-spray text-ash-dark hover:text-wall"
+                        : "bg-spray text-wall hover:bg-spray-hover"
                     }`}
                   >
-                    {f.label}
+                    Shadow
                   </button>
-                ))}
+                  {hasFxChanges ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateStamp(selectedStamp.id, {
+                          hue: 0,
+                          saturation: 100,
+                          brightness: 100,
+                          contrast: 100,
+                          tintStrength: 0,
+                          borderWidth: 0,
+                          shadow: false,
+                        })
+                      }
+                      className="press-btn rounded-[5px] bg-spray px-2 py-1 font-mono text-[9px] text-ash-dark hover:text-wall"
+                    >
+                      Reset FX
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ) : null}
 
-          <div className="grid grid-cols-3 gap-2">
-            <label className="space-y-1">
-              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                <span>Size</span>
-                <span className="text-wall">
-                  {Math.round(selectedStamp.scale * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                className="pink-range"
-                min={0.12}
-                max={1.4}
-                step={0.02}
-                value={selectedStamp.scale}
-                onChange={(e) =>
-                  onUpdateStamp(selectedStamp.id, {
-                    scale: parseFloat(e.target.value),
-                  })
-                }
-              />
-            </label>
-            <label className="space-y-1">
-              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                <span>Angle</span>
-                <span className="text-wall">{selectedStamp.rotation}deg</span>
-              </div>
-              <input
-                type="range"
-                className="pink-range"
-                min={-180}
-                max={180}
-                step={1}
-                value={selectedStamp.rotation}
-                onChange={(e) =>
-                  onUpdateStamp(selectedStamp.id, {
-                    rotation: parseInt(e.target.value, 10),
-                  })
-                }
-              />
-            </label>
-            <label className="space-y-1">
-              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                <span>Opacity</span>
-                <span className="text-wall">
-                  {Math.round((selectedStamp.opacity ?? 1) * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                className="pink-range"
-                min={0.15}
-                max={1}
-                step={0.05}
-                value={selectedStamp.opacity ?? 1}
-                onChange={(e) =>
-                  onUpdateStamp(selectedStamp.id, {
-                    opacity: parseFloat(e.target.value),
-                  })
-                }
-              />
-            </label>
+              {selectedStamp.kind !== "text" &&
+              (selectedStamp.borderWidth ?? 0) > 0 ? (
+                <MiniSwatchRow
+                  label="Border"
+                  value={selectedStamp.borderColor ?? "#FFFFFF"}
+                  onChange={(hex) =>
+                    onUpdateStamp(selectedStamp.id, { borderColor: hex })
+                  }
+                  ariaPrefix="sticker border"
+                />
+              ) : null}
+            </div>
           </div>
-
-          {selectedStamp.kind !== "upload" && !getStampImageSrc(selectedStamp) ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[9px] text-ash-dark">Fill</span>
-                <div className="flex items-center gap-1">
-                  {STAMP_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-label={`Set fill to ${hex}`}
-                      onClick={() =>
-                        onUpdateStamp(selectedStamp.id, { color: hex })
-                      }
-                      style={{ backgroundColor: hex }}
-                      className={`h-4 w-4 rounded-full border press-btn ${
-                        selectedStamp.color.toLowerCase() === hex.toLowerCase()
-                          ? "border-pink-vivid ring-1 ring-pink-vivid"
-                          : "border-white/20"
-                      }`}
-                    />
-                  ))}
-                  <CustomColorPicker
-                    value={selectedStamp.color}
-                    onChange={(hex) =>
-                      onUpdateStamp(selectedStamp.id, { color: hex })
-                    }
-                    ariaLabel="Custom sticker fill color"
-                    size="sm"
-                    align="right"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[9px] text-ash-dark">
-                  {selectedStamp.kind === "text" ? "Outline" : "Accent"}
-                </span>
-                <div className="flex items-center gap-1">
-                  {STAMP_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-label={`Set accent to ${hex}`}
-                      onClick={() =>
-                        onUpdateStamp(selectedStamp.id, { accentColor: hex })
-                      }
-                      style={{ backgroundColor: hex }}
-                      className={`h-4 w-4 rounded-full border press-btn ${
-                        selectedStamp.accentColor.toLowerCase() ===
-                        hex.toLowerCase()
-                          ? "border-pink-vivid ring-1 ring-pink-vivid"
-                          : "border-white/20"
-                      }`}
-                    />
-                  ))}
-                  <CustomColorPicker
-                    value={selectedStamp.accentColor}
-                    onChange={(hex) =>
-                      onUpdateStamp(selectedStamp.id, { accentColor: hex })
-                    }
-                    ariaLabel="Custom sticker accent color"
-                    size="sm"
-                    align="right"
-                  />
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+        );
+      })() : null}
     </aside>
   );
 });

@@ -3,8 +3,10 @@
 import { memo, useEffect, useRef } from "react";
 import type { StickerStamp } from "@/presets/types";
 import {
+  buildStampColorFilter,
   drawBuiltInStickerVector,
   getStampImageSrc,
+  preloadUploadedStampImage,
 } from "@/engine/stickerLibrary";
 import { loadStickerFont } from "@/lib/fontLoader";
 import { WORLD_REF_H, WORLD_REF_W, type WorldBox } from "@/engine/typographyPass";
@@ -26,42 +28,61 @@ interface IndependentStampLayerProps {
 }
 
 const VECTOR_BASE_PX = 220;
-const VECTOR_CANVAS_PAD = 1.2;
+const VECTOR_CANVAS_PAD = 1.24;
 const TEXT_BASE_SIZE = 220;
+const FX_IMAGE_DIM = 360;
 
 /**
- * Memoized visual content for a single non-image stamp (built-in vector art or
- * added free-text layer). Re-renders its local <canvas> ONLY when its own art
- * props change, NEVER when dragged, scaled, rotated, flipped, or when any other
- * layer moves or edits.
+ * Memoized visual renderer for any stamp needing local canvas drawing (vectors,
+ * free text layers, OR image cutouts with custom tint/border FX). Re-renders
+ * ONLY when its own appearance props change, NEVER on drag/scale/rotate!
  */
 const StampLocalCanvas = memo(function StampLocalCanvas({
   kind,
+  imageSrc,
   text,
   label,
   fontFamily,
   outlineWidth,
   color,
   accentColor,
+  hue,
+  saturation,
+  brightness,
+  contrast,
+  tintColor,
+  tintStrength,
+  borderWidth,
+  borderColor,
 }: {
   kind: string;
+  imageSrc?: string;
   text?: string;
   label: string;
   fontFamily?: string;
   outlineWidth?: number;
   color: string;
   accentColor: string;
+  hue?: number;
+  saturation?: number;
+  brightness?: number;
+  contrast?: number;
+  tintColor?: string;
+  tintStrength?: number;
+  borderWidth?: number;
+  borderColor?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    const draw = () => {
+
+    const paint = (loadedImg?: HTMLImageElement) => {
       if (cancelled || !canvasRef.current) return;
       const canvas = canvasRef.current;
-      const dpr = 2;
 
       if (kind === "text") {
+        const dpr = 2;
         const content = (text ?? label ?? "TAG").trim();
         const fam = fontFamily || "Archivo Black";
         const lines = content.length > 0 ? content.split("\n") : ["TAG"];
@@ -100,27 +121,111 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
         return;
       }
 
-      const cssDim = Math.round(VECTOR_BASE_PX * VECTOR_CANVAS_PAD);
-      if (canvas.width !== cssDim * dpr) canvas.width = cssDim * dpr;
-      if (canvas.height !== cssDim * dpr) canvas.height = cssDim * dpr;
+      const dpr = 2;
+      const dim = imageSrc ? FX_IMAGE_DIM : Math.round(VECTOR_BASE_PX * VECTOR_CANVAS_PAD);
+      const pxDim = Math.round(dim * dpr);
+      if (canvas.width !== pxDim) canvas.width = pxDim;
+      if (canvas.height !== pxDim) canvas.height = pxDim;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, (cssDim / 2) * dpr, (cssDim / 2) * dpr);
-      ctx.clearRect(-cssDim / 2, -cssDim / 2, cssDim, cssDim);
-      drawBuiltInStickerVector(ctx, kind, VECTOR_BASE_PX, color, accentColor);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, pxDim, pxDim);
+
+      const borderPx = Math.max(0, (borderWidth ?? 0) * (pxDim / 280));
+      const tintAmt = Math.max(0, Math.min(100, tintStrength ?? 0));
+      const filterStr = buildStampColorFilter({
+        hue,
+        saturation,
+        brightness,
+        contrast,
+      });
+
+      const srcBuf = document.createElement("canvas");
+      srcBuf.width = pxDim;
+      srcBuf.height = pxDim;
+      const sCtx = srcBuf.getContext("2d")!;
+      sCtx.translate(pxDim / 2, pxDim / 2);
+      if (filterStr !== "none") sCtx.filter = filterStr;
+
+      if (imageSrc && loadedImg) {
+        const inner = pxDim - Math.ceil(borderPx * 2 + 24);
+        const ratio = loadedImg.naturalWidth / Math.max(1, loadedImg.naturalHeight);
+        const dw = ratio >= 1 ? inner : inner * ratio;
+        const dh = ratio >= 1 ? inner / ratio : inner;
+        sCtx.imageSmoothingEnabled = true;
+        sCtx.imageSmoothingQuality = "high";
+        sCtx.drawImage(loadedImg, -dw / 2, -dh / 2, dw, dh);
+      } else if (!imageSrc) {
+        const innerSize = (VECTOR_BASE_PX * 0.92) * dpr;
+        drawBuiltInStickerVector(sCtx, kind, innerSize, color, accentColor);
+      }
+      sCtx.filter = "none";
+
+      if (tintAmt > 0 && tintColor) {
+        sCtx.setTransform(1, 0, 0, 1, 0, 0);
+        sCtx.globalCompositeOperation = "source-atop";
+        sCtx.globalAlpha = tintAmt / 100;
+        sCtx.fillStyle = tintColor;
+        sCtx.fillRect(0, 0, pxDim, pxDim);
+        sCtx.globalCompositeOperation = "source-over";
+        sCtx.globalAlpha = 1;
+      }
+
+      if (borderPx > 0) {
+        const borderBuf = document.createElement("canvas");
+        borderBuf.width = pxDim;
+        borderBuf.height = pxDim;
+        const bCtx = borderBuf.getContext("2d")!;
+        const steps = Math.max(14, Math.min(24, Math.ceil(borderPx * 1.4)));
+        for (let i = 0; i < steps; i++) {
+          const a = (i / steps) * Math.PI * 2;
+          bCtx.drawImage(srcBuf, Math.cos(a) * borderPx, Math.sin(a) * borderPx);
+        }
+        bCtx.globalCompositeOperation = "source-in";
+        bCtx.fillStyle = borderColor || "#FFFFFF";
+        bCtx.fillRect(0, 0, pxDim, pxDim);
+        ctx.drawImage(borderBuf, 0, 0);
+        borderBuf.width = 1;
+        borderBuf.height = 1;
+      }
+
+      ctx.drawImage(srcBuf, 0, 0);
+      srcBuf.width = 1;
+      srcBuf.height = 1;
     };
 
-    if (kind === "text" && fontFamily) {
-      draw();
-      void loadStickerFont(fontFamily, 700).then(draw);
+    if (imageSrc) {
+      void preloadUploadedStampImage(imageSrc)
+        .then((img) => paint(img))
+        .catch(() => null);
+    } else if (kind === "text" && fontFamily) {
+      paint();
+      void loadStickerFont(fontFamily, 700).then(() => paint());
     } else {
-      draw();
+      paint();
     }
 
     return () => {
       cancelled = true;
     };
-  }, [kind, text, label, fontFamily, outlineWidth, color, accentColor]);
+  }, [
+    kind,
+    imageSrc,
+    text,
+    label,
+    fontFamily,
+    outlineWidth,
+    color,
+    accentColor,
+    hue,
+    saturation,
+    brightness,
+    contrast,
+    tintColor,
+    tintStrength,
+    borderWidth,
+    borderColor,
+  ]);
 
   return (
     <canvas
@@ -132,8 +237,8 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
 
 /**
  * Truly independent GPU-positioned layer for any placed sticker, uploaded PNG,
- * or free text block. Dragging, resizing, rotating, or flipping mutates pure
- * GPU CSS transforms with ZERO re-renders of the base template or main text.
+ * or free text block. Dragging, resizing, rotating, flipping, or adjusting CSS
+ * color filters runs on GPU with ZERO re-renders of the template or main text.
  */
 export const IndependentStampLayer = memo(function IndependentStampLayer({
   stamp,
@@ -159,16 +264,30 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
       ? `scale(${stamp.flipX ? -1 : 1}, ${stamp.flipY ? -1 : 1})`
       : undefined;
 
+  const needsCanvasFx =
+    Boolean(imageSrc) &&
+    ((stamp.tintStrength ?? 0) > 0 || (stamp.borderWidth ?? 0) > 0);
+  const imgColorFilter =
+    imageSrc && !needsCanvasFx ? buildStampColorFilter(stamp) : "none";
+
+  const shadowFilter = stamp.shadow
+    ? "drop-shadow(0 8px 14px rgba(0, 0, 0, 0.48))"
+    : "";
+  const combinedFilter =
+    [imgColorFilter !== "none" ? imgColorFilter : "", shadowFilter]
+      .filter(Boolean)
+      .join(" ") || undefined;
+
   const visualW =
     stamp.kind === "text"
       ? drawSize * 2.4
-      : imageSrc
+      : imageSrc && !needsCanvasFx
         ? drawSize
         : drawSize * VECTOR_CANVAS_PAD;
   const visualH =
     stamp.kind === "text"
       ? drawSize * 1.45
-      : imageSrc
+      : imageSrc && !needsCanvasFx
         ? drawSize
         : drawSize * VECTOR_CANVAS_PAD;
 
@@ -219,13 +338,14 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
           width: `${visualW}px`,
           height: `${visualH}px`,
           opacity,
+          filter: combinedFilter,
           transform: flipTransform
             ? `translate(-50%, -50%) ${flipTransform}`
             : "translate(-50%, -50%)",
         }}
         className="pointer-events-none absolute top-1/2 left-1/2 flex items-center justify-center"
       >
-        {imageSrc ? (
+        {imageSrc && !needsCanvasFx ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={imageSrc}
@@ -237,12 +357,21 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
         ) : (
           <StampLocalCanvas
             kind={stamp.kind}
+            imageSrc={needsCanvasFx ? imageSrc : undefined}
             text={stamp.text}
             label={stamp.label}
             fontFamily={stamp.fontFamily}
             outlineWidth={stamp.outlineWidth}
             color={stamp.color}
             accentColor={stamp.accentColor}
+            hue={stamp.hue}
+            saturation={stamp.saturation}
+            brightness={stamp.brightness}
+            contrast={stamp.contrast}
+            tintColor={stamp.tintColor}
+            tintStrength={stamp.tintStrength}
+            borderWidth={stamp.borderWidth}
+            borderColor={stamp.borderColor}
           />
         )}
       </div>

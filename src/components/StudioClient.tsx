@@ -2091,6 +2091,95 @@ export function StudioClient({ preset }: StudioClientProps) {
                           updateConfig({ labelAccentColor: v })
                         }
                       />
+                      {config.substrate === "eggshell" ||
+                      config.substrate === "label228" ||
+                      config.substrate === "daisy-ring" ||
+                      config.substrate === "cloud-puff" ||
+                      config.substrate === "corp-oval" ? (
+                        <ColorStrip
+                          label={
+                            config.substrate === "daisy-ring"
+                              ? "Petals"
+                              : config.substrate === "cloud-puff"
+                                ? "Puffs"
+                                : config.substrate === "corp-oval"
+                                  ? "Rim"
+                                  : "Paper"
+                          }
+                          value={
+                            config.labelSecondaryColor ??
+                            (config.substrate === "daisy-ring"
+                              ? "#FCF7DE"
+                              : config.substrate === "cloud-puff"
+                                ? "#E5E7EB"
+                                : "#FAF8F3")
+                          }
+                          onChange={(v) =>
+                            updateConfig({ labelSecondaryColor: v })
+                          }
+                        />
+                      ) : null}
+                      {config.substrate !== "vinyl-square" ? (
+                        <ColorStrip
+                          label={
+                            config.substrate === "daisy-ring"
+                              ? "Center"
+                              : config.substrate === "street-plate"
+                                ? "Frame"
+                                : "Label Ink"
+                          }
+                          value={
+                            config.labelInkColor ??
+                            (config.substrate === "daisy-ring"
+                              ? "#FBC638"
+                              : config.substrate === "eggshell" ||
+                                  config.substrate === "label228"
+                                ? "#FAF8F3"
+                                : "#141413")
+                          }
+                          onChange={(v) => updateConfig({ labelInkColor: v })}
+                        />
+                      ) : null}
+
+                      <div className="grid grid-cols-2 gap-4 pt-1">
+                        <TactileSlider
+                          label="Outer border"
+                          value={config.labelBorderWidth ?? 0}
+                          min={0}
+                          max={24}
+                          unit="px"
+                          onChange={(v) =>
+                            updateConfig({
+                              labelBorderWidth: v,
+                              labelBorderColor:
+                                config.labelBorderColor || "#FFFFFF",
+                            })
+                          }
+                        />
+                        {config.substrate !== "corp-oval" &&
+                        config.substrate !== "cloud-puff" &&
+                        config.substrate !== "daisy-ring" ? (
+                          <TactileSlider
+                            label="Corners"
+                            value={config.labelRadius ?? 12}
+                            min={0}
+                            max={100}
+                            unit="%"
+                            onChange={(v) => updateConfig({ labelRadius: v })}
+                          />
+                        ) : null}
+                      </div>
+
+                      {(config.labelBorderWidth ?? 0) > 0 ? (
+                        <ColorStrip
+                          label="Border"
+                          value={config.labelBorderColor ?? "#FFFFFF"}
+                          onChange={(v) =>
+                            updateConfig({ labelBorderColor: v })
+                          }
+                        />
+                      ) : null}
+
                       <button
                         type="button"
                         onClick={() => updateConfig({ substrate: "diecut" })}

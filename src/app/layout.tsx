@@ -39,6 +39,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${dirtyline.variable} ${geist.variable} ${ibmMono.variable} h-full antialiased`}
     >
       <head>
+        <meta name="color-scheme" content="light dark" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var t=localStorage.getItem("color-scheme");if(t==="dark"||t==="light"){var m=document.querySelector(\'meta[name="color-scheme"]\');if(m)m.content=t;}}catch(e){}',
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"

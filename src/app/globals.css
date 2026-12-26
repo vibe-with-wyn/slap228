@@ -1,27 +1,180 @@
 @import "tailwindcss";
 
 :root {
-  /* 60% Dominant: Whitewashed Street Brick & Concrete Mortar */
-  --wall: #f5f5f5;
-  --brick: #ffffff;
-  --mortar: #e7e7ec;
-  --mortar-hover: #dcdce2;
-  --mortar-line: #d0d0d6;
+  /* Raw Light / Dark Token Pairs (60% Wall / 30% Spray Ink / 10% Hot Pink) */
+  --wall-light: #f5f5f5;
+  --wall-dark: #0c0b0f;
 
-  /* 30% Secondary: Jet Spray Black Ink & Dark Studio Stage */
-  --spray: #090809;
-  --spray-stage: #111014;
-  --spray-hover: #201e26;
-  --dock: rgba(14, 13, 16, 0.9);
-  --ash: #5a5960;
+  --brick-light: #ffffff;
+  --brick-dark: #15141a;
+
+  --mortar-light: #e7e7ec;
+  --mortar-dark: #201e27;
+
+  --mortar-hover-light: #dcdce2;
+  --mortar-hover-dark: #2a2834;
+
+  --mortar-line-light: #d0d0d6;
+  --mortar-line-dark: #2f2d38;
+
+  --spray-light: #090809;
+  --spray-dark: #f5f5f5;
+
+  --spray-stage-light: #111014;
+  --spray-stage-dark: #08070b;
+
+  --spray-hover-light: #201e26;
+  --spray-hover-dark: #24222c;
+
+  --dock-light: rgba(14, 13, 16, 0.9);
+  --dock-dark: rgba(18, 17, 22, 0.92);
+
+  --ash-light: #5a5960;
+  --ash-dark-page: #a19fab;
+
   --ash-dark: #9c9aa5;
-  --hairline: rgba(9, 8, 9, 0.11);
-  --hairline-dark: rgba(245, 245, 245, 0.12);
 
-  /* 10% Accent: Graffiti Hot Spray Pink (sampled from reference) */
-  --pink: #e32299;
-  --pink-vivid: #fd2ab0;
-  --pink-soft: rgba(253, 42, 176, 0.14);
+  --hairline-light: rgba(9, 8, 9, 0.11);
+  --hairline-dark-page: rgba(245, 245, 245, 0.11);
+  --hairline-dark: rgba(245, 245, 245, 0.14);
+
+  --pink-light: #e32299;
+  --pink-dark: #fd2ab0;
+
+  --pink-vivid-light: #fd2ab0;
+  --pink-vivid-dark: #ff55c2;
+
+  --pink-soft-light: rgba(253, 42, 176, 0.14);
+  --pink-soft-dark: rgba(253, 42, 176, 0.18);
+
+  --brick-grid-major-light: rgba(208, 208, 214, 0.55);
+  --brick-grid-major-dark: rgba(245, 245, 245, 0.065);
+  --brick-grid-minor-light: rgba(208, 208, 214, 0.35);
+  --brick-grid-minor-dark: rgba(245, 245, 245, 0.035);
+
+  --scrollbar-thumb-light: rgba(9, 8, 9, 0.24);
+  --scrollbar-thumb-dark: rgba(245, 245, 245, 0.24);
+
+  /* Active Semantic Tokens (Light Fallback Default) */
+  --wall: var(--wall-light);
+  --brick: var(--brick-light);
+  --mortar: var(--mortar-light);
+  --mortar-hover: var(--mortar-hover-light);
+  --mortar-line: var(--mortar-line-light);
+  --spray: var(--spray-light);
+  --spray-stage: var(--spray-stage-light);
+  --spray-hover: var(--spray-hover-light);
+  --dock: var(--dock-light);
+  --ash: var(--ash-light);
+  --hairline: var(--hairline-light);
+  --pink: var(--pink-light);
+  --pink-vivid: var(--pink-vivid-light);
+  --pink-soft: var(--pink-soft-light);
+  --brick-grid-major: var(--brick-grid-major-light);
+  --brick-grid-minor: var(--brick-grid-minor-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+
+  /* Follow user OS preference by default */
+  color-scheme: light dark;
+  accent-color: var(--pink);
+}
+
+/* Fallback for browsers without light-dark() support */
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --wall: var(--wall-dark);
+    --brick: var(--brick-dark);
+    --mortar: var(--mortar-dark);
+    --mortar-hover: var(--mortar-hover-dark);
+    --mortar-line: var(--mortar-line-dark);
+    --spray: var(--spray-dark);
+    --spray-stage: var(--spray-stage-dark);
+    --spray-hover: var(--spray-hover-dark);
+    --dock: var(--dock-dark);
+    --ash: var(--ash-dark-page);
+    --hairline: var(--hairline-dark-page);
+    --pink: var(--pink-dark);
+    --pink-vivid: var(--pink-vivid-dark);
+    --pink-soft: var(--pink-soft-dark);
+    --brick-grid-major: var(--brick-grid-major-dark);
+    --brick-grid-minor: var(--brick-grid-minor-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  }
+}
+
+/* Reflect explicit <meta name="color-scheme"> override in CSS */
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --wall: var(--wall-dark);
+  --brick: var(--brick-dark);
+  --mortar: var(--mortar-dark);
+  --mortar-hover: var(--mortar-hover-dark);
+  --mortar-line: var(--mortar-line-dark);
+  --spray: var(--spray-dark);
+  --spray-stage: var(--spray-stage-dark);
+  --spray-hover: var(--spray-hover-dark);
+  --dock: var(--dock-dark);
+  --ash: var(--ash-dark-page);
+  --hairline: var(--hairline-dark-page);
+  --pink: var(--pink-dark);
+  --pink-vivid: var(--pink-vivid-dark);
+  --pink-soft: var(--pink-soft-dark);
+  --brick-grid-major: var(--brick-grid-major-dark);
+  --brick-grid-minor: var(--brick-grid-minor-dark);
+  --scrollbar-thumb: var(--scrollbar-thumb-dark);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+/* Modern light-dark() token resolution driven automatically by color-scheme */
+@supports (color: light-dark(white, black)) {
+  :root {
+    --wall: light-dark(var(--wall-light), var(--wall-dark));
+    --brick: light-dark(var(--brick-light), var(--brick-dark));
+    --mortar: light-dark(var(--mortar-light), var(--mortar-dark));
+    --mortar-hover: light-dark(var(--mortar-hover-light), var(--mortar-hover-dark));
+    --mortar-line: light-dark(var(--mortar-line-light), var(--mortar-line-dark));
+    --spray: light-dark(var(--spray-light), var(--spray-dark));
+    --spray-stage: light-dark(var(--spray-stage-light), var(--spray-stage-dark));
+    --spray-hover: light-dark(var(--spray-hover-light), var(--spray-hover-dark));
+    --dock: light-dark(var(--dock-light), var(--dock-dark));
+    --ash: light-dark(var(--ash-light), var(--ash-dark-page));
+    --hairline: light-dark(var(--hairline-light), var(--hairline-dark-page));
+    --pink: light-dark(var(--pink-light), var(--pink-dark));
+    --pink-vivid: light-dark(var(--pink-vivid-light), var(--pink-vivid-dark));
+    --pink-soft: light-dark(var(--pink-soft-light), var(--pink-soft-dark));
+    --brick-grid-major: light-dark(var(--brick-grid-major-light), var(--brick-grid-major-dark));
+    --brick-grid-minor: light-dark(var(--brick-grid-minor-light), var(--brick-grid-minor-dark));
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+  }
+}
+
+/* Theme toggle icon visibility: zero-JS branching synced with OS + override */
+.theme-when-light {
+  display: inline-flex;
+}
+
+.theme-when-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-when-light {
+    display: none;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-when-dark {
+    display: inline-flex;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-when-light {
+  display: none;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-when-dark {
+  display: inline-flex;
 }
 
 @theme inline {
@@ -53,7 +206,6 @@
 html {
   background-color: var(--wall);
   color: var(--spray);
-  color-scheme: light;
 }
 
 body {
@@ -63,34 +215,40 @@ body {
   overflow-x: hidden;
 }
 
-/* Custom Zero-JS Architectural Scrollbars (replaces native OS scrollbars) */
+/* Adaptive Scrollbars (standard scrollbar-color + scoped WebKit fallback) */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(9, 8, 9, 0.22) transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
 
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
 
-*::-webkit-scrollbar-thumb {
-  background-color: rgba(9, 8, 9, 0.22);
-  border-radius: 999px;
-  border: 1px solid transparent;
-  background-clip: padding-box;
-}
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
-*::-webkit-scrollbar-thumb:hover {
-  background-color: var(--pink);
-}
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+  }
 
-*::-webkit-scrollbar-corner {
-  background: transparent;
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--pink);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 .spray-dock,
@@ -98,37 +256,46 @@ body {
 .slap-scroll-dark,
 .slap-scroll-dark * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(245, 245, 245, 0.2) transparent;
+  scrollbar-color: rgba(245, 245, 245, 0.22) transparent;
 }
 
-.spray-dock::-webkit-scrollbar,
-.spray-dock *::-webkit-scrollbar,
-.slap-scroll-dark::-webkit-scrollbar,
-.slap-scroll-dark *::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
+@supports not (scrollbar-color: auto) {
+  .spray-dock,
+  .spray-dock *,
+  .slap-scroll-dark,
+  .slap-scroll-dark * {
+    scrollbar-width: auto;
+  }
 
-.spray-dock::-webkit-scrollbar-track,
-.spray-dock *::-webkit-scrollbar-track,
-.slap-scroll-dark::-webkit-scrollbar-track,
-.slap-scroll-dark *::-webkit-scrollbar-track {
-  background: transparent;
-}
+  .spray-dock::-webkit-scrollbar,
+  .spray-dock *::-webkit-scrollbar,
+  .slap-scroll-dark::-webkit-scrollbar,
+  .slap-scroll-dark *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
 
-.spray-dock::-webkit-scrollbar-thumb,
-.spray-dock *::-webkit-scrollbar-thumb,
-.slap-scroll-dark::-webkit-scrollbar-thumb,
-.slap-scroll-dark *::-webkit-scrollbar-thumb {
-  background-color: rgba(245, 245, 245, 0.22);
-  border-radius: 999px;
-}
+  .spray-dock::-webkit-scrollbar-track,
+  .spray-dock *::-webkit-scrollbar-track,
+  .slap-scroll-dark::-webkit-scrollbar-track,
+  .slap-scroll-dark *::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
-.spray-dock::-webkit-scrollbar-thumb:hover,
-.spray-dock *::-webkit-scrollbar-thumb:hover,
-.slap-scroll-dark::-webkit-scrollbar-thumb:hover,
-.slap-scroll-dark *::-webkit-scrollbar-thumb:hover {
-  background-color: var(--pink-vivid);
+  .spray-dock::-webkit-scrollbar-thumb,
+  .spray-dock *::-webkit-scrollbar-thumb,
+  .slap-scroll-dark::-webkit-scrollbar-thumb,
+  .slap-scroll-dark *::-webkit-scrollbar-thumb {
+    background-color: rgba(245, 245, 245, 0.22);
+    border-radius: 999px;
+  }
+
+  .spray-dock::-webkit-scrollbar-thumb:hover,
+  .spray-dock *::-webkit-scrollbar-thumb:hover,
+  .slap-scroll-dark::-webkit-scrollbar-thumb:hover,
+  .slap-scroll-dark *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--pink-vivid);
+  }
 }
 
 @layer base {
@@ -136,6 +303,12 @@ body {
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--pink);
     outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
   }
 }
 
@@ -152,14 +325,45 @@ body {
   }
 }
 
+/* Component-Specific Dark Surfaces (Studio Docks, Dialogs, Context Menus, Toasts)
+ * Always locked dark so internal tokens never invert when the page theme toggles. */
+.slap-dark-surface {
+  color-scheme: dark;
+  --wall: #f5f5f5;
+  --spray: #090809;
+  --spray-stage: #111014;
+  --spray-hover: #201e26;
+  --ash-dark: #9c9aa5;
+  --hairline-dark: rgba(245, 245, 245, 0.14);
+  --pink: #e32299;
+  --pink-vivid: #fd2ab0;
+  color: #f5f5f5;
+  accent-color: #fd2ab0;
+}
+
 /* Frosted Jet-Black Spray Dock for Studio & Tool Controls */
 .spray-dock {
+  color-scheme: dark;
+  --wall: #f5f5f5;
+  --spray: #090809;
+  --spray-stage: #111014;
+  --spray-hover: #201e26;
+  --ash-dark: #9c9aa5;
+  --hairline-dark: rgba(245, 245, 245, 0.14);
+  --pink: #e32299;
+  --pink-vivid: #fd2ab0;
   background-color: var(--dock);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--hairline-dark);
-  box-shadow: 0 20px 50px rgba(3, 2, 2, 0.32);
-  color: var(--wall);
+  box-shadow: 0 20px 50px rgba(3, 2, 2, 0.42);
+  color: #f5f5f5;
+  accent-color: #fd2ab0;
+}
+
+/* Physical Light Print Preview (always light paper even in dark mode) */
+.sheet-paper-preview {
+  color-scheme: light;
 }
 
 /* Studio & Tool Canvas Backdrops */
@@ -174,6 +378,16 @@ body {
 
 .stage-brick {
   background-color: var(--wall);
+  background-image:
+    linear-gradient(to bottom, var(--brick-grid-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--brick-grid-minor) 1px, transparent 1px);
+  background-size: 64px 32px;
+}
+
+/* Pinned light-paper preview surface inside Studio's Surface switcher */
+.stage-paper-light {
+  color-scheme: light;
+  background-color: #f5f5f5;
   background-image:
     linear-gradient(to bottom, rgba(208, 208, 214, 0.55) 1px, transparent 1px),
     linear-gradient(to right, rgba(208, 208, 214, 0.35) 1px, transparent 1px);
@@ -250,22 +464,22 @@ input[type="range"].pink-range::-webkit-slider-thumb {
   appearance: none;
   width: 14px;
   height: 14px;
-  background: var(--wall);
-  border: 2px solid var(--spray);
+  background: #f5f5f5;
+  border: 2px solid #090809;
   border-radius: 50%;
   transition: transform 140ms ease-out, background-color 140ms ease-out;
 }
 
 input[type="range"].pink-range::-webkit-slider-thumb:hover {
-  background: var(--pink-vivid);
+  background: #fd2ab0;
   transform: scale(1.15);
 }
 
 input[type="range"].pink-range::-moz-range-thumb {
   width: 14px;
   height: 14px;
-  background: var(--wall);
-  border: 2px solid var(--spray);
+  background: #f5f5f5;
+  border: 2px solid #090809;
   border-radius: 50%;
 }
 

@@ -1480,6 +1480,115 @@ function getBuiltInStickerSprite(
 }
 
 /**
+ * Builds a CSS/Canvas2D color filter string from optional StickerStamp FX props.
+ */
+export function buildStampColorFilter(stamp: Partial<StickerStamp>): string {
+  const parts: string[] = [];
+  if (stamp.hue && Math.abs(stamp.hue) > 0.5) {
+    parts.push(`hue-rotate(${Math.round(stamp.hue)}deg)`);
+  }
+  if (stamp.saturation !== undefined && stamp.saturation !== 100) {
+    parts.push(`saturate(${Math.max(0, stamp.saturation)}%)`);
+  }
+  if (stamp.brightness !== undefined && stamp.brightness !== 100) {
+    parts.push(`brightness(${Math.max(20, stamp.brightness)}%)`);
+  }
+  if (stamp.contrast !== undefined && stamp.contrast !== 100) {
+    parts.push(`contrast(${Math.max(20, stamp.contrast)}%)`);
+  }
+  return parts.length > 0 ? parts.join(" ") : "none";
+}
+
+function drawStampWithVinylFx(
+  ctx: CanvasRenderingContext2D,
+  drawSource: (
+    sCtx: CanvasRenderingContext2D,
+    w: number,
+    h: number
+  ) => void,
+  drawW: number,
+  drawH: number,
+  stamp: StickerStamp,
+  scaleRatio: number
+) {
+  const borderPx = Math.max(0, (stamp.borderWidth ?? 0) * scaleRatio);
+  const tintAmt = Math.max(0, Math.min(100, stamp.tintStrength ?? 0));
+  const filterStr = buildStampColorFilter(stamp);
+  const hasShadow = Boolean(stamp.shadow);
+  const needOffscreen =
+    borderPx > 0 || tintAmt > 0 || filterStr !== "none";
+
+  if (!needOffscreen) {
+    if (hasShadow) {
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
+      ctx.shadowBlur = Math.max(8, 16 * scaleRatio);
+      ctx.shadowOffsetY = Math.max(4, 8 * scaleRatio);
+      drawSource(ctx, drawW, drawH);
+      ctx.restore();
+    } else {
+      drawSource(ctx, drawW, drawH);
+    }
+    return;
+  }
+
+  const pad = Math.ceil(borderPx + 6);
+  const bufW = Math.max(4, Math.ceil(drawW + pad * 2));
+  const bufH = Math.max(4, Math.ceil(drawH + pad * 2));
+
+  const srcBuf = document.createElement("canvas");
+  srcBuf.width = bufW;
+  srcBuf.height = bufH;
+  const sCtx = srcBuf.getContext("2d")!;
+  sCtx.translate(bufW / 2, bufH / 2);
+  if (filterStr !== "none") sCtx.filter = filterStr;
+  drawSource(sCtx, drawW, drawH);
+  sCtx.filter = "none";
+
+  if (tintAmt > 0 && stamp.tintColor) {
+    sCtx.setTransform(1, 0, 0, 1, 0, 0);
+    sCtx.globalCompositeOperation = "source-atop";
+    sCtx.globalAlpha = tintAmt / 100;
+    sCtx.fillStyle = stamp.tintColor;
+    sCtx.fillRect(0, 0, bufW, bufH);
+    sCtx.globalCompositeOperation = "source-over";
+    sCtx.globalAlpha = 1;
+  }
+
+  ctx.save();
+  if (hasShadow) {
+    ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
+    ctx.shadowBlur = Math.max(8, 16 * scaleRatio);
+    ctx.shadowOffsetY = Math.max(4, 8 * scaleRatio);
+  }
+
+  if (borderPx > 0) {
+    const borderBuf = document.createElement("canvas");
+    borderBuf.width = bufW;
+    borderBuf.height = bufH;
+    const bCtx = borderBuf.getContext("2d")!;
+    const steps = Math.max(12, Math.min(24, Math.ceil(borderPx * 1.6)));
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      bCtx.drawImage(srcBuf, Math.cos(a) * borderPx, Math.sin(a) * borderPx);
+    }
+    bCtx.globalCompositeOperation = "source-in";
+    bCtx.fillStyle = stamp.borderColor || "#FFFFFF";
+    bCtx.fillRect(0, 0, bufW, bufH);
+    ctx.drawImage(borderBuf, -bufW / 2, -bufH / 2, bufW, bufH);
+    borderBuf.width = 1;
+    borderBuf.height = 1;
+    // Only shadow the outer border silhouette, not double-shadow inner artwork
+    ctx.shadowColor = "transparent";
+  }
+
+  ctx.drawImage(srcBuf, -bufW / 2, -bufH / 2, bufW, bufH);
+  ctx.restore();
+  srcBuf.width = 1;
+  srcBuf.height = 1;
+}
+
+/**
  * Renders a placed StickerStamp onto a target Canvas2D context using canvas
  * dimensions (width, height) as the coordinate reference.
  */
@@ -1494,6 +1603,7 @@ export function drawPlacedStamp(
   const px = centerX + stamp.x * refW;
   const py = centerY + stamp.y * refH;
   const size = Math.max(36, stamp.scale * refH);
+  const scaleRatio = refH / 600;
   const alpha = stamp.opacity ?? 1;
 
   ctx.save();
@@ -1515,6 +1625,12 @@ export function drawPlacedStamp(
       const lineStep = fontSize * 0.96;
       const startY = -((lines.length - 1) * lineStep) / 2;
       const strokeW = Math.max(0, (stamp.outlineWidth ?? 10) * (size / 220));
+
+      if (stamp.shadow) {
+        ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+        ctx.shadowBlur = Math.max(8, 14 * scaleRatio);
+        ctx.shadowOffsetY = Math.max(4, 7 * scaleRatio);
+      }
 
       ctx.font = `700 ${fontSize}px "${fam}", sans-serif`;
       ctx.textAlign = "center";
@@ -1540,24 +1656,36 @@ export function drawPlacedStamp(
       const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
       const drawW = ratio >= 1 ? size : size * ratio;
       const drawH = ratio >= 1 ? size / ratio : size;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-    }
-  } else if (size <= 280) {
-    const sprite = getBuiltInStickerSprite(
-      stamp.kind,
-      stamp.color,
-      stamp.accentColor
-    );
-    if (sprite) {
-      const drawDim = size / 0.9;
-      ctx.drawImage(sprite, -drawDim / 2, -drawDim / 2, drawDim, drawDim);
-    } else {
-      drawBuiltInStickerVector(ctx, stamp.kind, size, stamp.color, stamp.accentColor);
+      drawStampWithVinylFx(
+        ctx,
+        (sCtx, w, h) => {
+          sCtx.imageSmoothingEnabled = true;
+          sCtx.imageSmoothingQuality = "high";
+          sCtx.drawImage(img, -w / 2, -h / 2, w, h);
+        },
+        drawW,
+        drawH,
+        stamp,
+        scaleRatio
+      );
     }
   } else {
-    drawBuiltInStickerVector(ctx, stamp.kind, size, stamp.color, stamp.accentColor);
+    const drawVec = (sCtx: CanvasRenderingContext2D) => {
+      if (size <= 280) {
+        const sprite = getBuiltInStickerSprite(
+          stamp.kind,
+          stamp.color,
+          stamp.accentColor
+        );
+        if (sprite) {
+          const drawDim = size / 0.9;
+          sCtx.drawImage(sprite, -drawDim / 2, -drawDim / 2, drawDim, drawDim);
+          return;
+        }
+      }
+      drawBuiltInStickerVector(sCtx, stamp.kind, size, stamp.color, stamp.accentColor);
+    };
+    drawStampWithVinylFx(ctx, drawVec, size * 1.12, size * 1.12, stamp, scaleRatio);
   }
 
   ctx.restore();

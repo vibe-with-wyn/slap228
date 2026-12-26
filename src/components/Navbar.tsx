@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSlapStore } from "@/store/useSlapStore";
 import { runViewTransition } from "@/lib/viewTransition";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_LINKS: { href: string; label: string; icon: GuidanceIconName }[] = [
   { href: "/", label: "Styles", icon: "gallery" },
@@ -89,23 +90,30 @@ export function Navbar() {
           })}
         </nav>
 
-        {/* Tray Link */}
-        <Link
-          href="/tools/sheet"
-          onClick={(e) => handleNav(e, "/tools/sheet")}
-          aria-label={`Saved tray, ${trayCount} items`}
-          className="press-btn flex items-center gap-2 px-2.5 py-1.5 text-[13px] font-medium text-ash hover:text-spray transition-colors duration-150"
-        >
-          <GuidanceIcon name="folder" size={16} />
-          <span className="hidden sm:inline">Tray</span>
+        {/* Right Controls: Theme Preference + Tray Link */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <ThemeToggle />
           <span
-            className={`font-mono text-[11px] ${
-              trayCount > 0 ? "text-pink-228 font-semibold" : "text-ash"
-            }`}
+            aria-hidden="true"
+            className="h-4 w-[1px] bg-hairline"
+          />
+          <Link
+            href="/tools/sheet"
+            onClick={(e) => handleNav(e, "/tools/sheet")}
+            aria-label={`Saved tray, ${trayCount} items`}
+            className="press-btn flex items-center gap-2 px-2.5 py-1.5 text-[13px] font-medium text-ash hover:text-spray transition-colors duration-150"
           >
-            {trayCount}
-          </span>
-        </Link>
+            <GuidanceIcon name="folder" size={16} />
+            <span className="hidden sm:inline">Tray</span>
+            <span
+              className={`font-mono text-[11px] ${
+                trayCount > 0 ? "text-pink-228 font-semibold" : "text-ash"
+              }`}
+            >
+              {trayCount}
+            </span>
+          </Link>
+        </div>
       </div>
     </header>
   );

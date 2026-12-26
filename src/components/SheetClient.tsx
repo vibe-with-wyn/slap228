@@ -193,7 +193,7 @@ export function SheetClient() {
         </div>
       ) : (
         <div
-          className={`bg-white rounded-[4px] border border-hairline p-5 sm:p-7 shadow-xl shadow-black/10 ${
+          className={`sheet-paper-preview bg-white rounded-[4px] border border-black/15 p-5 sm:p-7 shadow-xl shadow-black/25 ${
             paper === "label228"
               ? "w-full max-w-[560px] aspect-[6/4]"
               : paper === "letter"

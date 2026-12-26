@@ -113,7 +113,7 @@ interface MainTextLayoutMeta {
 
 const BACKDROP_CLASS: Record<BackdropType, string> = {
   mat: "stage-spray",
-  paper: "stage-brick",
+  paper: "stage-paper-light",
   pole: "stage-metal",
   laptop: "stage-desk",
 };
@@ -154,6 +154,11 @@ function getBaseTemplateFingerprint(c: StickerConfig): string {
   return [
     c.substrate,
     c.labelAccentColor,
+    c.labelSecondaryColor ?? "",
+    c.labelInkColor ?? "",
+    c.labelBorderColor ?? "",
+    c.labelBorderWidth ?? 0,
+    c.labelRadius ?? "",
     c.labelTopText,
     c.labelSubText ?? "",
     c.labelCodeText ?? "",
@@ -1690,7 +1695,7 @@ export const StudioCanvas = memo(function StudioCanvas({
             onPointerDown={(e) => e.stopPropagation()}
             className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 w-[340px]"
           >
-            <div className="relative flex flex-col items-center rounded-[12px] border border-dashed border-white/20 bg-spray/75 px-6 py-7 text-center backdrop-blur-sm">
+            <div className="slap-dark-surface relative flex flex-col items-center rounded-[12px] border border-dashed border-white/20 bg-spray/75 px-6 py-7 text-center backdrop-blur-sm">
               <span className="pointer-events-none absolute top-2 left-2 h-2.5 w-2.5 border-t border-l border-pink-vivid/70" />
               <span className="pointer-events-none absolute top-2 right-2 h-2.5 w-2.5 border-t border-r border-pink-vivid/70" />
               <span className="pointer-events-none absolute bottom-2 left-2 h-2.5 w-2.5 border-b border-l border-pink-vivid/70" />
@@ -1780,7 +1785,7 @@ export const StudioCanvas = memo(function StudioCanvas({
             top: `${clampedEditorY}px`,
             width: `${editorW}px`,
           }}
-          className="anim-fade fixed z-50 rounded-[10px] border border-pink-vivid/75 bg-[#121115] p-2.5 shadow-[0_20px_48px_rgba(0,0,0,0.72)]"
+          className="slap-dark-surface anim-fade fixed z-50 rounded-[10px] border border-pink-vivid/75 bg-[#121115] p-2.5 shadow-[0_20px_48px_rgba(0,0,0,0.72)]"
         >
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-pink-vivid">
@@ -1875,7 +1880,7 @@ export const StudioCanvas = memo(function StudioCanvas({
             top: `${clampedMenuY}px`,
             width: `${menuW}px`,
           }}
-          className="anim-fade fixed z-50 rounded-[10px] border border-white/15 bg-[#121115] p-1.5 shadow-[0_20px_48px_rgba(0,0,0,0.72)]"
+          className="slap-dark-surface anim-fade fixed z-50 rounded-[10px] border border-white/15 bg-[#121115] p-1.5 shadow-[0_20px_48px_rgba(0,0,0,0.72)]"
         >
           {contextMenu.kind === "main-text" ? (
             <>

@@ -181,8 +181,13 @@ export function drawLabel228Substrate(
   const padY = height * 0.09;
   const cardW = width - padX * 2;
   const cardH = height - padY * 2;
-  const radius = Math.round(Math.min(cardW, cardH) * 0.032);
+  const radius =
+    config.labelRadius !== undefined
+      ? Math.round(Math.min(cardW, cardH) * 0.22 * (config.labelRadius / 100))
+      : Math.round(Math.min(cardW, cardH) * 0.032);
   const accent = config.labelAccentColor || "#DF2927";
+  const paper = config.labelSecondaryColor || "#FAF8F3";
+  const headerInk = config.labelInkColor || paper;
   const topTitle = (config.labelTopText ?? "PRIORITY SLAP 228").toUpperCase();
   const codeText = (config.labelCodeText ?? "LABEL 228").toUpperCase();
   const fromText = config.labelFromText ?? "FROM:";
@@ -199,7 +204,7 @@ export function drawLabel228Substrate(
   ctx.shadowBlur = Math.round(width * 0.025);
   ctx.shadowOffsetY = Math.round(height * 0.014);
   drawRoundedRectPath(ctx, padX, padY, cardW, cardH, radius);
-  ctx.fillStyle = "#FAF8F3";
+  ctx.fillStyle = paper;
   ctx.fill();
   ctx.restore();
 
@@ -209,7 +214,7 @@ export function drawLabel228Substrate(
   ctx.clip();
 
   // Paper stock base
-  ctx.fillStyle = "#FAF8F3";
+  ctx.fillStyle = paper;
   ctx.fillRect(padX, padY, cardW, cardH);
 
   // Outer red shipping border frame
@@ -225,11 +230,11 @@ export function drawLabel228Substrate(
   ctx.fillRect(innerX, innerY, innerW, headerH);
 
   // White double-stripe accent line
-  ctx.fillStyle = "#FAF8F3";
+  ctx.fillStyle = headerInk;
   ctx.fillRect(innerX, innerY + headerH - Math.round(headerH * 0.14), innerW, Math.max(2, Math.round(headerH * 0.045)));
 
   // Header typography (left banner clamped cleanly so it never collides with serial stamp)
-  ctx.fillStyle = "#FAF8F3";
+  ctx.fillStyle = headerInk;
   if (topTitle.trim().length > 0) {
     ctx.font = `900 ${Math.round(headerH * 0.39)}px "Archivo", "Arial Black", sans-serif`;
     ctx.textAlign = "left";
@@ -330,6 +335,14 @@ export function drawLabel228Substrate(
   }
 
   ctx.restore();
+
+  if (config.labelBorderWidth && config.labelBorderWidth > 0) {
+    drawRoundedRectPath(ctx, padX, padY, cardW, cardH, radius);
+    ctx.strokeStyle = config.labelBorderColor || "#FFFFFF";
+    ctx.lineWidth = Math.max(2, config.labelBorderWidth * (width / 900));
+    ctx.stroke();
+  }
+
   ctx.restore();
 }
 
@@ -346,8 +359,13 @@ export function drawEggshellSubstrate(
   const padY = height * 0.1;
   const cardW = width - padX * 2;
   const cardH = height - padY * 2;
-  const radius = Math.round(Math.min(cardW, cardH) * 0.065);
+  const radius =
+    config.labelRadius !== undefined
+      ? Math.round(Math.min(cardW, cardH) * 0.24 * (config.labelRadius / 100))
+      : Math.round(Math.min(cardW, cardH) * 0.065);
   const accent = config.labelAccentColor || "#DF2927";
+  const paper = config.labelSecondaryColor || "#FAF8F3";
+  const headerInk = config.labelInkColor || "#FAF8F3";
   const rawTop = (config.labelTopText ?? "HELLO").toUpperCase();
   const hasExplicitSub = config.labelSubText !== undefined;
   let topWord = rawTop;
@@ -366,7 +384,7 @@ export function drawEggshellSubstrate(
   ctx.shadowBlur = Math.round(width * 0.025);
   ctx.shadowOffsetY = Math.round(height * 0.014);
   drawRoundedRectPath(ctx, padX, padY, cardW, cardH, radius);
-  ctx.fillStyle = "#FAF8F3";
+  ctx.fillStyle = paper;
   ctx.fill();
   ctx.restore();
 
@@ -380,7 +398,7 @@ export function drawEggshellSubstrate(
 
   // Customizable "HELLO" + "MY NAME IS" header text
   const headerH = Math.round(cardH * 0.27);
-  ctx.fillStyle = "#FAF8F3";
+  ctx.fillStyle = headerInk;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
@@ -411,7 +429,7 @@ export function drawEggshellSubstrate(
   const bellyInset = config.bleedOverSubstrate ? 0 : Math.round(cardW * 0.024);
   const bellyY = padY + headerH;
   const bellyH = cardH - headerH - Math.round(cardH * 0.085);
-  ctx.fillStyle = "#FAF8F3";
+  ctx.fillStyle = paper;
   ctx.fillRect(padX + bellyInset, bellyY, cardW - bellyInset * 2, bellyH);
 
   // Subtle destructible eggshell vinyl micro-crackle lines across edges
@@ -427,6 +445,14 @@ export function drawEggshellSubstrate(
 
   // Clean bottom band without promo watermark
   ctx.restore();
+
+  if (config.labelBorderWidth && config.labelBorderWidth > 0) {
+    drawRoundedRectPath(ctx, padX, padY, cardW, cardH, radius);
+    ctx.strokeStyle = config.labelBorderColor || "#FFFFFF";
+    ctx.lineWidth = Math.max(2, config.labelBorderWidth * (width / 900));
+    ctx.stroke();
+  }
+
   ctx.restore();
 }
 
@@ -504,7 +530,8 @@ export function drawCorpOvalSubstrate(
   const rx = Math.min(width * 0.43, height * 0.56);
   const ry = rx * 0.72;
   const fill = config.labelAccentColor || "#F3A2C6";
-  const ink = "#141413";
+  const rim = config.labelSecondaryColor || "#F9FAFB";
+  const ink = config.labelInkColor || "#141413";
   const topText = (config.labelTopText ?? "STREET PRESS CORP").toUpperCase();
   const subText = (config.labelSubText ?? "WORLDWIDE 228").toUpperCase();
   const codeText = (config.labelCodeText ?? "7665").toUpperCase();
@@ -517,9 +544,12 @@ export function drawCorpOvalSubstrate(
   ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
   ctx.shadowBlur = Math.round(rx * 0.07);
   ctx.shadowOffsetY = Math.round(ry * 0.045);
+  const rimExtra = config.labelBorderWidth
+    ? Math.max(0.03, config.labelBorderWidth * 0.004)
+    : 0.045;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, rx * 1.045, ry * 1.055, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "#F9FAFB";
+  ctx.ellipse(cx, cy, rx * (1 + rimExtra), ry * (1 + rimExtra * 1.2), 0, 0, Math.PI * 2);
+  ctx.fillStyle = config.labelBorderColor || rim;
   ctx.fill();
   ctx.restore();
 
@@ -637,7 +667,12 @@ export function drawCrateStackSubstrate(
   const side = Math.min(width * 0.78, height * 0.84);
   const padX = (width - side) / 2;
   const padY = (height - side) / 2;
+  const radius =
+    config.labelRadius !== undefined
+      ? Math.round(side * 0.24 * (config.labelRadius / 100))
+      : 0;
   const base = config.labelAccentColor || "#111112";
+  const subInk = config.labelInkColor || config.fillColor || "#FACC15";
   const subText = (config.labelSubText ?? "UPTOWN PRESS 228").toUpperCase();
 
   ctx.save();
@@ -646,18 +681,36 @@ export function drawCrateStackSubstrate(
   ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
   ctx.shadowBlur = Math.round(width * 0.024);
   ctx.shadowOffsetY = Math.round(height * 0.013);
-  ctx.fillStyle = base;
-  ctx.fillRect(padX, padY, side, side);
+  if (radius > 0) {
+    drawRoundedRectPath(ctx, padX, padY, side, side, radius);
+    ctx.fillStyle = base;
+    ctx.fill();
+  } else {
+    ctx.fillStyle = base;
+    ctx.fillRect(padX, padY, side, side);
+  }
   ctx.restore();
 
-  // Subtle matte black vinyl edge
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
-  ctx.lineWidth = Math.max(1, side * 0.004);
-  ctx.strokeRect(padX, padY, side, side);
+  // Subtle matte vinyl edge or custom outer border
+  const bw =
+    config.labelBorderWidth && config.labelBorderWidth > 0
+      ? Math.max(2, config.labelBorderWidth * (width / 900))
+      : Math.max(1, side * 0.004);
+  ctx.strokeStyle =
+    config.labelBorderWidth && config.labelBorderWidth > 0
+      ? config.labelBorderColor || "#FFFFFF"
+      : "rgba(255, 255, 255, 0.12)";
+  ctx.lineWidth = bw;
+  if (radius > 0) {
+    drawRoundedRectPath(ctx, padX, padY, side, side, radius);
+    ctx.stroke();
+  } else {
+    ctx.strokeRect(padX, padY, side, side);
+  }
 
-  // Tiny crisp yellow tracked micro-stamp along the bottom edge (matches #29)
+  // Tiny crisp tracked micro-stamp along the bottom edge (matches #29)
   if (subText.trim().length > 0) {
-    ctx.fillStyle = config.fillColor || "#FACC15";
+    ctx.fillStyle = subInk;
     ctx.font = `700 ${Math.max(9, Math.round(side * 0.036))}px "IBM Plex Mono", monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -680,7 +733,12 @@ export function drawHotStripSubstrate(
   const cardH = cardW * 0.35;
   const padX = (width - cardW) / 2;
   const padY = (height - cardH) / 2;
+  const radius =
+    config.labelRadius !== undefined
+      ? Math.round(cardH * 0.45 * (config.labelRadius / 100))
+      : 0;
   const base = config.labelAccentColor || "#0C0C0E";
+  const subInk = config.labelInkColor || "rgba(255, 255, 255, 0.78)";
   const subText = (config.labelSubText ?? "SLAP228.PRESS").toUpperCase();
 
   ctx.save();
@@ -689,17 +747,35 @@ export function drawHotStripSubstrate(
   ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
   ctx.shadowBlur = Math.round(width * 0.024);
   ctx.shadowOffsetY = Math.round(height * 0.013);
-  ctx.fillStyle = base;
-  ctx.fillRect(padX, padY, cardW, cardH);
+  if (radius > 0) {
+    drawRoundedRectPath(ctx, padX, padY, cardW, cardH, radius);
+    ctx.fillStyle = base;
+    ctx.fill();
+  } else {
+    ctx.fillStyle = base;
+    ctx.fillRect(padX, padY, cardW, cardH);
+  }
   ctx.restore();
 
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
-  ctx.lineWidth = Math.max(1, cardW * 0.0025);
-  ctx.strokeRect(padX, padY, cardW, cardH);
+  const bw =
+    config.labelBorderWidth && config.labelBorderWidth > 0
+      ? Math.max(2, config.labelBorderWidth * (width / 900))
+      : Math.max(1, cardW * 0.0025);
+  ctx.strokeStyle =
+    config.labelBorderWidth && config.labelBorderWidth > 0
+      ? config.labelBorderColor || "#FFFFFF"
+      : "rgba(255, 255, 255, 0.12)";
+  ctx.lineWidth = bw;
+  if (radius > 0) {
+    drawRoundedRectPath(ctx, padX, padY, cardW, cardH, radius);
+    ctx.stroke();
+  } else {
+    ctx.strokeRect(padX, padY, cardW, cardH);
+  }
 
   // Tiny corner micro-credit matching #40
   if (subText.trim().length > 0) {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.fillStyle = subInk;
     ctx.font = `600 ${Math.max(8, Math.round(cardH * 0.068))}px "IBM Plex Mono", monospace`;
     ctx.textAlign = "right";
     ctx.textBaseline = "bottom";
@@ -722,13 +798,17 @@ export function drawStreetPlateSubstrate(
   const cardH = cardW * 0.52;
   const padX = (width - cardW) / 2;
   const padY = (height - cardH) / 2;
-  const outerR = Math.round(cardH * 0.08);
+  const outerR =
+    config.labelRadius !== undefined
+      ? Math.round(cardH * 0.35 * (config.labelRadius / 100))
+      : Math.round(cardH * 0.08);
   const inset = Math.round(cardH * 0.072);
   const subText = (config.labelSubText ?? "SOUND PRESS").toUpperCase();
   const paper =
     config.labelAccentColor && config.labelAccentColor !== "#DF2927"
       ? config.labelAccentColor
       : "#F4F3EE";
+  const ink = config.labelInkColor || "#111214";
 
   ctx.save();
 
@@ -742,13 +822,19 @@ export function drawStreetPlateSubstrate(
   ctx.fill();
   ctx.restore();
 
-  // Subtle hairline outer edge
+  // Subtle hairline outer edge or custom outer border
   drawRoundedRectPath(ctx, padX, padY, cardW, cardH, outerR);
-  ctx.strokeStyle = "rgba(11, 12, 14, 0.35)";
-  ctx.lineWidth = Math.max(1.2, cardW * 0.003);
+  ctx.strokeStyle =
+    config.labelBorderWidth && config.labelBorderWidth > 0
+      ? config.labelBorderColor || "#FFFFFF"
+      : "rgba(11, 12, 14, 0.35)";
+  ctx.lineWidth =
+    config.labelBorderWidth && config.labelBorderWidth > 0
+      ? Math.max(2, config.labelBorderWidth * (width / 900))
+      : Math.max(1.2, cardW * 0.003);
   ctx.stroke();
 
-  // Heavy bold black inner frame (matches Lot Radio #1)
+  // Heavy bold inner frame (matches Lot Radio #1)
   drawRoundedRectPath(
     ctx,
     padX + inset,
@@ -757,14 +843,14 @@ export function drawStreetPlateSubstrate(
     cardH - inset * 2,
     Math.max(4, outerR * 0.55)
   );
-  ctx.strokeStyle = "#111214";
+  ctx.strokeStyle = ink;
   ctx.lineWidth = Math.max(3.5, cardW * 0.0145);
   ctx.stroke();
 
   // Wide-tracked bold sans-serif bottom subtitle (matches M U S I C on #1)
   if (subText.trim().length > 0) {
     const tracked = subText.split("").join(" ");
-    ctx.fillStyle = "#111214";
+    ctx.fillStyle = ink;
     ctx.font = `800 ${Math.max(11, Math.round(cardH * 0.095))}px "Archivo Black", "IBM Plex Mono", sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -790,6 +876,8 @@ export function drawCloudPuffSubstrate(
   const sx = bw / 320;
   const sy = bh / 172;
   const fill = config.labelAccentColor || "#F3A2C6";
+  const puffFill = config.labelSecondaryColor || "#E5E7EB";
+  const ink = config.labelInkColor || "#141413";
   const subText = (config.labelSubText ?? "DREAMIN IN THE CLOUDS").toUpperCase();
 
   const traceCloud = (scale = 1) => {
@@ -819,12 +907,12 @@ export function drawCloudPuffSubstrate(
   ctx.shadowBlur = Math.round(width * 0.022);
   ctx.shadowOffsetY = Math.round(height * 0.012);
   traceCloud(1);
-  ctx.fillStyle = "#FCE7F3";
+  ctx.fillStyle = config.labelBorderColor || "#FCE7F3";
   ctx.fill();
   ctx.restore();
 
   traceCloud(1);
-  ctx.strokeStyle = "#141413";
+  ctx.strokeStyle = ink;
   ctx.lineWidth = Math.max(2, bw * 0.009);
   ctx.lineJoin = "round";
   ctx.stroke();
@@ -833,7 +921,7 @@ export function drawCloudPuffSubstrate(
   traceCloud(0.95);
   ctx.fillStyle = fill;
   ctx.fill();
-  ctx.strokeStyle = "#141413";
+  ctx.strokeStyle = ink;
   ctx.lineWidth = Math.max(1.8, bw * 0.007);
   ctx.stroke();
 
@@ -855,9 +943,9 @@ export function drawCloudPuffSubstrate(
     const pr = cr * sx;
     ctx.beginPath();
     ctx.arc(px, py, pr, 0, Math.PI * 2);
-    ctx.fillStyle = "#E5E7EB";
+    ctx.fillStyle = puffFill;
     ctx.fill();
-    ctx.strokeStyle = "#141413";
+    ctx.strokeStyle = ink;
     ctx.lineWidth = Math.max(1.6, bw * 0.0065);
     ctx.stroke();
 
@@ -878,7 +966,7 @@ export function drawCloudPuffSubstrate(
 
   // Micro-caption cleanly nested in the lower pink pocket below puff bank
   if (subText.trim().length > 0) {
-    ctx.fillStyle = "#141413";
+    ctx.fillStyle = ink;
     ctx.font = `800 ${Math.max(9, Math.round(bh * 0.056))}px "IBM Plex Mono", monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -900,7 +988,10 @@ export function drawVinylSquareSubstrate(
   const side = Math.min(width * 0.8, height * 0.88);
   const padX = (width - side) / 2;
   const padY = (height - side) / 2;
-  const radius = Math.round(side * 0.035);
+  const radius =
+    config.labelRadius !== undefined
+      ? Math.round(side * 0.5 * (config.labelRadius / 100))
+      : Math.round(side * 0.035);
   const base = config.labelAccentColor || "#FFE600";
 
   ctx.save();
@@ -912,6 +1003,13 @@ export function drawVinylSquareSubstrate(
   ctx.fillStyle = base;
   ctx.fill();
   ctx.restore();
+
+  if (config.labelBorderWidth && config.labelBorderWidth > 0) {
+    drawRoundedRectPath(ctx, padX, padY, side, side, radius);
+    ctx.strokeStyle = config.labelBorderColor || "#FFFFFF";
+    ctx.lineWidth = Math.max(2, config.labelBorderWidth * (width / 900));
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -929,6 +1027,8 @@ export function drawDaisyRingSubstrate(
   const cy = height * 0.5;
   const r = Math.min(width, height) * 0.455;
   const bg = config.labelAccentColor || "#1B5236";
+  const petalFill = config.labelSecondaryColor || "#FCF7DE";
+  const coreFill = config.labelInkColor || "#FBC638";
   const textFill = config.fillColor || "#DE83C0";
 
   // Split live text cleanly across top & bottom arcs
@@ -946,6 +1046,14 @@ export function drawDaisyRingSubstrate(
   ctx.fillStyle = bg;
   ctx.fill();
   ctx.restore();
+
+  if (config.labelBorderWidth && config.labelBorderWidth > 0) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = config.labelBorderColor || "#FFFFFF";
+    ctx.lineWidth = Math.max(2, config.labelBorderWidth * (width / 900));
+    ctx.stroke();
+  }
 
   // Organic wavy psychedelic 11-petal cream daisy (no black outlines, wavy S-curve petals like 25.jpg)
   const petals = 11;
@@ -978,7 +1086,7 @@ export function drawDaisyRingSubstrate(
       -r * 0.12
     );
     ctx.closePath();
-    ctx.fillStyle = "#FCF7DE";
+    ctx.fillStyle = petalFill;
     ctx.fill();
     ctx.restore();
   }
@@ -987,7 +1095,7 @@ export function drawDaisyRingSubstrate(
   const faceR = r * 0.125;
   ctx.beginPath();
   ctx.arc(0, 0, faceR, 0, Math.PI * 2);
-  ctx.fillStyle = "#FBC638";
+  ctx.fillStyle = coreFill;
   ctx.fill();
 
   // Cute closed happy downward-arc eyes (u u) & smiling mouth
