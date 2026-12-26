@@ -23,15 +23,24 @@ export function Footer() {
             <Link
               href="/"
               onClick={(e) => handleNav(e, "/")}
-              className="inline-flex items-baseline gap-1 font-display text-[26px] leading-none tracking-[-0.02em] text-spray"
+              aria-label="Slap228 home"
+              className="group inline-block"
             >
-              <span>slap</span>
-              <span className="text-pink-228">228</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/slap228-sticker.webp"
+                alt="Slap228"
+                width={520}
+                height={403}
+                loading="lazy"
+                decoding="async"
+                className="h-14 w-auto select-none object-contain drop-shadow-[0_4px_10px_rgba(9,8,9,0.16)] transition-transform duration-150 group-hover:-rotate-2 group-hover:scale-105"
+              />
             </Link>
             <p className="text-[13px] leading-relaxed text-ash">
-              Browser sticker press for tags, throw-ups, chrome type, and 228
-              slaps. Everything renders on your own machine, straight to print
-              or chat, no login walls.
+              Built for people who would rather press their own 228 slaps than
+              beg a prompt box to fake a handstyle. Everything renders locally
+              on your machine and exports clean without a login screen in sight.
             </p>
           </div>
 
@@ -48,6 +57,15 @@ export function Footer() {
                   className="hover:text-pink-228 transition-colors duration-150"
                 >
                   Slap Styles
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/studio/blank"
+                  onClick={(e) => handleNav(e, "/studio/blank")}
+                  className="hover:text-pink-228 transition-colors duration-150"
+                >
+                  Blank Canvas
                 </Link>
               </li>
               <li>
@@ -96,7 +114,7 @@ export function Footer() {
 
         <div className="mt-10 flex flex-col gap-2 border-t border-hairline pt-6 text-[12px] text-ash sm:flex-row sm:items-center sm:justify-between">
           <p>© 2026 Slap228. Stay up.</p>
-          <p className="font-mono text-[11px]">Runs local / No account</p>
+          <p className="font-mono text-[11px]">Zero AI / Runs local</p>
         </div>
       </div>
     </footer>

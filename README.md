@@ -47,7 +47,7 @@ Every sticker below was rendered straight out of Slap228 in the browser:
 
 ## What it does
 
-Open the front page, type your word once, and watch it render across 19 street-culture styles at the same time: bubble throw-ups, wet wildstyle drips, mop handstyles on a 4x6 Label 228, 90s bootleg gold bling, West Coast blackletter with barbed wire, metal spikes, cybersigil chrome, Y2K liquid chrome, holo 3D bubbles, eggshell "Hello My Name Is" slaps, skate punk scratch, punk zine ransom blocks, 70s puff, varsity block, club press plates, matte crate stacks, hot-pink bumper strips, corporate ovals, and cloud puffs.
+Open the front page, type your word once, and watch it render across 21 distinct street-culture styles at the same time: bubble throw-ups, wet wildstyle drips, mop handstyles on a 4x6 Label 228, 90s bootleg gold bling, midnight bomber forcefields, metal spikes, cybersigil chrome, Chicano crew script, Y2K liquid chrome, holo 3D bubbles, brutalist rave slabs, eggshell "Hello My Name Is" slaps, skate punk scratch, punk zine ransom blocks, 70s puff, varsity block, club press plates, matte crate stacks, hot-pink bumper strips, corporate ovals, and cloud puffs.
 
 Click any style to jump into the studio. The chrome, metallic gold, holo foil, xerox toner, halftone, and VHS glitch run in real WebGL2 right on your machine, so the light actually shifts across the metal when you move your cursor. Every word on the sticker is editable too: the main tag, Label 228 banner, code, From/To lines, footer, Eggshell headline and subtitle, and badge sub-captions. Clear any field if you want it stripped back.
 

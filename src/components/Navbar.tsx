@@ -8,6 +8,7 @@ import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
 
 const NAV_LINKS: { href: string; label: string; icon: GuidanceIconName }[] = [
   { href: "/", label: "Styles", icon: "gallery" },
+  { href: "/studio/blank", label: "Canvas", icon: "pen" },
   { href: "/tools/diecut", label: "Die-Cut", icon: "image" },
   { href: "/tools/sheet", label: "Sheet", icon: "printer" },
 ];
@@ -48,7 +49,11 @@ export function Navbar() {
           {NAV_LINKS.map((item) => {
             const active =
               item.href === "/"
-                ? pathname === "/" || pathname.startsWith("/studio")
+                ? pathname === "/" ||
+                  (pathname.startsWith("/studio") &&
+                    pathname !== "/studio/blank")
+                : item.href === "/studio/blank"
+                ? pathname === "/studio/blank"
                 : pathname.startsWith(item.href);
 
             return (

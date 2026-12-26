@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import {
   CATEGORY_META,
   SAMPLE_WORDS,
@@ -10,40 +8,20 @@ import {
 } from "@/presets/catalog";
 import type { StyleCategory } from "@/presets/types";
 import { useSlapStore } from "@/store/useSlapStore";
-import { runViewTransition } from "@/lib/viewTransition";
 import { SpecimenCard } from "./SpecimenCard";
 import { GuidanceIcon } from "./GuidanceIcon";
 import { Footer } from "./Footer";
 
+const STYLES_PER_PAGE = 9;
+
 export function HomeClient() {
-  const router = useRouter();
   const previewText = useSlapStore((s) => s.previewText);
   const setPreviewText = useSlapStore((s) => s.setPreviewText);
-  const setPendingUpload = useSlapStore((s) => s.setPendingUpload);
-  const pushToast = useSlapStore((s) => s.pushToast);
 
   const [category, setCategory] = useState<StyleCategory | "all">("all");
+  const [page, setPage] = useState(1);
   const [sampleIdx, setSampleIdx] = useState(0);
   const [debouncedText, setDebouncedText] = useState(previewText);
-  const uploadInputRef = useRef<HTMLInputElement | null>(null);
-
-  const handleUploadToCanvas = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || !file.type.startsWith("image/")) {
-      if (file) pushToast("Drop a PNG, WebP, SVG, or JPG image");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const src = typeof reader.result === "string" ? reader.result : "";
-      if (!src) return;
-      const label = file.name.replace(/\.[^.]+$/, "").slice(0, 22) || "Upload";
-      setPendingUpload({ label, src });
-      runViewTransition(() => router.push("/studio/blank"));
-    };
-    reader.readAsDataURL(file);
-  };
 
   // Debounce canvas updates slightly so typing stays instant at 120fps
   useEffect(() => {
@@ -58,6 +36,36 @@ export function HomeClient() {
     return STYLE_PRESETS.filter((p) => p.category === category);
   }, [category]);
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredPresets.length / STYLES_PER_PAGE)
+  );
+  const safePage = Math.min(page, totalPages);
+
+  const pagedPresets = useMemo(() => {
+    const start = (safePage - 1) * STYLES_PER_PAGE;
+    return filteredPresets.slice(start, start + STYLES_PER_PAGE);
+  }, [filteredPresets, safePage]);
+
+  const rangeStart =
+    filteredPresets.length === 0 ? 0 : (safePage - 1) * STYLES_PER_PAGE + 1;
+  const rangeEnd = Math.min(
+    filteredPresets.length,
+    safePage * STYLES_PER_PAGE
+  );
+
+  const handleCategoryChange = (nextCategory: StyleCategory | "all") => {
+    setCategory(nextCategory);
+    setPage(1);
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    if (clamped === safePage) return;
+    setPage(clamped);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleShuffle = () => {
     const next = (sampleIdx + 1) % SAMPLE_WORDS.length;
     const word = SAMPLE_WORDS[next];
@@ -69,8 +77,28 @@ export function HomeClient() {
   return (
     <div className="flex flex-1 flex-col bg-wall">
       <div className="mx-auto w-full max-w-[1480px] flex-1 px-5 sm:px-8">
-        {/* Monumental Spray-Black Dirtyline Hero on Whitewashed Wall */}
+        {/* Centered Slap228 Mark + Humanized Intro + Spray-Black Dirtyline Hero */}
         <section className="pt-8 sm:pt-11 pb-6">
+          <div className="mb-7 flex flex-col items-center text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/slap228-sticker.webp"
+              alt="Slap228 sticker mark"
+              width={520}
+              height={403}
+              decoding="async"
+              fetchPriority="high"
+              className="mb-4 h-[96px] sm:h-[118px] w-auto select-none object-contain drop-shadow-[0_8px_18px_rgba(9,8,9,0.16)] transition-transform duration-200 hover:-rotate-2 hover:scale-[1.03]"
+            />
+            <p className="mx-auto max-w-[60ch] text-balance text-[14px] sm:text-[15px] leading-relaxed text-ash">
+              <span className="font-medium text-spray">
+                This is not AI, so yeah, you actually have to type your own tag.
+              </span>{" "}
+              Drop a word below to see it pressed live across every cut, or grab
+              a blank canvas and put in the work yourself.
+            </p>
+          </div>
+
           <div className="group relative flex items-end justify-between gap-4 border-b border-mortar-line focus-within:border-pink-vivid pb-3 transition-colors duration-200">
             <label htmlFor="live-specimen-input" className="sr-only">
               Type text to preview all sticker styles live
@@ -112,88 +140,110 @@ export function HomeClient() {
             </div>
           </div>
 
-          {/* Clean Editorial Category Navigation + Free Canvas Creation Actions */}
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div
-              role="tablist"
-              aria-label="Filter sticker styles"
-              className="snap-rail flex items-center gap-6 sm:gap-8"
-            >
-              {CATEGORY_META.map((cat) => {
-                const active = category === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    role="tab"
-                    type="button"
-                    aria-selected={active}
-                    onClick={() => setCategory(cat.id)}
-                    className={`relative shrink-0 pb-2.5 text-[13px] font-medium transition-colors duration-150 ${
-                      active ? "text-spray" : "text-ash hover:text-spray"
-                    }`}
-                  >
-                    <span>{cat.label}</span>
-                    <span
-                      className={`absolute inset-x-0 bottom-0 h-[2px] bg-pink-vivid origin-left transition-transform duration-200 ease-out ${
-                        active ? "scale-x-100" : "scale-x-0"
-                      }`}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2 pb-1.5">
-              <input
-                ref={uploadInputRef}
-                type="file"
-                accept="image/png,image/webp,image/svg+xml,image/jpeg"
-                onChange={handleUploadToCanvas}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => uploadInputRef.current?.click()}
-                className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-mortar-line bg-brick px-3 text-[12px] font-medium text-spray hover:border-spray hover:bg-mortar/40"
-              >
-                <GuidanceIcon name="up-arrow" size={13} />
-                <span>Upload to Canvas</span>
-              </button>
-              <Link
-                href="/studio/blank"
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey) return;
-                  e.preventDefault();
-                  setPendingUpload(null);
-                  runViewTransition(() => router.push("/studio/blank"));
-                }}
-                className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] bg-pink-228 px-3 text-[12px] font-medium text-white hover:bg-pink-vivid"
-              >
-                <GuidanceIcon name="more-add-plus" size={13} />
-                <span>Blank Canvas</span>
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* High-Contrast Street Sticker Wall */}
-        <section aria-label="Sticker styles" className="mt-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {filteredPresets.map((preset, index) => {
-              const featured =
-                category === "all" &&
-                (index === 0 || index === filteredPresets.length - 1);
+          {/* Clean Editorial Category Navigation */}
+          <div
+            role="tablist"
+            aria-label="Filter sticker styles"
+            className="snap-rail mt-5 flex items-center gap-6 sm:gap-8"
+          >
+            {CATEGORY_META.map((cat) => {
+              const active = category === cat.id;
               return (
-                <SpecimenCard
-                  key={preset.id}
-                  preset={preset}
-                  liveText={debouncedText}
-                  featured={featured}
-                  priority={index < 5}
-                />
+                <button
+                  key={cat.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => handleCategoryChange(cat.id)}
+                  className={`relative shrink-0 pb-2.5 text-[13px] font-medium transition-colors duration-150 ${
+                    active ? "text-spray" : "text-ash hover:text-spray"
+                  }`}
+                >
+                  <span>{cat.label}</span>
+                  <span
+                    className={`absolute inset-x-0 bottom-0 h-[2px] bg-pink-vivid origin-left transition-transform duration-200 ease-out ${
+                      active ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
+                </button>
               );
             })}
           </div>
+        </section>
+
+        {/* High-Contrast Street Sticker Wall (Balanced 3x3 Paginated Grid) */}
+        <section aria-label="Sticker styles" className="mt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {pagedPresets.map((preset, index) => (
+              <SpecimenCard
+                key={preset.id}
+                preset={preset}
+                liveText={debouncedText}
+                priority={index < 6}
+              />
+            ))}
+          </div>
+
+          {totalPages > 1 ? (
+            <nav
+              aria-label="Style pages"
+              className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-mortar-line pt-5"
+            >
+              <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ash">
+                Showing {String(rangeStart).padStart(2, "0")}-
+                {String(rangeEnd).padStart(2, "0")} of {filteredPresets.length}{" "}
+                styles
+              </p>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage === 1}
+                  onClick={() => handlePageChange(safePage - 1)}
+                  aria-label="Previous page"
+                  className="press-btn inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-mortar-line bg-brick px-3 text-[12px] font-medium text-spray hover:border-spray disabled:opacity-35 disabled:pointer-events-none"
+                >
+                  <GuidanceIcon name="right-arrow" size={14} />
+                  <span>Prev</span>
+                </button>
+
+                {Array.from({ length: totalPages }, (_, idx) => {
+                  const num = idx + 1;
+                  const active = num === safePage;
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => handlePageChange(num)}
+                      className={`press-btn flex h-9 w-9 items-center justify-center rounded-[8px] font-mono text-[12px] font-medium transition-colors duration-150 ${
+                        active
+                          ? "bg-pink-228 text-white"
+                          : "border border-mortar-line bg-brick text-ash hover:border-spray hover:text-spray"
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  disabled={safePage === totalPages}
+                  onClick={() => handlePageChange(safePage + 1)}
+                  aria-label="Next page"
+                  className="press-btn inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-mortar-line bg-brick px-3 text-[12px] font-medium text-spray hover:border-spray disabled:opacity-35 disabled:pointer-events-none"
+                >
+                  <span>Next</span>
+                  <GuidanceIcon
+                    name="right-arrow"
+                    size={14}
+                    className="-scale-x-100"
+                  />
+                </button>
+              </div>
+            </nav>
+          ) : null}
         </section>
       </div>
 
