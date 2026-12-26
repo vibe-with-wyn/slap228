@@ -17,7 +17,13 @@ import {
   type PixelBounds,
   type WorldBox,
 } from "@/engine/typographyPass";
-import { isCardSubstrate } from "@/engine/substrates";
+import {
+  getSubstrateSubtextZones,
+  isCardSubstrate,
+  splitDaisyRingText,
+  type SubtextFieldKey,
+  type SubtextZone,
+} from "@/engine/substrates";
 import { needsShaderPass, sharedStickerEngine } from "@/engine/webglPipeline";
 import { areFontsLoadedForConfig, loadFontsForConfig } from "@/lib/fontLoader";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
@@ -50,6 +56,7 @@ interface StudioCanvasProps {
     bgRotation?: number;
     bgOpacity?: number;
   }) => void;
+  onChangeLabelFields?: (patch: Partial<StickerConfig>) => void;
   onDeleteMainText?: () => void;
   onDuplicateMainText?: () => void;
   onDuplicateStamp?: (id: string) => void;
@@ -72,11 +79,15 @@ interface StudioCanvasProps {
 type ContextMenuState =
   | { kind: "main-text"; x: number; y: number }
   | { kind: "stamp"; stampId: string; x: number; y: number }
-  | { kind: "card"; x: number; y: number }
+  | { kind: "card"; subtextZone?: SubtextZone; x: number; y: number }
   | { kind: "stage"; x: number; y: number };
 
 interface InlineEditState {
-  targetId: string; // MAIN_TEXT_LAYER_ID or stamp.id
+  targetId: string; // MAIN_TEXT_LAYER_ID, stamp.id, or `subtext:${field}`
+  subtextField?: SubtextFieldKey;
+  subtextLabel?: string;
+  placeholder?: string;
+  maxLength?: number;
   clientX: number;
   clientY: number;
   originalText: string;
@@ -230,6 +241,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   onChangeMainText,
   onChangeMainTextTransform,
   onChangeBaseTransform,
+  onChangeLabelFields,
   onDeleteMainText,
   onDuplicateMainText,
   onDuplicateStamp,
@@ -340,6 +352,68 @@ export const StudioCanvas = memo(function StudioCanvas({
     []
   );
 
+  // Exact double-clickable sub-text hitboxes inside the template background layer
+  const subtextZones: SubtextZone[] =
+    isCard && baseMeta
+      ? getSubstrateSubtextZones(config, WORLD_REF_W, WORLD_REF_H)
+      : [];
+
+  const openSubtextEditor = useCallback(
+    (zone: SubtextZone, anchorClientX: number, anchorClientY: number) => {
+      setContextMenu(null);
+      onSelectLayer(BASE_TEMPLATE_LAYER_ID);
+      setInlineEdit({
+        targetId: `subtext:${zone.field}`,
+        subtextField: zone.field,
+        subtextLabel: zone.label,
+        placeholder: zone.placeholder,
+        maxLength: zone.maxLength,
+        clientX: anchorClientX,
+        clientY: anchorClientY + 18,
+        originalText: zone.value,
+        draft: zone.value,
+        multiline: false,
+      });
+    },
+    [onSelectLayer]
+  );
+
+  const applySubtextValue = useCallback(
+    (field: SubtextFieldKey, nextVal: string) => {
+      const cfg = configRef.current;
+      if (field === "daisyTop" || field === "daisyBottom") {
+        const cur = splitDaisyRingText(cfg);
+        const top = field === "daisyTop" ? nextVal : cur.topArc;
+        const bot = field === "daisyBottom" ? nextVal : cur.bottomArc;
+        onChangeLabelFields?.({
+          text: `${top}\n${bot}`,
+          labelTopText: top,
+          labelSubText: bot,
+        });
+        return;
+      }
+      if (cfg.substrate === "eggshell") {
+        // Always persist both fields explicitly so clearing one never falls back to splitting labelTopText
+        const rawTop = cfg.labelTopText ?? "HELLO";
+        const curTop =
+          cfg.labelSubText !== undefined
+            ? rawTop
+            : rawTop.split(" ").filter(Boolean)[0] ?? "";
+        const curSub =
+          cfg.labelSubText !== undefined
+            ? cfg.labelSubText
+            : rawTop.split(" ").filter(Boolean).slice(1).join(" ");
+        onChangeLabelFields?.({
+          labelTopText: field === "labelTopText" ? nextVal : curTop,
+          labelSubText: field === "labelSubText" ? nextVal : curSub,
+        });
+        return;
+      }
+      onChangeLabelFields?.({ [field]: nextVal } as Partial<StickerConfig>);
+    },
+    [onChangeLabelFields]
+  );
+
   const openInlineEditor = useCallback(
     (targetId: string, anchorClientX?: number, anchorClientY?: number) => {
       setContextMenu(null);
@@ -414,7 +488,9 @@ export const StudioCanvas = memo(function StudioCanvas({
     const cur = inlineEditRef.current;
     setInlineEdit(null);
     if (!cur) return;
-    if (cur.targetId === MAIN_TEXT_LAYER_ID) {
+    if (cur.subtextField) {
+      applySubtextValue(cur.subtextField, cur.originalText);
+    } else if (cur.targetId === MAIN_TEXT_LAYER_ID) {
       onChangeMainText(cur.originalText);
     } else {
       onChangeStamp(cur.targetId, {
@@ -422,13 +498,17 @@ export const StudioCanvas = memo(function StudioCanvas({
         label: cur.originalText.trim().slice(0, 22) || "Text",
       });
     }
-  }, [onChangeMainText, onChangeStamp]);
+  }, [applySubtextValue, onChangeMainText, onChangeStamp]);
 
   const handleInlineDraftChange = useCallback(
     (nextVal: string) => {
       const cur = inlineEditRef.current;
       if (!cur) return;
-      if (cur.targetId === MAIN_TEXT_LAYER_ID) {
+      if (cur.subtextField) {
+        const single = nextVal.replace(/\r?\n/g, " ");
+        setInlineEdit({ ...cur, draft: single });
+        applySubtextValue(cur.subtextField, single);
+      } else if (cur.targetId === MAIN_TEXT_LAYER_ID) {
         setInlineEdit({ ...cur, draft: nextVal });
         onChangeMainText(nextVal);
       } else {
@@ -440,7 +520,7 @@ export const StudioCanvas = memo(function StudioCanvas({
         });
       }
     },
-    [onChangeMainText, onChangeStamp]
+    [applySubtextValue, onChangeMainText, onChangeStamp]
   );
 
   // Auto-focus and select all text whenever inline editor opens
@@ -1327,6 +1407,52 @@ export const StudioCanvas = memo(function StudioCanvas({
             aria-label="Template base substrate"
           />
 
+          {/* Double-clickable sub-text hitboxes positioned 1-to-1 over every template label */}
+          {baseMeta &&
+            subtextZones.map((zone) => {
+              const localCx =
+                (zone.x + zone.w / 2 - WORLD_REF_W / 2 - baseMeta.visualBox.cx) *
+                bgScale;
+              const localCy =
+                (zone.y + zone.h / 2 - WORLD_REF_H / 2 - baseMeta.visualBox.cy) *
+                bgScale;
+              return (
+                <div
+                  key={zone.field}
+                  data-subtext-field={zone.field}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    openSubtextEditor(
+                      zone,
+                      rect.left + rect.width / 2,
+                      rect.bottom
+                    );
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onSelectLayer(BASE_TEMPLATE_LAYER_ID);
+                    openContextMenuAt({
+                      kind: "card",
+                      subtextZone: zone,
+                      x: e.clientX,
+                      y: e.clientY,
+                    });
+                  }}
+                  style={{
+                    left: `calc(50% + ${localCx}px)`,
+                    top: `calc(50% + ${localCy}px)`,
+                    width: `${zone.w * bgScale}px`,
+                    height: `${zone.h * bgScale}px`,
+                    transform: "translate(-50%, -50%)",
+                  }}
+                  title={`Double-click to rewrite ${zone.label}`}
+                  className="absolute z-[14] cursor-text rounded-[5px] border border-transparent hover:border-dashed hover:border-pink-vivid/80 hover:bg-pink-vivid/[0.08] transition-colors duration-100"
+                />
+              );
+            })}
+
           {baseWorldBox && selectedLayerId === BASE_TEMPLATE_LAYER_ID ? (
             <>
               <button
@@ -1658,9 +1784,11 @@ export const StudioCanvas = memo(function StudioCanvas({
         >
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-pink-vivid">
-              {inlineEdit.targetId === MAIN_TEXT_LAYER_ID
-                ? "Rewrite the Tag"
-                : "Rewrite This Line"}
+              {inlineEdit.subtextLabel
+                ? `Rewrite ${inlineEdit.subtextLabel}`
+                : inlineEdit.targetId === MAIN_TEXT_LAYER_ID
+                  ? "Rewrite the Tag"
+                  : "Rewrite This Line"}
             </span>
             <div className="flex items-center gap-1">
               {isCard && inlineEdit.targetId === MAIN_TEXT_LAYER_ID ? (
@@ -1689,7 +1817,9 @@ export const StudioCanvas = memo(function StudioCanvas({
           <textarea
             ref={inlineInputRef}
             rows={inlineEdit.multiline ? 2 : 1}
-            maxLength={inlineEdit.multiline ? 42 : 28}
+            maxLength={
+              inlineEdit.maxLength ?? (inlineEdit.multiline ? 42 : 28)
+            }
             value={inlineEdit.draft}
             onChange={(e) => handleInlineDraftChange(e.target.value)}
             onKeyDown={(e) => {
@@ -1707,7 +1837,11 @@ export const StudioCanvas = memo(function StudioCanvas({
                 commitInlineEdit();
               }
             }}
-            placeholder="Type something decent..."
+            placeholder={
+              inlineEdit.subtextField
+                ? `${inlineEdit.placeholder ?? "Type text"} (blank to hide)`
+                : "Type something decent..."
+            }
             className="w-full resize-none rounded-[7px] border border-hairline-dark bg-spray px-2.5 py-2 font-mono text-[13px] text-wall placeholder:text-ash-dark/45 focus:border-pink-vivid focus:outline-none"
           />
 
@@ -1880,6 +2014,19 @@ export const StudioCanvas = memo(function StudioCanvas({
 
           {contextMenu.kind === "card" ? (
             <>
+              {contextMenu.subtextZone
+                ? renderMenuButton(
+                    `Rewrite ${contextMenu.subtextZone.label}`,
+                    "pen",
+                    () =>
+                      openSubtextEditor(
+                        contextMenu.subtextZone!,
+                        contextMenu.x,
+                        contextMenu.y
+                      ),
+                    { shortcut: "Dbl-click" }
+                  )
+                : null}
               {renderMenuButton("Edit base & color", "card", () =>
                 onOpenPanel?.("finish")
               )}

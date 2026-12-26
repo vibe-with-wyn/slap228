@@ -32,7 +32,7 @@ import {
   copyPngToClipboard,
   renderThumbnailDataUrl,
 } from "@/export/exporters";
-import { isCardSubstrate } from "@/engine/substrates";
+import { isCardSubstrate, splitDaisyRingText } from "@/engine/substrates";
 import {
   STICKER_LIBRARY,
   preloadUploadedStampImage,
@@ -1352,19 +1352,69 @@ export function StudioClient({ preset }: StudioClientProps) {
       );
     }
 
+    if (config.substrate === "daisy-ring") {
+      const { topArc, bottomArc } = splitDaisyRingText(config);
+      return (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Top ring</span>
+            <input
+              type="text"
+              maxLength={22}
+              value={topArc}
+              onChange={(e) =>
+                updateConfig({
+                  text: `${e.target.value}\n${bottomArc}`,
+                  labelTopText: e.target.value,
+                  labelSubText: bottomArc,
+                })
+              }
+              placeholder="KEEP PUSHING"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] text-ash-dark">Bottom ring</span>
+            <input
+              type="text"
+              maxLength={22}
+              value={bottomArc}
+              onChange={(e) =>
+                updateConfig({
+                  text: `${topArc}\n${e.target.value}`,
+                  labelTopText: topArc,
+                  labelSubText: e.target.value,
+                })
+              }
+              placeholder="FORWARD"
+              className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
+            />
+          </label>
+        </div>
+      );
+    }
+
     if (
       config.substrate === "street-plate" ||
       config.substrate === "crate-stack" ||
       config.substrate === "hot-strip" ||
       config.substrate === "cloud-puff"
     ) {
+      const defaultSub =
+        config.substrate === "crate-stack"
+          ? "UPTOWN PRESS 228"
+          : config.substrate === "hot-strip"
+            ? "SLAP228.PRESS"
+            : config.substrate === "street-plate"
+              ? "SOUND PRESS"
+              : "DREAMIN IN THE CLOUDS";
       return (
         <label className="block space-y-1">
           <span className="block text-[11px] text-ash-dark">Sub-caption</span>
           <input
             type="text"
             maxLength={32}
-            value={config.labelSubText ?? ""}
+            value={config.labelSubText ?? defaultSub}
             onChange={(e) => updateConfig({ labelSubText: e.target.value })}
             placeholder="Bottom line (leave blank to kill it)"
             className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/40 focus:border-pink-vivid focus:outline-none"
@@ -1391,6 +1441,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         onChangeMainText={handleChangeMainText}
         onChangeMainTextTransform={handleUpdateMainTextTransform}
         onChangeBaseTransform={handleUpdateBaseTransform}
+        onChangeLabelFields={updateConfig}
         onDeleteMainText={handleDeleteMainText}
         onDuplicateMainText={handleDuplicateMainText}
         onDuplicateStamp={handleDuplicateStamp}

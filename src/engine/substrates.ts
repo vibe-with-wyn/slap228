@@ -932,27 +932,7 @@ export function drawDaisyRingSubstrate(
   const textFill = config.fillColor || "#DE83C0";
 
   // Split live text cleanly across top & bottom arcs
-  const raw = (config.text || "KEEP PUSHING\nFORWARD").trim();
-  const display = config.uppercase ? raw.toUpperCase() : raw;
-  const lines = display.split("\n").map((l) => l.trim()).filter(Boolean);
-  let topArc = "";
-  let bottomArc = "";
-  if (lines.length >= 2) {
-    topArc = lines[0];
-    bottomArc = lines.slice(1).join(" ");
-  } else {
-    const words = display.split(/\s+/).filter(Boolean);
-    if (words.length >= 3) {
-      topArc = words.slice(0, 2).join(" ");
-      bottomArc = words.slice(2).join(" ");
-    } else if (words.length === 2) {
-      topArc = words[0];
-      bottomArc = words[1];
-    } else {
-      topArc = display;
-      bottomArc = (config.labelSubText ?? "FORWARD").toUpperCase();
-    }
-  }
+  const { topArc, bottomArc } = splitDaisyRingText(config);
 
   ctx.save();
 
@@ -1086,6 +1066,351 @@ export function drawDaisyRingSubstrate(
   drawGroovyArc(bottomArc, true);
 
   ctx.restore();
+}
+
+export type SubtextFieldKey =
+  | "labelTopText"
+  | "labelSubText"
+  | "labelCodeText"
+  | "labelFromText"
+  | "labelToText"
+  | "labelFooterText"
+  | "daisyTop"
+  | "daisyBottom";
+
+export interface SubtextZone {
+  field: SubtextFieldKey;
+  label: string;
+  value: string;
+  placeholder: string;
+  maxLength: number;
+  /** Rect in card-local coordinates [0..width, 0..height] matching drawCardSubstrate */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function splitDaisyRingText(config: StickerConfig): {
+  topArc: string;
+  bottomArc: string;
+} {
+  const raw = (config.text || "KEEP PUSHING\nFORWARD").replace(/\r/g, "");
+  const display = config.uppercase ? raw.toUpperCase() : raw;
+  const rawLines = display.split("\n");
+  if (rawLines.length >= 2) {
+    return {
+      topArc: rawLines[0].trim(),
+      bottomArc: rawLines.slice(1).join(" ").trim(),
+    };
+  }
+  const trimmed = display.trim();
+  if (config.labelSubText !== undefined) {
+    return {
+      topArc: trimmed,
+      bottomArc: config.uppercase
+        ? config.labelSubText.toUpperCase()
+        : config.labelSubText,
+    };
+  }
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length >= 3) {
+    return {
+      topArc: words.slice(0, 2).join(" "),
+      bottomArc: words.slice(2).join(" "),
+    };
+  }
+  if (words.length === 2) {
+    return { topArc: words[0], bottomArc: words[1] };
+  }
+  return { topArc: trimmed, bottomArc: "" };
+}
+
+/**
+ * Returns exact double-clickable sub-text hitboxes and live resolved values
+ * for every card/badge substrate, matching each draw*Substrate function 1-to-1.
+ */
+export function getSubstrateSubtextZones(
+  config: StickerConfig,
+  width: number,
+  height: number
+): SubtextZone[] {
+  if (config.substrate === "eggshell") {
+    const padX = width * 0.09;
+    const padY = height * 0.1;
+    const cardW = width - padX * 2;
+    const cardH = height - padY * 2;
+    const headerH = Math.round(cardH * 0.27);
+    const rawTop = config.labelTopText ?? "HELLO";
+    const hasExplicitSub = config.labelSubText !== undefined;
+    const topVal = hasExplicitSub
+      ? rawTop
+      : rawTop.split(" ").filter(Boolean)[0] ?? "";
+    const subVal = hasExplicitSub
+      ? config.labelSubText ?? ""
+      : rawTop.split(" ").filter(Boolean).slice(1).join(" ");
+    return [
+      {
+        field: "labelTopText",
+        label: "Headline",
+        value: topVal,
+        placeholder: "HELLO",
+        maxLength: 20,
+        x: padX + cardW * 0.12,
+        y: padY + headerH * 0.06,
+        w: cardW * 0.76,
+        h: headerH * 0.56,
+      },
+      {
+        field: "labelSubText",
+        label: "Subtitle",
+        value: subVal,
+        placeholder: "MY NAME IS",
+        maxLength: 28,
+        x: padX + cardW * 0.16,
+        y: padY + headerH * 0.62,
+        w: cardW * 0.68,
+        h: headerH * 0.36,
+      },
+    ];
+  }
+
+  if (config.substrate === "label228") {
+    const padX = width * 0.08;
+    const padY = height * 0.09;
+    const cardW = width - padX * 2;
+    const cardH = height - padY * 2;
+    const inset = Math.round(cardW * 0.022);
+    const innerX = padX + inset;
+    const innerY = padY + inset;
+    const innerW = cardW - inset * 2;
+    const innerH = cardH - inset * 2;
+    const headerH = Math.round(innerH * 0.2);
+    const writeTop = innerY + headerH + innerH * 0.03;
+    const footerY = innerY + innerH - Math.round(innerH * 0.085);
+    return [
+      {
+        field: "labelTopText",
+        label: "Banner",
+        value: config.labelTopText ?? "PRIORITY SLAP 228",
+        placeholder: "PRIORITY SLAP 228",
+        maxLength: 28,
+        x: innerX + innerW * 0.02,
+        y: innerY + headerH * 0.12,
+        w: innerW * 0.6,
+        h: headerH * 0.7,
+      },
+      {
+        field: "labelCodeText",
+        label: "Code",
+        value: config.labelCodeText ?? "LABEL 228",
+        placeholder: "LABEL 228",
+        maxLength: 16,
+        x: innerX + innerW * 0.64,
+        y: innerY + headerH * 0.12,
+        w: innerW * 0.34,
+        h: headerH * 0.7,
+      },
+      {
+        field: "labelFromText",
+        label: "From Line",
+        value: config.labelFromText ?? "FROM:",
+        placeholder: "FROM:",
+        maxLength: 24,
+        x: innerX + innerW * 0.02,
+        y: writeTop,
+        w: innerW * 0.44,
+        h: cardH * 0.036,
+      },
+      {
+        field: "labelToText",
+        label: "To Line",
+        value: config.labelToText ?? "TO:",
+        placeholder: "TO:",
+        maxLength: 24,
+        x: innerX + innerW * 0.02,
+        y: writeTop + cardH * 0.038,
+        w: innerW * 0.44,
+        h: cardH * 0.036,
+      },
+      {
+        field: "labelFooterText",
+        label: "Footer",
+        value: config.labelFooterText ?? "PRIORITY LABEL 228",
+        placeholder: "PRIORITY LABEL 228",
+        maxLength: 32,
+        x: innerX + innerW * 0.02,
+        y: footerY + 2,
+        w: innerW * 0.66,
+        h: innerH * 0.08,
+      },
+    ];
+  }
+
+  if (config.substrate === "crate-stack") {
+    const side = Math.min(width * 0.78, height * 0.84);
+    const padX = (width - side) / 2;
+    const padY = (height - side) / 2;
+    return [
+      {
+        field: "labelSubText",
+        label: "Bottom Line",
+        value: config.labelSubText ?? "UPTOWN PRESS 228",
+        placeholder: "UPTOWN PRESS 228",
+        maxLength: 32,
+        x: padX + side * 0.12,
+        y: padY + side * 0.85,
+        w: side * 0.76,
+        h: side * 0.12,
+      },
+    ];
+  }
+
+  if (config.substrate === "hot-strip") {
+    const cardW = Math.min(width * 0.88, height * 1.66);
+    const cardH = cardW * 0.35;
+    const padX = (width - cardW) / 2;
+    const padY = (height - cardH) / 2;
+    return [
+      {
+        field: "labelSubText",
+        label: "Corner Stamp",
+        value: config.labelSubText ?? "SLAP228.PRESS",
+        placeholder: "SLAP228.PRESS",
+        maxLength: 32,
+        x: padX + cardW * 0.5,
+        y: padY + cardH * 0.76,
+        w: cardW * 0.48,
+        h: cardH * 0.22,
+      },
+    ];
+  }
+
+  if (config.substrate === "street-plate") {
+    const cardW = Math.min(width * 0.84, height * 1.48);
+    const cardH = cardW * 0.52;
+    const padX = (width - cardW) / 2;
+    const padY = (height - cardH) / 2;
+    return [
+      {
+        field: "labelSubText",
+        label: "Subtitle",
+        value: config.labelSubText ?? "SOUND PRESS",
+        placeholder: "SOUND PRESS",
+        maxLength: 32,
+        x: padX + cardW * 0.12,
+        y: padY + cardH * 0.71,
+        w: cardW * 0.76,
+        h: cardH * 0.19,
+      },
+    ];
+  }
+
+  if (config.substrate === "corp-oval") {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const rx = Math.min(width * 0.43, height * 0.56);
+    const ry = rx * 0.72;
+    return [
+      {
+        field: "labelTopText",
+        label: "Top Curve",
+        value: config.labelTopText ?? "STREET PRESS CORP",
+        placeholder: "STREET PRESS CORPORATION",
+        maxLength: 32,
+        x: cx - rx * 0.76,
+        y: cy - ry * 0.99,
+        w: rx * 1.52,
+        h: ry * 0.32,
+      },
+      {
+        field: "labelSubText",
+        label: "Sub-Stamp",
+        value: config.labelSubText ?? "WORLDWIDE 228",
+        placeholder: "ALL CITY 228",
+        maxLength: 24,
+        x: cx - rx * 0.36,
+        y: cy + ry * 0.22,
+        w: rx * 0.72,
+        h: ry * 0.25,
+      },
+      {
+        field: "labelCodeText",
+        label: "Pill Code",
+        value: config.labelCodeText ?? "7665",
+        placeholder: "7665",
+        maxLength: 10,
+        x: cx - rx * 0.28,
+        y: cy + ry * 0.67,
+        w: rx * 0.56,
+        h: ry * 0.27,
+      },
+      {
+        field: "labelFooterText",
+        label: "Monogram",
+        value: config.labelFooterText ?? "S",
+        placeholder: "S",
+        maxLength: 2,
+        x: cx - rx * 0.87,
+        y: cy + ry * 0.38,
+        w: rx * 0.28,
+        h: ry * 0.28,
+      },
+    ];
+  }
+
+  if (config.substrate === "cloud-puff") {
+    const bw = Math.min(width * 0.86, height * 1.48);
+    const bh = bw * (172 / 320);
+    const ox = (width - bw) / 2;
+    const oy = (height - bh) / 2;
+    return [
+      {
+        field: "labelSubText",
+        label: "Bottom Line",
+        value: config.labelSubText ?? "DREAMIN IN THE CLOUDS",
+        placeholder: "DREAMIN IN THE CLOUDS",
+        maxLength: 32,
+        x: ox + bw * 0.16,
+        y: oy + bh * 0.7,
+        w: bw * 0.68,
+        h: bh * 0.21,
+      },
+    ];
+  }
+
+  if (config.substrate === "daisy-ring") {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const r = Math.min(width, height) * 0.455;
+    const { topArc, bottomArc } = splitDaisyRingText(config);
+    return [
+      {
+        field: "daisyTop",
+        label: "Top Ring Text",
+        value: topArc,
+        placeholder: "KEEP PUSHING",
+        maxLength: 22,
+        x: cx - r * 0.84,
+        y: cy - r * 0.98,
+        w: r * 1.68,
+        h: r * 0.44,
+      },
+      {
+        field: "daisyBottom",
+        label: "Bottom Ring Text",
+        value: bottomArc,
+        placeholder: "FORWARD",
+        maxLength: 22,
+        x: cx - r * 0.78,
+        y: cy + r * 0.54,
+        w: r * 1.56,
+        h: r * 0.44,
+      },
+    ];
+  }
+
+  return [];
 }
 
 /**

@@ -20,10 +20,6 @@ Every sticker below was pressed straight out of Slap228 in the browser:
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="./docs/stickers/mop-handstyle.png" alt="Mop Handstyle Label 228 sticker reading 228 KREW" width="230" /><br />
-      <sub>Mop Handstyle 228</sub>
-    </td>
-    <td align="center" width="33%">
       <img src="./docs/stickers/eggshell-marker.png" alt="Eggshell Marker sticker reading WYNN" width="230" /><br />
       <sub>Eggshell Marker Slap</sub>
     </td>
@@ -31,12 +27,12 @@ Every sticker below was pressed straight out of Slap228 in the browser:
       <img src="./docs/stickers/crate-stack.png" alt="Crate Stack vinyl square reading CRATE DIGGER" width="180" /><br />
       <sub>Crate Stack</sub>
     </td>
-  </tr>
-  <tr>
     <td align="center" width="33%">
       <img src="./docs/stickers/silent-disco-globe.png" alt="Silent Disco Globe 3D warped sticker reading SILENT DISCO" width="205" /><br />
       <sub>Silent Disco Globe</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" width="33%">
       <img src="./docs/stickers/lilac-periwinkle-orb.png" alt="Lilac Periwinkle Orb vinyl tile reading STAY UP" width="180" /><br />
       <sub>Lilac Periwinkle Orb</sub>
@@ -45,13 +41,12 @@ Every sticker below was pressed straight out of Slap228 in the browser:
       <img src="./docs/stickers/daisy-smile-ring.png" alt="Daisy Ring Patch sticker reading KEEP PUSHING FORWARD" width="180" /><br />
       <sub>Daisy Ring Patch</sub>
     </td>
+    <td align="center" width="33%">
+      <img src="./docs/stickers/crimson-globe-warp.png" alt="Crimson Globe Warp sticker reading GOOD VIBES ONLY" width="200" /><br />
+      <sub>Crimson Globe Warp</sub>
+    </td>
   </tr>
 </table>
-
-<p align="center">
-  <img src="./docs/stickers/crimson-globe-warp.png" alt="Crimson Globe Warp sticker reading GOOD VIBES ONLY" width="200" /><br />
-  <sub>Crimson Globe Warp</sub>
-</p>
 
 ## What it does
 
