@@ -99,6 +99,10 @@ export interface StickerStamp {
   borderWidth?: number; // 0..18 px die-cut vinyl border around this sticker
   borderColor?: string;
   shadow?: boolean; // Peel drop shadow toggle
+  /** Per-color detail remap for raster stickers & uploads (originalHex -> targetHex) */
+  colorMap?: Record<string, string>;
+  /** Named multi-part color overrides for built-in vector characters & props (e.g. hair, skin, cap, ink) */
+  partColors?: Record<string, string>;
 }
 
 export interface StickerConfig {

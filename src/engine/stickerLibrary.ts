@@ -1,5 +1,126 @@
 import type { StampCategory, StickerStamp } from "@/presets/types";
 import { registerStampRenderer } from "./stampRegistry";
+import {
+  applyColorMapToCanvas,
+  extractImageColorPalette,
+  hasActiveColorMap,
+} from "./colorRemap";
+
+export interface VectorColorPart {
+  key: string;
+  label: string;
+  defaultColor: string;
+}
+
+/**
+ * Returns named detail color slots for any built-in vector sticker so users
+ * can recolor specific features (hair, skin, tongue, cap, ink, etc.).
+ */
+export function getVectorColorParts(
+  kind: string,
+  color: string,
+  accent: string
+): VectorColorPart[] {
+  switch (kind) {
+    case "spiky-punk":
+      return [
+        { key: "primary", label: "Hair", defaultColor: color },
+        { key: "skin", label: "Skin", defaultColor: "#F5E4C3" },
+        { key: "accent", label: "Tongue", defaultColor: accent },
+        { key: "gold", label: "Jewelry", defaultColor: "#EAB308" },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "spiky-sketch":
+      return [
+        { key: "primary", label: "Hair", defaultColor: color },
+        { key: "accent", label: "Face", defaultColor: accent },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "street-ghost":
+      return [
+        { key: "primary", label: "Body", defaultColor: color },
+        { key: "accent", label: "Grin", defaultColor: accent },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "skull-spray":
+      return [
+        { key: "primary", label: "Skull", defaultColor: color },
+        { key: "accent", label: "Pupils", defaultColor: accent },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "two-face-masks":
+      return [
+        { key: "primary", label: "Masks", defaultColor: color },
+        { key: "accent", label: "Yin-Yang", defaultColor: accent },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "acid-melt-smile":
+      return [
+        { key: "primary", label: "Face", defaultColor: color },
+        { key: "accent", label: "Tongue", defaultColor: accent },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "spray-can":
+      return [
+        { key: "primary", label: "Spray / Label", defaultColor: color },
+        { key: "accent", label: "Can Body", defaultColor: accent },
+        { key: "shoulder", label: "Metal Top", defaultColor: "#CBD5E1" },
+        { key: "cap", label: "Nozzle Cap", defaultColor: "#FFFFFF" },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "street-lighter":
+      return [
+        { key: "primary", label: "Body", defaultColor: color },
+        { key: "accent", label: "Flame", defaultColor: accent },
+        { key: "lever", label: "Lever", defaultColor: "#EF4444" },
+        { key: "guard", label: "Metal Guard", defaultColor: "#D4D4D8" },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "graff-crown":
+      return [
+        { key: "primary", label: "Crown", defaultColor: color },
+        { key: "accent", label: "Jewels", defaultColor: accent },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "fat-cap-nozzle":
+      return [
+        { key: "primary", label: "Cap", defaultColor: color },
+        { key: "accent", label: "Dot", defaultColor: accent },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "eight-ball":
+      return [
+        { key: "primary", label: "Ball", defaultColor: color },
+        { key: "accent", label: "Center", defaultColor: accent },
+        { key: "ink", label: "Number / Ink", defaultColor: "#0D0C0F" },
+      ];
+    case "dripping-eye":
+      return [
+        { key: "primary", label: "Eyeball", defaultColor: color },
+        { key: "accent", label: "Iris / Veins", defaultColor: accent },
+        { key: "ink", label: "Pupil / Ink", defaultColor: "#0D0C0F" },
+      ];
+    case "street-flame":
+      return [
+        { key: "primary", label: "Outer Flame", defaultColor: color },
+        { key: "accent", label: "Core", defaultColor: accent },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    case "cassette-tape":
+      return [
+        { key: "primary", label: "Shell", defaultColor: color },
+        { key: "accent", label: "Label", defaultColor: accent },
+        { key: "spools", label: "Spools", defaultColor: "#F8FAFC" },
+        { key: "deck", label: "Deck", defaultColor: "#3F3F46" },
+        { key: "ink", label: "Outline", defaultColor: "#0D0C0F" },
+      ];
+    default:
+      return [
+        { key: "primary", label: "Fill", defaultColor: color },
+        { key: "accent", label: "Accent", defaultColor: accent },
+      ];
+  }
+}
 
 export interface BuiltInStickerDef {
   id: string;
@@ -368,7 +489,8 @@ export function drawBuiltInStickerVector(
   kind: string,
   size: number,
   color: string,
-  accent: string
+  accent: string,
+  partColors?: Record<string, string>
 ) {
   const s = size / 200;
   ctx.save();
@@ -376,7 +498,13 @@ export function drawBuiltInStickerVector(
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
-  const ink = "#0D0C0F";
+  const part = (key: string, fallback: string) =>
+    partColors?.[key] || fallback;
+  const ink = part("ink", "#0D0C0F");
+  const primary = part("primary", color);
+  const accentVal = part("accent", accent);
+  color = primary;
+  accent = accentVal;
 
   switch (kind) {
     case "spiky-punk": {
@@ -405,17 +533,19 @@ export function drawBuiltInStickerVector(
       ctx.stroke();
 
       // Ears + hoops
+      const punkSkin = part("skin", "#F5E4C3");
+      const punkGold = part("gold", "#EAB308");
       for (const dir of [-1, 1] as const) {
         ctx.beginPath();
         ctx.ellipse(dir * 66, 22, 16, 22, dir * 0.25, 0, Math.PI * 2);
-        ctx.fillStyle = "#F5E4C3";
+        ctx.fillStyle = punkSkin;
         ctx.fill();
         ctx.lineWidth = 6;
         ctx.stroke();
         // Ear piercing hoop
         ctx.beginPath();
         ctx.arc(dir * 71, 44, 7, 0, Math.PI * 2);
-        ctx.strokeStyle = "#EAB308";
+        ctx.strokeStyle = punkGold;
         ctx.lineWidth = 4;
         ctx.stroke();
         ctx.strokeStyle = ink;
@@ -430,7 +560,7 @@ export function drawBuiltInStickerVector(
       ctx.quadraticCurveTo(0, -28, -34, -22);
       ctx.quadraticCurveTo(-42, -32, -58, -16);
       ctx.closePath();
-      ctx.fillStyle = "#F5E4C3";
+      ctx.fillStyle = punkSkin;
       ctx.fill();
       ctx.lineWidth = 6.5;
       ctx.stroke();
@@ -480,7 +610,7 @@ export function drawBuiltInStickerVector(
       ctx.stroke();
 
       // Gold tooth
-      ctx.fillStyle = "#EAB308";
+      ctx.fillStyle = punkGold;
       ctx.fillRect(-28, 30, 14, 14);
 
       // Tooth grid lines
@@ -887,7 +1017,7 @@ export function drawBuiltInStickerVector(
       ctx.lineTo(14, -66);
       ctx.quadraticCurveTo(36, -64, 40, -32);
       ctx.closePath();
-      ctx.fillStyle = "#CBD5E1";
+      ctx.fillStyle = part("shoulder", "#CBD5E1");
       ctx.fill();
       ctx.lineWidth = 7;
       ctx.stroke();
@@ -895,7 +1025,7 @@ export function drawBuiltInStickerVector(
       // Fat cap nozzle
       ctx.beginPath();
       ctx.roundRect(-14, -86, 28, 22, 4);
-      ctx.fillStyle = "#FFFFFF";
+      ctx.fillStyle = part("cap", "#FFFFFF");
       ctx.fill();
       ctx.lineWidth = 6;
       ctx.stroke();
@@ -947,7 +1077,7 @@ export function drawBuiltInStickerVector(
       // Metal guard
       ctx.beginPath();
       ctx.roundRect(-24, -44, 34, 28, 4);
-      ctx.fillStyle = "#D4D4D8";
+      ctx.fillStyle = part("guard", "#D4D4D8");
       ctx.fill();
       ctx.lineWidth = 6;
       ctx.stroke();
@@ -955,7 +1085,7 @@ export function drawBuiltInStickerVector(
       // Red striker lever
       ctx.beginPath();
       ctx.roundRect(8, -38, 18, 18, 4);
-      ctx.fillStyle = "#EF4444";
+      ctx.fillStyle = part("lever", "#EF4444");
       ctx.fill();
       ctx.stroke();
 
@@ -1371,10 +1501,11 @@ export function drawBuiltInStickerVector(
       ctx.stroke();
 
       // Tape spools
+      const spoolColor = part("spools", "#F8FAFC");
       for (const sx of [-32, 32]) {
         ctx.beginPath();
         ctx.arc(sx, -10, 15, 0, Math.PI * 2);
-        ctx.fillStyle = "#F8FAFC";
+        ctx.fillStyle = spoolColor;
         ctx.fill();
         ctx.stroke();
         ctx.beginPath();
@@ -1392,7 +1523,7 @@ export function drawBuiltInStickerVector(
       ctx.lineTo(42, 32);
       ctx.lineTo(54, 54);
       ctx.closePath();
-      ctx.fillStyle = "#3F3F46";
+      ctx.fillStyle = part("deck", "#3F3F46");
       ctx.fill();
       ctx.stroke();
       break;
@@ -1450,10 +1581,17 @@ const spriteCache = new Map<string, HTMLCanvasElement>();
 function getBuiltInStickerSprite(
   kind: string,
   color: string,
-  accentColor: string
+  accentColor: string,
+  partColors?: Record<string, string>
 ): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
-  const key = `${kind}|${color.toLowerCase()}|${accentColor.toLowerCase()}`;
+  const partsSig = partColors
+    ? Object.entries(partColors)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => `${k}:${v}`)
+        .join(",")
+    : "";
+  const key = `${kind}|${color.toLowerCase()}|${accentColor.toLowerCase()}|${partsSig}`;
   const hit = spriteCache.get(key);
   if (hit) {
     // Refresh LRU order
@@ -1469,7 +1607,14 @@ function getBuiltInStickerSprite(
   if (!sCtx) return null;
   sCtx.translate(SPRITE_SIZE / 2, SPRITE_SIZE / 2);
   // Leave slight safety margin around 200-unit vector art so strokes never clip
-  drawBuiltInStickerVector(sCtx, kind, SPRITE_SIZE * 0.9, color, accentColor);
+  drawBuiltInStickerVector(
+    sCtx,
+    kind,
+    SPRITE_SIZE * 0.9,
+    color,
+    accentColor,
+    partColors
+  );
 
   if (spriteCache.size >= MAX_SPRITE_CACHE) {
     const oldest = spriteCache.keys().next().value;
@@ -1509,14 +1654,16 @@ function drawStampWithVinylFx(
   drawW: number,
   drawH: number,
   stamp: StickerStamp,
-  scaleRatio: number
+  scaleRatio: number,
+  remapImage?: { img: HTMLImageElement; cacheKey: string }
 ) {
   const borderPx = Math.max(0, (stamp.borderWidth ?? 0) * scaleRatio);
   const tintAmt = Math.max(0, Math.min(100, stamp.tintStrength ?? 0));
   const filterStr = buildStampColorFilter(stamp);
+  const hasRemap = Boolean(remapImage && hasActiveColorMap(stamp.colorMap));
   const hasShadow = Boolean(stamp.shadow);
   const needOffscreen =
-    borderPx > 0 || tintAmt > 0 || filterStr !== "none";
+    hasRemap || borderPx > 0 || tintAmt > 0 || filterStr !== "none";
 
   if (!needOffscreen) {
     if (hasShadow) {
@@ -1539,11 +1686,31 @@ function drawStampWithVinylFx(
   const srcBuf = document.createElement("canvas");
   srcBuf.width = bufW;
   srcBuf.height = bufH;
-  const sCtx = srcBuf.getContext("2d")!;
+  const sCtx = srcBuf.getContext("2d", { willReadFrequently: hasRemap })!;
   sCtx.translate(bufW / 2, bufH / 2);
-  if (filterStr !== "none") sCtx.filter = filterStr;
   drawSource(sCtx, drawW, drawH);
-  sCtx.filter = "none";
+
+  // 1. Per-detail color swap first (in original artwork color space so beanie/hair/skin match cleanly)
+  if (hasRemap && remapImage) {
+    sCtx.setTransform(1, 0, 0, 1, 0, 0);
+    const palette = extractImageColorPalette(remapImage.img, remapImage.cacheKey);
+    applyColorMapToCanvas(sCtx, bufW, bufH, palette, stamp.colorMap);
+  }
+
+  // 2. Global Hue/Sat/Bright filter (if user also nudged global sliders)
+  if (filterStr !== "none") {
+    const fBuf = document.createElement("canvas");
+    fBuf.width = bufW;
+    fBuf.height = bufH;
+    const fCtx = fBuf.getContext("2d")!;
+    fCtx.filter = filterStr;
+    fCtx.drawImage(srcBuf, 0, 0);
+    sCtx.setTransform(1, 0, 0, 1, 0, 0);
+    sCtx.clearRect(0, 0, bufW, bufH);
+    sCtx.drawImage(fBuf, 0, 0);
+    fBuf.width = 1;
+    fBuf.height = 1;
+  }
 
   if (tintAmt > 0 && stamp.tintColor) {
     sCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1666,7 +1833,8 @@ export function drawPlacedStamp(
         drawW,
         drawH,
         stamp,
-        scaleRatio
+        scaleRatio,
+        { img, cacheKey: src }
       );
     }
   } else {
@@ -1675,7 +1843,8 @@ export function drawPlacedStamp(
         const sprite = getBuiltInStickerSprite(
           stamp.kind,
           stamp.color,
-          stamp.accentColor
+          stamp.accentColor,
+          stamp.partColors
         );
         if (sprite) {
           const drawDim = size / 0.9;
@@ -1683,7 +1852,14 @@ export function drawPlacedStamp(
           return;
         }
       }
-      drawBuiltInStickerVector(sCtx, stamp.kind, size, stamp.color, stamp.accentColor);
+      drawBuiltInStickerVector(
+        sCtx,
+        stamp.kind,
+        size,
+        stamp.color,
+        stamp.accentColor,
+        stamp.partColors
+      );
     };
     drawStampWithVinylFx(ctx, drawVec, size * 1.12, size * 1.12, stamp, scaleRatio);
   }

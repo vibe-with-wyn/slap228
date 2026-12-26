@@ -77,6 +77,15 @@ const QUICK_PALETTE = [
   "#CBD5E1",
 ];
 
+const SKIN_TONES = [
+  "#FDE7D6",
+  "#F5CFA8",
+  "#DDA87B",
+  "#B87A4B",
+  "#824E2A",
+  "#4A2B18",
+];
+
 /**
  * Lightweight zero-dependency custom color popover (replaces native OS <input type="color">).
  */
@@ -237,6 +246,32 @@ export function CustomColorPicker({
                 }`}
               />
             ))}
+          </div>
+
+          {/* Skin Tone Quick Strip */}
+          <div className="space-y-1">
+            <span className="block font-mono text-[9px] text-ash-dark">
+              Skin tones
+            </span>
+            <div className="grid grid-cols-6 gap-1.5">
+              {SKIN_TONES.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={`Select skin tone ${hex}`}
+                  onClick={() => {
+                    setHexDraft(hex);
+                    onChange(hex);
+                  }}
+                  style={{ backgroundColor: hex }}
+                  className={`h-4 w-full rounded-full border press-btn ${
+                    value.toUpperCase() === hex
+                      ? "border-pink-vivid ring-1 ring-pink-vivid"
+                      : "border-white/20"
+                  }`}
+                />
+              ))}
+            </div>
           </div>
 
           {/* Hex Value Input */}

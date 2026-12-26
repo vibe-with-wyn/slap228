@@ -8,6 +8,11 @@ import {
   getStampImageSrc,
   preloadUploadedStampImage,
 } from "@/engine/stickerLibrary";
+import {
+  applyColorMapToCanvas,
+  extractImageColorPalette,
+  hasActiveColorMap,
+} from "@/engine/colorRemap";
 import { loadStickerFont } from "@/lib/fontLoader";
 import { WORLD_REF_H, WORLD_REF_W, type WorldBox } from "@/engine/typographyPass";
 
@@ -54,6 +59,8 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
   tintStrength,
   borderWidth,
   borderColor,
+  colorMap,
+  partColors,
 }: {
   kind: string;
   imageSrc?: string;
@@ -71,6 +78,8 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
   tintStrength?: number;
   borderWidth?: number;
   borderColor?: string;
+  colorMap?: Record<string, string>;
+  partColors?: Record<string, string>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -133,6 +142,7 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
 
       const borderPx = Math.max(0, (borderWidth ?? 0) * (pxDim / 280));
       const tintAmt = Math.max(0, Math.min(100, tintStrength ?? 0));
+      const hasRemap = Boolean(imageSrc && loadedImg && hasActiveColorMap(colorMap));
       const filterStr = buildStampColorFilter({
         hue,
         saturation,
@@ -143,9 +153,8 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
       const srcBuf = document.createElement("canvas");
       srcBuf.width = pxDim;
       srcBuf.height = pxDim;
-      const sCtx = srcBuf.getContext("2d")!;
+      const sCtx = srcBuf.getContext("2d", { willReadFrequently: hasRemap })!;
       sCtx.translate(pxDim / 2, pxDim / 2);
-      if (filterStr !== "none") sCtx.filter = filterStr;
 
       if (imageSrc && loadedImg) {
         const inner = pxDim - Math.ceil(borderPx * 2 + 24);
@@ -155,11 +164,37 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
         sCtx.imageSmoothingEnabled = true;
         sCtx.imageSmoothingQuality = "high";
         sCtx.drawImage(loadedImg, -dw / 2, -dh / 2, dw, dh);
+
+        if (hasRemap) {
+          sCtx.setTransform(1, 0, 0, 1, 0, 0);
+          const palette = extractImageColorPalette(loadedImg, imageSrc);
+          applyColorMapToCanvas(sCtx, pxDim, pxDim, palette, colorMap);
+        }
       } else if (!imageSrc) {
         const innerSize = (VECTOR_BASE_PX * 0.92) * dpr;
-        drawBuiltInStickerVector(sCtx, kind, innerSize, color, accentColor);
+        drawBuiltInStickerVector(
+          sCtx,
+          kind,
+          innerSize,
+          color,
+          accentColor,
+          partColors
+        );
       }
-      sCtx.filter = "none";
+
+      if (filterStr !== "none") {
+        const fBuf = document.createElement("canvas");
+        fBuf.width = pxDim;
+        fBuf.height = pxDim;
+        const fCtx = fBuf.getContext("2d")!;
+        fCtx.filter = filterStr;
+        fCtx.drawImage(srcBuf, 0, 0);
+        sCtx.setTransform(1, 0, 0, 1, 0, 0);
+        sCtx.clearRect(0, 0, pxDim, pxDim);
+        sCtx.drawImage(fBuf, 0, 0);
+        fBuf.width = 1;
+        fBuf.height = 1;
+      }
 
       if (tintAmt > 0 && tintColor) {
         sCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -225,6 +260,8 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
     tintStrength,
     borderWidth,
     borderColor,
+    colorMap,
+    partColors,
   ]);
 
   return (
@@ -266,7 +303,9 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
 
   const needsCanvasFx =
     Boolean(imageSrc) &&
-    ((stamp.tintStrength ?? 0) > 0 || (stamp.borderWidth ?? 0) > 0);
+    (hasActiveColorMap(stamp.colorMap) ||
+      (stamp.tintStrength ?? 0) > 0 ||
+      (stamp.borderWidth ?? 0) > 0);
   const imgColorFilter =
     imageSrc && !needsCanvasFx ? buildStampColorFilter(stamp) : "none";
 
@@ -372,6 +411,8 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
             tintStrength={stamp.tintStrength}
             borderWidth={stamp.borderWidth}
             borderColor={stamp.borderColor}
+            colorMap={stamp.colorMap}
+            partColors={stamp.partColors}
           />
         )}
       </div>

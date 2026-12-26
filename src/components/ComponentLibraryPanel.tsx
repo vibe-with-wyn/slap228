@@ -19,11 +19,19 @@ import {
   STICKER_LIBRARY,
   getBuiltInStickerThumb,
   getStampImageSrc,
+  getVectorColorParts,
+  preloadUploadedStampImage,
   type BuiltInStickerDef,
 } from "@/engine/stickerLibrary";
+import {
+  extractImageColorPalette,
+  hasActiveColorMap,
+  type ExtractedPalette,
+} from "@/engine/colorRemap";
 import { isCardSubstrate } from "@/engine/substrates";
 import { BASE_TEMPLATE_LAYER_ID, MAIN_TEXT_LAYER_ID } from "./StudioCanvas";
 import { CustomColorPicker } from "./CustomColorPicker";
+import { DetailColorStrip, type DetailColorSlot } from "./DetailColorStrip";
 import { GuidanceIcon } from "./GuidanceIcon";
 
 export interface UploadedComponentItem {
@@ -138,6 +146,39 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [extractedPalettes, setExtractedPalettes] = useState<
+    Record<string, ExtractedPalette>
+  >({});
+
+  const selectedStampForPalette = useMemo(
+    () => (config.stamps ?? []).find((s) => s.id === selectedLayerId) ?? null,
+    [config.stamps, selectedLayerId]
+  );
+  const selectedImageSrcForPalette =
+    selectedStampForPalette && selectedStampForPalette.kind !== "text"
+      ? getStampImageSrc(selectedStampForPalette)
+      : undefined;
+
+  // Lazily extract dominant artwork colors (beanie, hair, skin, etc.) for any selected image sticker
+  useEffect(() => {
+    if (!open || !selectedImageSrcForPalette) return;
+    if (extractedPalettes[selectedImageSrcForPalette]) return;
+    let cancelled = false;
+    void preloadUploadedStampImage(selectedImageSrcForPalette)
+      .then((img) => {
+        if (cancelled) return;
+        const pal = extractImageColorPalette(img, selectedImageSrcForPalette);
+        setExtractedPalettes((prev) =>
+          prev[selectedImageSrcForPalette]
+            ? prev
+            : { ...prev, [selectedImageSrcForPalette]: pal }
+        );
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [open, selectedImageSrcForPalette, extractedPalettes]);
 
   // Generate vector thumbnails progressively (4 per frame) while image stickers use native lazy <img>
   useEffect(() => {
@@ -1080,12 +1121,15 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
         </div>
       ) : null}
 
-      {/* Selected Sticker / Text Stamp Inspector Footer (Full Color, Hue, Tint, Border & Shadow FX) */}
+      {/* Selected Sticker / Text Stamp Inspector Footer (Per-Detail Colors, Hue, Tint, Border & Shadow FX) */}
       {selectedStamp ? (() => {
+        const stampImgSrc =
+          selectedStamp.kind !== "text"
+            ? getStampImageSrc(selectedStamp)
+            : undefined;
         const isImageStamp =
           selectedStamp.kind !== "text" &&
-          (selectedStamp.kind === "upload" ||
-            Boolean(getStampImageSrc(selectedStamp)));
+          (selectedStamp.kind === "upload" || Boolean(stampImgSrc));
         const hasFxChanges =
           Boolean(selectedStamp.hue) ||
           (selectedStamp.saturation ?? 100) !== 100 ||
@@ -1093,6 +1137,43 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
           (selectedStamp.tintStrength ?? 0) > 0 ||
           (selectedStamp.borderWidth ?? 0) > 0 ||
           Boolean(selectedStamp.shadow);
+
+        const imagePalette = stampImgSrc
+          ? extractedPalettes[stampImgSrc]
+          : undefined;
+
+        const imageColorSlots: DetailColorSlot[] = imagePalette
+          ? imagePalette.swatches.map((sw) => ({
+              key: sw.hex,
+              label: sw.label,
+              originalHex: sw.hex,
+              currentHex: selectedStamp.colorMap?.[sw.hex] || sw.hex,
+            }))
+          : [];
+
+        const vectorDef =
+          !isImageStamp && selectedStamp.kind !== "text"
+            ? STICKER_LIBRARY.find((d) => d.id === selectedStamp.kind)
+            : undefined;
+        const vectorParts =
+          !isImageStamp && selectedStamp.kind !== "text"
+            ? getVectorColorParts(
+                selectedStamp.kind,
+                vectorDef?.defaultColor ?? selectedStamp.color,
+                vectorDef?.defaultAccent ?? selectedStamp.accentColor
+              )
+            : [];
+        const vectorColorSlots: DetailColorSlot[] = vectorParts.map((part) => ({
+          key: part.key,
+          label: part.label,
+          originalHex: part.defaultColor,
+          currentHex:
+            part.key === "primary"
+              ? selectedStamp.partColors?.primary || selectedStamp.color
+              : part.key === "accent"
+                ? selectedStamp.partColors?.accent || selectedStamp.accentColor
+                : selectedStamp.partColors?.[part.key] || part.defaultColor,
+        }));
 
         return (
           <div className="max-h-[48vh] overflow-y-auto border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
@@ -1282,7 +1363,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
               </label>
             </div>
 
-            {!isImageStamp ? (
+            {selectedStamp.kind === "text" ? (
               <div className="space-y-1.5 border-t border-hairline-dark/70 pt-2">
                 <MiniSwatchRow
                   label="Fill"
@@ -1293,142 +1374,217 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                   ariaPrefix="sticker fill"
                 />
                 <MiniSwatchRow
-                  label={selectedStamp.kind === "text" ? "Outline" : "Accent"}
+                  label="Outline"
                   value={selectedStamp.accentColor}
                   onChange={(hex) =>
                     onUpdateStamp(selectedStamp.id, { accentColor: hex })
                   }
-                  ariaPrefix="sticker accent"
+                  ariaPrefix="sticker outline"
                 />
-                {selectedStamp.kind === "text" ? (
-                  <label className="block space-y-1 pt-0.5">
-                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                      <span>Stroke</span>
-                      <span className="text-wall">
-                        {selectedStamp.outlineWidth ?? 10}px
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      className="pink-range"
-                      min={0}
-                      max={22}
-                      step={1}
-                      value={selectedStamp.outlineWidth ?? 10}
-                      onChange={(e) =>
-                        onUpdateStamp(selectedStamp.id, {
-                          outlineWidth: parseInt(e.target.value, 10),
-                        })
-                      }
-                    />
-                  </label>
-                ) : null}
+                <label className="block space-y-1 pt-0.5">
+                  <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                    <span>Stroke</span>
+                    <span className="text-wall">
+                      {selectedStamp.outlineWidth ?? 10}px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    className="pink-range"
+                    min={0}
+                    max={22}
+                    step={1}
+                    value={selectedStamp.outlineWidth ?? 10}
+                    onChange={(e) =>
+                      onUpdateStamp(selectedStamp.id, {
+                        outlineWidth: parseInt(e.target.value, 10),
+                      })
+                    }
+                  />
+                </label>
               </div>
+            ) : !isImageStamp ? (
+              <DetailColorStrip
+                key={`vec-${selectedStamp.id}`}
+                title="Part Colors"
+                slots={vectorColorSlots}
+                onChangeSlot={(key, nextHex) => {
+                  const nextParts = {
+                    ...(selectedStamp.partColors ?? {}),
+                    [key]: nextHex,
+                  };
+                  const patch: Partial<StickerStamp> = {
+                    partColors: nextParts,
+                  };
+                  if (key === "primary") patch.color = nextHex;
+                  if (key === "accent") patch.accentColor = nextHex;
+                  onUpdateStamp(selectedStamp.id, patch);
+                }}
+                onResetSlot={(key) => {
+                  const nextParts = { ...(selectedStamp.partColors ?? {}) };
+                  delete nextParts[key];
+                  const def = STICKER_LIBRARY.find(
+                    (d) => d.id === selectedStamp.kind
+                  );
+                  const patch: Partial<StickerStamp> = {
+                    partColors:
+                      Object.keys(nextParts).length > 0 ? nextParts : undefined,
+                  };
+                  if (key === "primary" && def) patch.color = def.defaultColor;
+                  if (key === "accent" && def)
+                    patch.accentColor = def.defaultAccent;
+                  onUpdateStamp(selectedStamp.id, patch);
+                }}
+                onResetAll={() => {
+                  const def = STICKER_LIBRARY.find(
+                    (d) => d.id === selectedStamp.kind
+                  );
+                  onUpdateStamp(selectedStamp.id, {
+                    partColors: undefined,
+                    ...(def
+                      ? {
+                          color: def.defaultColor,
+                          accentColor: def.defaultAccent,
+                        }
+                      : {}),
+                  });
+                }}
+              />
             ) : (
-              <div className="space-y-2 border-t border-hairline-dark/70 pt-2">
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="space-y-1">
-                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                      <span>Hue</span>
-                      <span className="text-wall">{selectedStamp.hue ?? 0}°</span>
-                    </div>
-                    <input
-                      type="range"
-                      className="pink-range"
-                      min={-180}
-                      max={180}
-                      step={2}
-                      value={selectedStamp.hue ?? 0}
-                      onChange={(e) =>
-                        onUpdateStamp(selectedStamp.id, {
-                          hue: parseInt(e.target.value, 10),
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                      <span>Sat</span>
-                      <span className="text-wall">
-                        {selectedStamp.saturation ?? 100}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      className="pink-range"
-                      min={0}
-                      max={200}
-                      step={5}
-                      value={selectedStamp.saturation ?? 100}
-                      onChange={(e) =>
-                        onUpdateStamp(selectedStamp.id, {
-                          saturation: parseInt(e.target.value, 10),
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                      <span>Bright</span>
-                      <span className="text-wall">
-                        {selectedStamp.brightness ?? 100}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      className="pink-range"
-                      min={50}
-                      max={150}
-                      step={5}
-                      value={selectedStamp.brightness ?? 100}
-                      onChange={(e) =>
-                        onUpdateStamp(selectedStamp.id, {
-                          brightness: parseInt(e.target.value, 10),
-                        })
-                      }
-                    />
-                  </label>
-                </div>
-
-                <MiniSwatchRow
-                  label="Tint"
-                  value={selectedStamp.tintColor ?? "#FD2AB0"}
-                  onChange={(hex) =>
+              <>
+                <DetailColorStrip
+                  key={`img-${selectedStamp.id}`}
+                  title="Sticker Colors"
+                  slots={imageColorSlots}
+                  onChangeSlot={(origHex, nextHex) => {
                     onUpdateStamp(selectedStamp.id, {
-                      tintColor: hex,
-                      tintStrength:
-                        (selectedStamp.tintStrength ?? 0) > 0
-                          ? selectedStamp.tintStrength
-                          : 55,
-                    })
-                  }
-                  ariaPrefix="sticker tint"
+                      colorMap: {
+                        ...(selectedStamp.colorMap ?? {}),
+                        [origHex]: nextHex,
+                      },
+                    });
+                  }}
+                  onResetSlot={(origHex) => {
+                    const nextMap = { ...(selectedStamp.colorMap ?? {}) };
+                    delete nextMap[origHex];
+                    onUpdateStamp(selectedStamp.id, {
+                      colorMap: hasActiveColorMap(nextMap)
+                        ? nextMap
+                        : undefined,
+                    });
+                  }}
+                  onResetAll={() => {
+                    onUpdateStamp(selectedStamp.id, { colorMap: undefined });
+                  }}
                 />
 
-                {(selectedStamp.tintStrength ?? 0) > 0 ? (
-                  <label className="block space-y-1">
-                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                      <span>Tint mix</span>
-                      <span className="text-wall">
-                        {selectedStamp.tintStrength ?? 0}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      className="pink-range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={selectedStamp.tintStrength ?? 0}
-                      onChange={(e) =>
-                        onUpdateStamp(selectedStamp.id, {
-                          tintStrength: parseInt(e.target.value, 10),
-                        })
-                      }
-                    />
-                  </label>
-                ) : null}
-              </div>
+                <div className="space-y-2 border-t border-hairline-dark/70 pt-2">
+                  <div className="grid grid-cols-3 gap-2">
+                    <label className="space-y-1">
+                      <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                        <span>Hue</span>
+                        <span className="text-wall">
+                          {selectedStamp.hue ?? 0}°
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        className="pink-range"
+                        min={-180}
+                        max={180}
+                        step={2}
+                        value={selectedStamp.hue ?? 0}
+                        onChange={(e) =>
+                          onUpdateStamp(selectedStamp.id, {
+                            hue: parseInt(e.target.value, 10),
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                        <span>Sat</span>
+                        <span className="text-wall">
+                          {selectedStamp.saturation ?? 100}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        className="pink-range"
+                        min={0}
+                        max={200}
+                        step={5}
+                        value={selectedStamp.saturation ?? 100}
+                        onChange={(e) =>
+                          onUpdateStamp(selectedStamp.id, {
+                            saturation: parseInt(e.target.value, 10),
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                        <span>Bright</span>
+                        <span className="text-wall">
+                          {selectedStamp.brightness ?? 100}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        className="pink-range"
+                        min={50}
+                        max={150}
+                        step={5}
+                        value={selectedStamp.brightness ?? 100}
+                        onChange={(e) =>
+                          onUpdateStamp(selectedStamp.id, {
+                            brightness: parseInt(e.target.value, 10),
+                          })
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <MiniSwatchRow
+                    label="Tint"
+                    value={selectedStamp.tintColor ?? "#FD2AB0"}
+                    onChange={(hex) =>
+                      onUpdateStamp(selectedStamp.id, {
+                        tintColor: hex,
+                        tintStrength:
+                          (selectedStamp.tintStrength ?? 0) > 0
+                            ? selectedStamp.tintStrength
+                            : 55,
+                      })
+                    }
+                    ariaPrefix="sticker tint"
+                  />
+
+                  {(selectedStamp.tintStrength ?? 0) > 0 ? (
+                    <label className="block space-y-1">
+                      <div className="flex justify-between font-mono text-[9px] text-ash-dark">
+                        <span>Tint mix</span>
+                        <span className="text-wall">
+                          {selectedStamp.tintStrength ?? 0}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        className="pink-range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={selectedStamp.tintStrength ?? 0}
+                        onChange={(e) =>
+                          onUpdateStamp(selectedStamp.id, {
+                            tintStrength: parseInt(e.target.value, 10),
+                          })
+                        }
+                      />
+                    </label>
+                  ) : null}
+                </div>
+              </>
             )}
 
             {/* Vinyl Cutline Border & Peel Shadow Controls for All Stickers */}

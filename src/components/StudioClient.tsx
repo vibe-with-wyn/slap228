@@ -1957,6 +1957,15 @@ export function StudioClient({ preset }: StudioClientProps) {
                         onChange={(v) => updateConfig({ fillColor2: v })}
                       />
                     ) : null}
+                    {config.material === "gradient" ||
+                    config.material === "chrome" ||
+                    config.material === "holoInk" ? (
+                      <ColorStrip
+                        label="Fill 3"
+                        value={config.fillColor3}
+                        onChange={(v) => updateConfig({ fillColor3: v })}
+                      />
+                    ) : null}
                     {config.outlineWidth > 0 ? (
                       <ColorStrip
                         label="Outline"
@@ -1966,9 +1975,37 @@ export function StudioClient({ preset }: StudioClientProps) {
                     ) : null}
                     {config.extrudeDepth > 0 ? (
                       <ColorStrip
-                        label="Shadow"
+                        label="3D Side"
                         value={config.extrudeColor}
                         onChange={(v) => updateConfig({ extrudeColor: v })}
+                      />
+                    ) : null}
+                    {(config.forcefieldWidth ?? 0) > 0 ? (
+                      <ColorStrip
+                        label="Keyline"
+                        value={config.forcefieldColor || "#FFFFFF"}
+                        onChange={(v) => updateConfig({ forcefieldColor: v })}
+                      />
+                    ) : null}
+                    {config.glowColor ? (
+                      <ColorStrip
+                        label="Aura Glow"
+                        value={config.glowColor}
+                        onChange={(v) => updateConfig({ glowColor: v })}
+                      />
+                    ) : null}
+                    {config.hardOffsetShadow ? (
+                      <ColorStrip
+                        label="Drop Copy"
+                        value={config.hardOffsetShadow.color}
+                        onChange={(v) =>
+                          updateConfig({
+                            hardOffsetShadow: {
+                              ...config.hardOffsetShadow!,
+                              color: v,
+                            },
+                          })
+                        }
                       />
                     ) : null}
                   </div>
