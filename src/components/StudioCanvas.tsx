@@ -10,20 +10,18 @@ import {
   WORLD_REF_H,
   WORLD_REF_W,
   needsFaceBevel,
-  renderInfiniteFloatingLayer,
-  renderInfiniteWorldPass,
-  type InfiniteWorldPassResult,
+  renderBaseTemplateLayer,
+  renderMainTextLayerPass,
+  type BaseTemplatePassResult,
+  type MainTextLayerPassResult,
   type PixelBounds,
   type WorldBox,
 } from "@/engine/typographyPass";
 import { isCardSubstrate } from "@/engine/substrates";
 import { needsShaderPass, sharedStickerEngine } from "@/engine/webglPipeline";
 import { areFontsLoadedForConfig, loadFontsForConfig } from "@/lib/fontLoader";
-import {
-  areStampsLoadedForConfig,
-  preloadStampsForConfig,
-} from "@/engine/stampRegistry";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
+import { IndependentStampLayer } from "./IndependentStampLayer";
 
 export const MAIN_TEXT_LAYER_ID = "__main_text__";
 
@@ -78,6 +76,17 @@ interface InlineEditState {
   multiline: boolean;
 }
 
+interface MainTextLayoutMeta {
+  anchorCx: number;
+  anchorCy: number;
+  cssW: number;
+  cssH: number;
+  canvasOffsetX: number;
+  canvasOffsetY: number;
+  boxW: number;
+  boxH: number;
+}
+
 const BACKDROP_CLASS: Record<BackdropType, string> = {
   mat: "stage-spray",
   paper: "stage-brick",
@@ -108,36 +117,47 @@ interface ActiveDrag {
   startDist: number;
   startAngle: number;
   effZoom: number;
-  box: WorldBox | null;
-  overlayOffsetX: number;
-  overlayOffsetY: number;
 }
 
 /**
- * Fast primitive fingerprint of every config field that affects the 2D geometry
- * pass (zero JSON.stringify allocation per slider tick). Excludes shader-only
- * uniforms (grit, gritIntensity, chromeGloss within the same bevel state) so
- * scrubbing Grit or Gloss skips 2D rasterization completely.
+ * Fingerprint for ONLY the independent Base Template (card substrate) layer.
+ * Excludes text transforms (textX/textY/textScale/rotation/textOpacity), stamps,
+ * and non-card text styling so dragging text or stamps NEVER re-renders the card.
  */
-function getGeometryFingerprint(c: StickerConfig): string {
+function getBaseTemplateFingerprint(c: StickerConfig): string {
+  if (!isCardSubstrate(c.substrate)) return "";
+  const isDaisy = c.substrate === "daisy-ring";
+  return [
+    c.substrate,
+    c.labelAccentColor,
+    c.labelTopText,
+    c.labelSubText ?? "",
+    c.labelCodeText ?? "",
+    c.labelFromText ?? "",
+    c.labelToText ?? "",
+    c.labelFooterText ?? "",
+    c.dieCutColor,
+    c.bleedOverSubstrate ? 1 : 0,
+    isDaisy ? c.text : "",
+    isDaisy ? (c.uppercase ? 1 : 0) : "",
+    isDaisy ? c.fillColor : "",
+    isDaisy ? c.outlineColor : "",
+    isDaisy ? c.fontFamily : "",
+  ].join("|");
+}
+
+/**
+ * Fingerprint for ONLY the independent Main Typography layer.
+ * Deliberately EXCLUDES textX, textY, textScale, rotation, textOpacity, stamps,
+ * and shader-only uniforms (grit/gritIntensity/chromeGloss within bevel state)
+ * so dragging, resizing, rotating text or moving stickers causes ZERO canvas re-render!
+ */
+function getMainTextFingerprint(c: StickerConfig): string {
+  if (c.text.trim().length === 0 || c.substrate === "daisy-ring") return "";
   const hs = c.hardOffsetShadow
     ? `${c.hardOffsetShadow.dx},${c.hardOffsetShadow.dy},${c.hardOffsetShadow.color}`
     : "";
-  let stampsSig = "";
-  const stamps = c.stamps;
-  if (stamps && stamps.length > 0) {
-    const parts: string[] = [];
-    for (let i = 0; i < stamps.length; i++) {
-      const s = stamps[i];
-      parts.push(
-        `${s.id}:${s.kind}:${s.x}:${s.y}:${s.scale}:${s.rotation}:${s.color}:${s.accentColor}:${s.layer}:${s.flipX ? 1 : 0}:${s.flipY ? 1 : 0}:${s.opacity ?? 1}:${s.text ?? ""}:${s.fontFamily ?? ""}:${s.outlineWidth ?? 0}:${s.customSrc ? s.customSrc.length : 0}`
-      );
-    }
-    stampsSig = parts.join(";");
-  }
-
   return [
-    c.presetId,
     c.text,
     c.fontFamily,
     c.fontWeight,
@@ -147,7 +167,6 @@ function getGeometryFingerprint(c: StickerConfig): string {
     c.scaleX,
     c.scaleY,
     c.skewX,
-    c.rotation,
     c.warp,
     c.warpStrength,
     c.material,
@@ -176,22 +195,14 @@ function getGeometryFingerprint(c: StickerConfig): string {
     c.substrate,
     c.dieCutColor,
     c.dieCutWidth,
-    c.labelAccentColor,
-    c.labelTopText,
-    c.labelSubText ?? "",
-    c.labelCodeText ?? "",
-    c.labelFromText ?? "",
-    c.labelToText ?? "",
-    c.labelFooterText ?? "",
     c.ornament,
     c.ornamentColor,
-    c.textX ?? 0,
-    c.textY ?? 0,
-    c.textScale ?? 1,
-    c.textOpacity ?? 1,
     needsFaceBevel(c) ? 1 : 0,
-    stampsSig,
   ].join("|");
+}
+
+function getShaderUniformFingerprint(c: StickerConfig): string {
+  return `${c.material}|${c.substrate}|${c.grit}|${c.gritIntensity}|${c.chromeGloss}`;
 }
 
 export const StudioCanvas = memo(function StudioCanvas({
@@ -223,23 +234,34 @@ export const StudioCanvas = memo(function StudioCanvas({
   onOpenComponents,
   onStageClick,
 }: StudioCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mainTextCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const worldOriginRef = useRef<HTMLDivElement | null>(null);
   const emptyUploadRef = useRef<HTMLInputElement | null>(null);
-  const floatingLayerRef = useRef<HTMLDivElement | null>(null);
-  const floatingCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const snapVRef = useRef<HTMLDivElement | null>(null);
   const snapHRef = useRef<HTMLDivElement | null>(null);
-  const hitboxRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const layerElRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const inlineInputRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const passRef = useRef<InfiniteWorldPassResult | null>(null);
+  const basePassRef = useRef<BaseTemplatePassResult | null>(null);
+  const bellyWorldRef = useRef<{
+    cx: number;
+    cy: number;
+    w: number;
+    h: number;
+  } | null>(null);
+  const mainTextPassRef = useRef<MainTextLayerPassResult | null>(null);
+
   const configRef = useRef<StickerConfig>(config);
   const rafRef = useRef<number | null>(null);
-  const renderRafRef = useRef<number | null>(null);
+  const mainRenderRafRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
   const dragRef = useRef<ActiveDrag | null>(null);
-  const lastGeomKeyRef = useRef<string>("");
+
+  const lastBaseKeyRef = useRef<string>("__init__");
+  const lastMainTextKeyRef = useRef<string>("__init__");
+  const lastShaderKeyRef = useRef<string>("__init__");
   const lastEditTimeRef = useRef<number>(0);
 
   // Free infinite Draw.io pan & zoom viewport state (pure GPU CSS transform, 0 raster cost)
@@ -249,13 +271,9 @@ export const StudioCanvas = memo(function StudioCanvas({
   const [stageReady, setStageReady] = useState(false);
   const stageReadyRef = useRef(false);
   const [loadingHint, setLoadingHint] = useState<string | null>(null);
-  const settleTimerRef = useRef<number | null>(null);
 
-  const [worldRect, setWorldRect] = useState<PixelBounds | null>(null);
-  const [textWorldBox, setTextWorldBox] = useState<WorldBox | null>(null);
-  const [stampWorldBoxes, setStampWorldBoxes] = useState<
-    Record<string, WorldBox>
-  >({});
+  const [baseWorldRect, setBaseWorldRect] = useState<PixelBounds | null>(null);
+  const [mainMeta, setMainMeta] = useState<MainTextLayoutMeta | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [inlineEdit, setInlineEdit] = useState<InlineEditState | null>(null);
@@ -263,6 +281,36 @@ export const StudioCanvas = memo(function StudioCanvas({
   useEffect(() => {
     inlineEditRef.current = inlineEdit;
   }, [inlineEdit]);
+
+  const isTemplateMode = config.presetId !== "blank";
+  const isCard = isCardSubstrate(config.substrate);
+  const textScale = Math.max(0.25, Math.min(2.2, config.textScale ?? 1));
+  const textOpacity = Math.max(0.1, Math.min(1, config.textOpacity ?? 1));
+
+  // Computed live main text world box (updates instantaneously on pure CSS transforms)
+  const textWorldBox: WorldBox | null = mainMeta
+    ? {
+        cx: mainMeta.anchorCx + (config.textX ?? 0) * WORLD_REF_W,
+        cy: mainMeta.anchorCy + (config.textY ?? 0) * WORLD_REF_H,
+        w: mainMeta.boxW * textScale,
+        h: mainMeta.boxH * textScale,
+      }
+    : null;
+
+  const dockScale = dockOpen ? 0.76 : 1;
+  const dockOffsetY = dockOpen ? -105 : 0;
+  const effZoom = zoom * dockScale;
+  const effZoomRef = useRef(effZoom);
+  useEffect(() => {
+    effZoomRef.current = effZoom;
+  }, [effZoom]);
+
+  const registerLayerElement = useCallback(
+    (id: string, el: HTMLDivElement | null) => {
+      layerElRefs.current[id] = el;
+    },
+    []
+  );
 
   const openInlineEditor = useCallback(
     (targetId: string, anchorClientX?: number, anchorClientY?: number) => {
@@ -276,10 +324,12 @@ export const StudioCanvas = memo(function StudioCanvas({
 
       if (targetId === MAIN_TEXT_LAYER_ID) {
         onSelectLayer(MAIN_TEXT_LAYER_ID);
-        if (originRect && textWorldBox) {
-          cx = originRect.left + textWorldBox.cx * z;
-          // Anchor cleanly BELOW the text box so the user watches the live sticker update unobstructed
-          cy = originRect.top + (textWorldBox.cy + textWorldBox.h / 2) * z + 18;
+        if (originRect && mainMeta) {
+          const tCx = mainMeta.anchorCx + (configRef.current.textX ?? 0) * WORLD_REF_W;
+          const tCy = mainMeta.anchorCy + (configRef.current.textY ?? 0) * WORLD_REF_H;
+          const tScale = Math.max(0.25, Math.min(2.2, configRef.current.textScale ?? 1));
+          cx = originRect.left + tCx * z;
+          cy = originRect.top + (tCy + (mainMeta.boxH * tScale) / 2) * z + 18;
         }
         const cur = configRef.current.text;
         setInlineEdit({
@@ -298,10 +348,12 @@ export const StudioCanvas = memo(function StudioCanvas({
       );
       if (!stamp) return;
       onSelectLayer(stamp.id);
-      const box = stampWorldBoxes[stamp.id];
-      if (originRect && box) {
-        cx = originRect.left + box.cx * z;
-        cy = originRect.top + (box.cy + box.h / 2) * z + 18;
+      if (originRect) {
+        const sCx = stamp.x * WORLD_REF_W;
+        const sCy = stamp.y * WORLD_REF_H;
+        const sH = Math.max(44, stamp.scale * WORLD_REF_H);
+        cx = originRect.left + sCx * z;
+        cy = originRect.top + (sCy + sH / 2) * z + 18;
       }
       const cur = stamp.text ?? stamp.label ?? "";
       setInlineEdit({
@@ -313,12 +365,22 @@ export const StudioCanvas = memo(function StudioCanvas({
         multiline: false,
       });
     },
-    [onSelectLayer, textWorldBox, stampWorldBoxes]
+    [onSelectLayer, mainMeta]
   );
 
   const commitInlineEdit = useCallback(() => {
+    const cur = inlineEditRef.current;
     setInlineEdit(null);
-  }, []);
+    // Protect templates from ever being cleared to empty text
+    if (
+      cur &&
+      cur.targetId === MAIN_TEXT_LAYER_ID &&
+      configRef.current.presetId !== "blank" &&
+      cur.draft.trim().length === 0
+    ) {
+      onChangeMainText(cur.originalText);
+    }
+  }, [onChangeMainText]);
 
   const cancelInlineEdit = useCallback(() => {
     const cur = inlineEditRef.current;
@@ -386,21 +448,94 @@ export const StudioCanvas = memo(function StudioCanvas({
     };
   }, [contextMenu]);
 
-  const dockScale = dockOpen ? 0.76 : 1;
-  const dockOffsetY = dockOpen ? -105 : 0;
-  const effZoom = zoom * dockScale;
-  const effZoomRef = useRef(effZoom);
-  useEffect(() => {
-    effZoomRef.current = effZoom;
-  }, [effZoom]);
+  // =========================================================================
+  // INDEPENDENT LAYER 1: BASE TEMPLATE / CARD SUBSTRATE RENDER EFFECT
+  // Never re-runs when dragging/scaling/rotating text or moving/editing stamps!
+  // =========================================================================
+  const baseKey = getBaseTemplateFingerprint(config);
+  const shaderKey = getShaderUniformFingerprint(config);
 
-  const hideFloatingOverlay = () => {
-    if (floatingLayerRef.current) {
-      floatingLayerRef.current.style.opacity = "0";
+  useEffect(() => {
+    configRef.current = config;
+    const baseChanged = baseKey !== lastBaseKeyRef.current;
+    const shaderChanged = shaderKey !== lastShaderKeyRef.current;
+    if (!baseChanged && !shaderChanged) return;
+
+    const shadeBase = (pass: BaseTemplatePassResult) => {
+      if (!baseCanvasRef.current) return;
+      // Card base only needs shader pass for grit or holo substrate
+      const baseShaderConfig: StickerConfig = {
+        ...config,
+        material: "solid",
+        chromeGloss: 0,
+      };
+      sharedStickerEngine.shadePassToCanvas(
+        baseCanvasRef.current,
+        pass.compositeCanvas,
+        pass.faceMaskCanvas,
+        pass.substrateMaskCanvas,
+        baseShaderConfig,
+        pass.canvasW,
+        pass.canvasH,
+        lightRef.current.x,
+        lightRef.current.y,
+        pass.passVersion
+      );
+    };
+
+    if (!baseChanged && basePassRef.current) {
+      shadeBase(basePassRef.current);
+      return;
     }
-    if (snapVRef.current) snapVRef.current.style.opacity = "0";
-    if (snapHRef.current) snapHRef.current.style.opacity = "0";
-  };
+
+    lastBaseKeyRef.current = baseKey;
+    if (!baseKey) {
+      basePassRef.current = null;
+      bellyWorldRef.current = null;
+      setBaseWorldRect(null);
+      if (baseCanvasRef.current) {
+        const ctx = baseCanvasRef.current.getContext("2d");
+        ctx?.clearRect(
+          0,
+          0,
+          baseCanvasRef.current.width,
+          baseCanvasRef.current.height
+        );
+      }
+      return;
+    }
+
+    let cancelled = false;
+    const renderBase = () => {
+      if (cancelled) return;
+      const pass = renderBaseTemplateLayer(config);
+      basePassRef.current = pass;
+      bellyWorldRef.current = pass?.bellyWorld ?? null;
+      setBaseWorldRect(pass?.worldRect ?? null);
+      if (pass) {
+        shadeBase(pass);
+        stageReadyRef.current = true;
+        setStageReady(true);
+      }
+    };
+
+    renderBase();
+    if (config.substrate === "daisy-ring" && !areFontsLoadedForConfig(config)) {
+      void loadFontsForConfig(config).then(renderBase);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseKey, shaderKey, lightRef]);
+
+  // =========================================================================
+  // INDEPENDENT LAYER 2: MAIN TEXT LAYER RENDER EFFECT
+  // Completely decoupled from textX, textY, textScale, rotation, textOpacity,
+  // and all placed stamps -> 0.0ms re-render when dragging or resizing text!
+  // =========================================================================
+  const mainTextKey = getMainTextFingerprint(config);
 
   useEffect(() => {
     configRef.current = config;
@@ -410,51 +545,81 @@ export const StudioCanvas = memo(function StudioCanvas({
       settleTimerRef.current = null;
     }
 
-    const geomKey = getGeometryFingerprint(config);
-    const shaderOnlyChange =
-      passRef.current !== null &&
-      geomKey === lastGeomKeyRef.current &&
-      passRef.current.worldRect !== null;
+    const textChanged = mainTextKey !== lastMainTextKeyRef.current;
+    const shaderChanged = shaderKey !== lastShaderKeyRef.current;
+    lastShaderKeyRef.current = shaderKey;
 
-    // Fast path: Grit / Gloss slider changes reuse existing GPU textures directly (<0.3ms)
-    if (shaderOnlyChange && canvasRef.current && passRef.current) {
+    if (!textChanged && !shaderChanged) return;
+
+    // Fast shader-only path (Grit / Gloss scrub): reuses GPU textures (<0.3ms)
+    if (!textChanged && mainTextPassRef.current && mainTextCanvasRef.current) {
       sharedStickerEngine.shadePassToCanvas(
-        canvasRef.current,
-        passRef.current.compositeCanvas,
-        passRef.current.faceMaskCanvas,
-        passRef.current.substrateMaskCanvas,
+        mainTextCanvasRef.current,
+        mainTextPassRef.current.compositeCanvas,
+        mainTextPassRef.current.faceMaskCanvas,
+        mainTextPassRef.current.substrateMaskCanvas,
         config,
-        passRef.current.canvasW,
-        passRef.current.canvasH,
+        mainTextPassRef.current.canvasW,
+        mainTextPassRef.current.canvasH,
         lightRef.current.x,
         lightRef.current.y,
-        passRef.current.passVersion
+        mainTextPassRef.current.passVersion
       );
       return;
     }
 
+    if (!mainTextKey) {
+      lastMainTextKeyRef.current = "";
+      mainTextPassRef.current = null;
+      setMainMeta(null);
+      if (mainTextCanvasRef.current) {
+        const ctx = mainTextCanvasRef.current.getContext("2d");
+        ctx?.clearRect(
+          0,
+          0,
+          mainTextCanvasRef.current.width,
+          mainTextCanvasRef.current.height
+        );
+      }
+      stageReadyRef.current = true;
+      setStageReady(true);
+      setLoadingHint(null);
+      return;
+    }
+
     const now = performance.now();
-    const rapidScrub = now - lastEditTimeRef.current < 150 && stageReadyRef.current;
+    const rapidScrub =
+      now - lastEditTimeRef.current < 150 && stageReadyRef.current;
     lastEditTimeRef.current = now;
 
-    if (renderRafRef.current !== null) {
-      cancelAnimationFrame(renderRafRef.current);
-      renderRafRef.current = null;
+    if (mainRenderRafRef.current !== null) {
+      cancelAnimationFrame(mainRenderRafRef.current);
+      mainRenderRafRef.current = null;
     }
 
     const runRender = (interactiveScrub: boolean) => {
-      renderRafRef.current = null;
-      if (cancelled || !canvasRef.current) return;
-      const pass = renderInfiniteWorldPass(config, { interactiveScrub });
-      passRef.current = pass;
-      lastGeomKeyRef.current = geomKey;
-      setWorldRect(pass.worldRect);
-      setTextWorldBox(pass.textWorldBox);
-      setStampWorldBoxes(pass.stampWorldBoxes);
+      mainRenderRafRef.current = null;
+      if (cancelled || !mainTextCanvasRef.current) return;
 
-      if (pass.worldRect) {
+      const pass = renderMainTextLayerPass(config, bellyWorldRef.current, {
+        interactiveScrub,
+      });
+      mainTextPassRef.current = pass;
+      lastMainTextKeyRef.current = mainTextKey;
+
+      if (pass) {
+        setMainMeta({
+          anchorCx: pass.anchorCx,
+          anchorCy: pass.anchorCy,
+          cssW: pass.cssW,
+          cssH: pass.cssH,
+          canvasOffsetX: pass.canvasOffsetX,
+          canvasOffsetY: pass.canvasOffsetY,
+          boxW: pass.boxW,
+          boxH: pass.boxH,
+        });
         sharedStickerEngine.shadePassToCanvas(
-          canvasRef.current,
+          mainTextCanvasRef.current,
           pass.compositeCanvas,
           pass.faceMaskCanvas,
           pass.substrateMaskCanvas,
@@ -466,12 +631,9 @@ export const StudioCanvas = memo(function StudioCanvas({
           pass.passVersion
         );
       } else {
-        const ctx = canvasRef.current.getContext("2d");
-        ctx?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+        setMainMeta(null);
       }
 
-      // Clear any GPU drag overlay right after the fresh settled canvas paints (zero flicker)
-      hideFloatingOverlay();
       stageReadyRef.current = true;
       setStageReady(true);
       setLoadingHint(null);
@@ -480,40 +642,30 @@ export const StudioCanvas = memo(function StudioCanvas({
     const scheduleRender = () => {
       if (cancelled) return;
       if (rapidScrub) {
-        renderRafRef.current = requestAnimationFrame(() => runRender(true));
+        mainRenderRafRef.current = requestAnimationFrame(() => runRender(true));
         settleTimerRef.current = window.setTimeout(() => {
           if (!cancelled) {
-            renderRafRef.current = requestAnimationFrame(() => runRender(false));
+            mainRenderRafRef.current = requestAnimationFrame(() =>
+              runRender(false)
+            );
           }
         }, 110);
       } else {
-        renderRafRef.current = requestAnimationFrame(() => runRender(false));
+        mainRenderRafRef.current = requestAnimationFrame(() =>
+          runRender(false)
+        );
       }
     };
 
-    // Synchronous cache-hit fast path: skip Promise.all & timer churn when font + stamps are ready
-    const assetsReady =
-      areFontsLoadedForConfig(config) && areStampsLoadedForConfig(config);
-
+    // Synchronous cache-hit fast path when font is already loaded
     let loadingTimer: number | null = null;
-    if (assetsReady) {
+    if (areFontsLoadedForConfig(config)) {
       scheduleRender();
     } else {
-      // Only surface the corner loading badge if fonts/images take >140ms (zero flicker on cached hits)
       loadingTimer = window.setTimeout(() => {
-        if (!cancelled) {
-          setLoadingHint(
-            config.stamps?.some((s) => s.kind === "upload")
-              ? "Preparing artwork..."
-              : "Loading font..."
-          );
-        }
+        if (!cancelled) setLoadingHint("Loading font...");
       }, 140);
-
-      Promise.all([
-        loadFontsForConfig(config),
-        preloadStampsForConfig(config),
-      ]).finally(() => {
+      loadFontsForConfig(config).finally(() => {
         if (loadingTimer !== null) window.clearTimeout(loadingTimer);
         scheduleRender();
       });
@@ -522,16 +674,22 @@ export const StudioCanvas = memo(function StudioCanvas({
     return () => {
       cancelled = true;
       if (loadingTimer !== null) window.clearTimeout(loadingTimer);
-      if (renderRafRef.current !== null) {
-        cancelAnimationFrame(renderRafRef.current);
-        renderRafRef.current = null;
+      if (mainRenderRafRef.current !== null) {
+        cancelAnimationFrame(mainRenderRafRef.current);
+        mainRenderRafRef.current = null;
       }
       if (settleTimerRef.current !== null) {
         window.clearTimeout(settleTimerRef.current);
         settleTimerRef.current = null;
       }
     };
-  }, [config, lightRef]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mainTextKey, shaderKey, lightRef]);
+
+  // Keep configRef fresh even on pure transform/stamp changes that skip canvas effects
+  useEffect(() => {
+    configRef.current = config;
+  }, [config]);
 
   // Smooth wheel zoom on the infinite Draw.io stage
   useEffect(() => {
@@ -541,67 +699,18 @@ export const StudioCanvas = memo(function StudioCanvas({
       e.preventDefault();
       setContextMenu(null);
       const delta = -e.deltaY * 0.0012;
-      setZoom((z) => Math.max(0.25, Math.min(3.0, +(z * (1 + delta)).toFixed(3))));
+      setZoom((z) =>
+        Math.max(0.25, Math.min(3.0, +(z * (1 + delta)).toFixed(3)))
+      );
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
-  // Zero-React-render GPU drag, resize, rotate, and infinite center snap guides
+  // =========================================================================
+  // PURE GPU LAYER DRAG / SCALE / ROTATE (0 canvas re-renders during drag OR on drop!)
+  // =========================================================================
   useEffect(() => {
-    const engageFloatingDrag = (drag: ActiveDrag) => {
-      drag.engaged = true;
-      if (
-        !canvasRef.current ||
-        !floatingCanvasRef.current ||
-        !floatingLayerRef.current ||
-        !drag.box
-      ) {
-        return;
-      }
-
-      const currentPass = passRef.current;
-
-      // 1. Draw ONLY the dragged layer ONCE onto the floating GPU overlay canvas
-      const snap = renderInfiniteFloatingLayer(
-        floatingCanvasRef.current,
-        configRef.current,
-        drag.targetId,
-        currentPass?.textOverlay ?? null
-      );
-
-      if (snap) {
-        const fl = floatingLayerRef.current;
-        drag.overlayOffsetX = snap.offsetX;
-        drag.overlayOffsetY = snap.offsetY;
-        fl.style.left = `${drag.box.cx}px`;
-        fl.style.top = `${drag.box.cy}px`;
-        fl.style.width = `${snap.outW}px`;
-        fl.style.height = `${snap.outH}px`;
-        fl.style.transform = `translate3d(-50%, -50%, 0) rotate(${drag.origRot}deg) translate3d(${drag.overlayOffsetX}px, ${drag.overlayOffsetY}px, 0)`;
-        fl.style.opacity = "1";
-      }
-
-      // 2. Render background ONCE without the dragged layer, locked to exact worldRect (zero shift)
-      const bgPass = renderInfiniteWorldPass(configRef.current, {
-        interactiveScrub: true,
-        excludeLayerId: drag.targetId,
-        lockedWorldRect: currentPass?.worldRect ?? null,
-      });
-      sharedStickerEngine.shadePassToCanvas(
-        canvasRef.current,
-        bgPass.compositeCanvas,
-        bgPass.faceMaskCanvas,
-        bgPass.substrateMaskCanvas,
-        configRef.current,
-        bgPass.canvasW,
-        bgPass.canvasH,
-        lightRef.current.x,
-        lightRef.current.y,
-        bgPass.passVersion
-      );
-    };
-
     const onWindowPointerMove = (e: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag) return;
@@ -621,7 +730,7 @@ export const StudioCanvas = memo(function StudioCanvas({
       );
       if (!drag.engaged) {
         if (movedPx < 2.5) return;
-        engageFloatingDrag(drag);
+        drag.engaged = true;
       }
 
       const isMain = drag.targetId === MAIN_TEXT_LAYER_ID;
@@ -631,7 +740,6 @@ export const StudioCanvas = memo(function StudioCanvas({
       let nextRot = drag.liveRot;
 
       if (drag.mode === "move") {
-        // Truly infinite, unclamped world-space movement at any zoom level
         const dx =
           (e.clientX - drag.startClientX) / (drag.effZoom * WORLD_REF_W);
         const dy =
@@ -639,7 +747,6 @@ export const StudioCanvas = memo(function StudioCanvas({
         nextX = drag.origX + dx;
         nextY = drag.origY + dy;
 
-        // Magnetic center snap guides (hold Alt to freely position without snap)
         let snappedX = false;
         let snappedY = false;
         if (!e.altKey) {
@@ -689,18 +796,13 @@ export const StudioCanvas = memo(function StudioCanvas({
       drag.liveScale = nextScale;
       drag.liveRot = nextRot;
 
-      // Pure GPU compositor transform in exact world CSS pixels (0 React renders, 0 clipping)
+      // Single pure GPU compositor transform on ONLY the dragged independent layer
       const tx = (nextX - drag.origX) * WORLD_REF_W;
       const ty = (nextY - drag.origY) * WORLD_REF_H;
       const sRatio = nextScale / Math.max(0.01, drag.origScale);
-
-      if (floatingLayerRef.current) {
-        floatingLayerRef.current.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${nextRot}deg) scale(${sRatio}) translate3d(${drag.overlayOffsetX}px, ${drag.overlayOffsetY}px, 0)`;
-      }
-
-      const boxEl = hitboxRefs.current[drag.targetId];
-      if (boxEl) {
-        boxEl.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${nextRot}deg) scale(${sRatio})`;
+      const layerEl = layerElRefs.current[drag.targetId];
+      if (layerEl) {
+        layerEl.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${nextRot}deg) scale(${sRatio})`;
       }
     };
 
@@ -714,9 +816,9 @@ export const StudioCanvas = memo(function StudioCanvas({
 
       if (!drag || drag.mode === "pan" || !drag.engaged) return;
 
-      const boxEl = hitboxRefs.current[drag.targetId];
-      if (boxEl) {
-        boxEl.style.transform = `translate(-50%, -50%) rotate(${drag.liveRot}deg)`;
+      const layerEl = layerElRefs.current[drag.targetId];
+      if (layerEl) {
+        layerEl.style.transform = `translate3d(-50%, -50%, 0) rotate(${drag.liveRot}deg)`;
       }
 
       const changed =
@@ -725,26 +827,9 @@ export const StudioCanvas = memo(function StudioCanvas({
         Math.abs(drag.liveScale - drag.origScale) > 0.0005 ||
         drag.liveRot !== drag.origRot;
 
-      if (!changed) {
-        if (passRef.current && canvasRef.current && passRef.current.worldRect) {
-          sharedStickerEngine.shadePassToCanvas(
-            canvasRef.current,
-            passRef.current.compositeCanvas,
-            passRef.current.faceMaskCanvas,
-            passRef.current.substrateMaskCanvas,
-            configRef.current,
-            passRef.current.canvasW,
-            passRef.current.canvasH,
-            lightRef.current.x,
-            lightRef.current.y,
-            passRef.current.passVersion
-          );
-        }
-        hideFloatingOverlay();
-        return;
-      }
+      if (!changed) return;
 
-      // Single clean commit on pointerup -> stays at exact dropped infinite world position
+      // Single clean state commit -> updates ONLY CSS position/size, ZERO canvas re-render!
       if (drag.targetId === MAIN_TEXT_LAYER_ID) {
         onChangeMainTextTransform({
           textX: drag.liveX,
@@ -770,11 +855,11 @@ export const StudioCanvas = memo(function StudioCanvas({
       window.removeEventListener("pointerup", onWindowPointerUp);
       window.removeEventListener("pointercancel", onWindowPointerUp);
     };
-  }, [onChangeStamp, onChangeMainTextTransform, lightRef]);
+  }, [onChangeStamp, onChangeMainTextTransform]);
 
+  // Pointer-reactive light tilt for Chrome / Gold / Holo shaders (never touches non-shader layers)
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (dragRef.current) return;
-    if (!passRef.current || !canvasRef.current || !passRef.current.worldRect) return;
     if (!needsShaderPass(configRef.current)) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -784,19 +869,21 @@ export const StudioCanvas = memo(function StudioCanvas({
     if (rafRef.current !== null) return;
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
-      if (!passRef.current || !canvasRef.current || !passRef.current.worldRect) return;
-      sharedStickerEngine.shadePassToCanvas(
-        canvasRef.current,
-        passRef.current.compositeCanvas,
-        passRef.current.faceMaskCanvas,
-        passRef.current.substrateMaskCanvas,
-        configRef.current,
-        passRef.current.canvasW,
-        passRef.current.canvasH,
-        lightRef.current.x,
-        lightRef.current.y,
-        passRef.current.passVersion
-      );
+      const cur = configRef.current;
+      if (mainTextPassRef.current && mainTextCanvasRef.current) {
+        sharedStickerEngine.shadePassToCanvas(
+          mainTextCanvasRef.current,
+          mainTextPassRef.current.compositeCanvas,
+          mainTextPassRef.current.faceMaskCanvas,
+          mainTextPassRef.current.substrateMaskCanvas,
+          cur,
+          mainTextPassRef.current.canvasW,
+          mainTextPassRef.current.canvasH,
+          lightRef.current.x,
+          lightRef.current.y,
+          mainTextPassRef.current.passVersion
+        );
+      }
     });
   };
 
@@ -830,70 +917,104 @@ export const StudioCanvas = memo(function StudioCanvas({
       startDist: 1,
       startAngle: 0,
       effZoom: effZoomRef.current,
-      box: null,
-      overlayOffsetX: 0,
-      overlayOffsetY: 0,
     };
   };
 
-  const startLayerDrag = (
-    e: React.PointerEvent,
-    mode: Exclude<DragMode, "pan">,
-    targetId: string,
-    origX: number,
-    origY: number,
-    origScale: number,
-    origRot: number,
-    box: WorldBox
-  ) => {
-    // Only primary left button initiates drag/resize/rotate; right-click opens context menu cleanly
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    e.preventDefault();
-    setContextMenu(null);
-    if (inlineEdit && inlineEdit.targetId !== targetId) {
-      commitInlineEdit();
-    }
-    const originEl = worldOriginRef.current;
-    if (!originEl) return;
-    onSelectLayer(targetId);
+  const startLayerDrag = useCallback(
+    (
+      e: React.PointerEvent,
+      mode: Exclude<DragMode, "pan">,
+      targetId: string,
+      origX: number,
+      origY: number,
+      origScale: number,
+      origRot: number,
+      box: WorldBox
+    ) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      e.preventDefault();
+      setContextMenu(null);
+      if (inlineEditRef.current && inlineEditRef.current.targetId !== targetId) {
+        commitInlineEdit();
+      }
+      const originEl = worldOriginRef.current;
+      if (!originEl) return;
+      onSelectLayer(targetId);
 
-    const originRect = originEl.getBoundingClientRect();
-    const z = effZoomRef.current;
-    const centerClientX = originRect.left + box.cx * z;
-    const centerClientY = originRect.top + box.cy * z;
-    const startDist = Math.hypot(
-      e.clientX - centerClientX,
-      e.clientY - centerClientY
-    );
-    const startAngle =
-      (Math.atan2(e.clientY - centerClientY, e.clientX - centerClientX) * 180) /
-      Math.PI;
+      const originRect = originEl.getBoundingClientRect();
+      const z = effZoomRef.current;
+      const centerClientX = originRect.left + box.cx * z;
+      const centerClientY = originRect.top + box.cy * z;
+      const startDist = Math.hypot(
+        e.clientX - centerClientX,
+        e.clientY - centerClientY
+      );
+      const startAngle =
+        (Math.atan2(e.clientY - centerClientY, e.clientX - centerClientX) *
+          180) /
+        Math.PI;
 
-    dragRef.current = {
-      mode,
-      targetId,
-      engaged: false,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      origX,
-      origY,
-      origScale,
-      origRot,
-      liveX: origX,
-      liveY: origY,
-      liveScale: origScale,
-      liveRot: origRot,
-      centerClientX,
-      centerClientY,
-      startDist,
-      startAngle,
-      effZoom: z,
-      box,
-      overlayOffsetX: 0,
-      overlayOffsetY: 0,
-    };
-  };
+      dragRef.current = {
+        mode,
+        targetId,
+        engaged: false,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origX,
+        origY,
+        origScale,
+        origRot,
+        liveX: origX,
+        liveY: origY,
+        liveScale: origScale,
+        liveRot: origRot,
+        centerClientX,
+        centerClientY,
+        startDist,
+        startAngle,
+        effZoom: z,
+      };
+    },
+    [commitInlineEdit, onSelectLayer]
+  );
+
+  const handleStampStartDrag = useCallback(
+    (
+      e: React.PointerEvent,
+      mode: "move" | "scale" | "rotate",
+      stamp: StickerStamp,
+      box: WorldBox
+    ) => {
+      startLayerDrag(
+        e,
+        mode,
+        stamp.id,
+        stamp.x,
+        stamp.y,
+        stamp.scale,
+        stamp.rotation,
+        box
+      );
+    },
+    [startLayerDrag]
+  );
+
+  const handleStampSelect = useCallback(
+    (id: string) => {
+      setContextMenu(null);
+      onSelectLayer(id);
+    },
+    [onSelectLayer]
+  );
+
+  const handleStampContextMenu = useCallback(
+    (id: string, x: number, y: number) => {
+      if (inlineEditRef.current) commitInlineEdit();
+      setContextMenu({ kind: "stamp", stampId: id, x, y });
+    },
+    [commitInlineEdit]
+  );
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     if (
@@ -913,7 +1034,11 @@ export const StudioCanvas = memo(function StudioCanvas({
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragOver(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0 && onQuickUploadFile) {
+    if (
+      e.dataTransfer.files &&
+      e.dataTransfer.files.length > 0 &&
+      onQuickUploadFile
+    ) {
       onQuickUploadFile(e.dataTransfer.files);
       return;
     }
@@ -932,8 +1057,8 @@ export const StudioCanvas = memo(function StudioCanvas({
   };
 
   const stamps = config.stamps ?? [];
-  const isCard = isCardSubstrate(config.substrate);
   const isEmptyCanvas =
+    !isTemplateMode &&
     config.text.trim().length === 0 &&
     stamps.length === 0 &&
     config.substrate === "diecut";
@@ -957,8 +1082,8 @@ export const StudioCanvas = memo(function StudioCanvas({
     contextMenu?.kind === "stamp"
       ? 356
       : contextMenu?.kind === "main-text"
-        ? 290
-        : 240;
+        ? 260
+        : 220;
   const clampedMenuX =
     contextMenu && typeof window !== "undefined"
       ? Math.max(12, Math.min(contextMenu.x, window.innerWidth - menuW - 12))
@@ -974,7 +1099,10 @@ export const StudioCanvas = memo(function StudioCanvas({
     inlineEdit && typeof window !== "undefined"
       ? Math.max(
           16,
-          Math.min(inlineEdit.clientX - editorW / 2, window.innerWidth - editorW - 16)
+          Math.min(
+            inlineEdit.clientX - editorW / 2,
+            window.innerWidth - editorW - 16
+          )
         )
       : 0;
   const clampedEditorY =
@@ -1012,7 +1140,9 @@ export const StudioCanvas = memo(function StudioCanvas({
         <span>{label}</span>
       </span>
       {opts?.shortcut ? (
-        <span className="shrink-0 font-mono text-[10px] opacity-60">{opts.shortcut}</span>
+        <span className="shrink-0 font-mono text-[10px] opacity-60">
+          {opts.shortcut}
+        </span>
       ) : null}
     </button>
   );
@@ -1044,7 +1174,7 @@ export const StudioCanvas = memo(function StudioCanvas({
         dragOver ? "ring-2 ring-inset ring-pink-vivid/60" : ""
       } ${BACKDROP_CLASS[backdrop]}`}
     >
-      {/* True Infinite Draw.io World Origin (ZERO container box, ZERO border, ZERO clipping wall) */}
+      {/* True Infinite Draw.io World Origin */}
       <div
         ref={worldOriginRef}
         style={{
@@ -1054,127 +1184,26 @@ export const StudioCanvas = memo(function StudioCanvas({
           isPanning ? "" : "transition-transform duration-150 ease-out"
         }`}
       >
-        {/* Dynamic Tight-Fit Artwork Canvas (floats freely at exact worldRect, never clips) */}
+        {/* LAYER 1: Independent Base Template / Card Substrate (anchored, never moves or re-renders on text drag) */}
         <canvas
-          ref={canvasRef}
+          ref={baseCanvasRef}
           style={
-            worldRect
+            baseWorldRect
               ? {
-                  left: `${worldRect.x}px`,
-                  top: `${worldRect.y}px`,
-                  width: `${worldRect.w}px`,
-                  height: `${worldRect.h}px`,
+                  left: `${baseWorldRect.x}px`,
+                  top: `${baseWorldRect.y}px`,
+                  width: `${baseWorldRect.w}px`,
+                  height: `${baseWorldRect.h}px`,
                 }
               : { width: 0, height: 0, opacity: 0 }
           }
-          className={`pointer-events-none absolute block max-w-none transition-opacity duration-200 ${
-            stageReady && worldRect ? "opacity-100" : "opacity-0"
+          className={`pointer-events-none absolute z-[10] block max-w-none transition-opacity duration-200 ${
+            stageReady && baseWorldRect ? "opacity-100" : "opacity-0"
           }`}
-          aria-label={`Sticker canvas: ${config.text || "Blank canvas"}`}
+          aria-label="Template base substrate"
         />
 
-        {/* Infinite Magnetic Center Snap Guides (GPU opacity-only, 0 React renders during drag) */}
-        <div
-          ref={snapVRef}
-          style={{ opacity: 0, left: 0, top: "-4000px", height: "8000px" }}
-          className="pointer-events-none absolute w-[1px] -translate-x-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
-        />
-        <div
-          ref={snapHRef}
-          style={{ opacity: 0, top: 0, left: "-4000px", width: "8000px" }}
-          className="pointer-events-none absolute h-[1px] -translate-y-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
-        />
-
-        {/* GPU-Composited Floating Drag Layer (glides anywhere in infinite space at 120fps) */}
-        <div
-          ref={floatingLayerRef}
-          style={{ opacity: 0 }}
-          className="pointer-events-none absolute z-10 will-change-transform"
-        >
-          <canvas
-            ref={floatingCanvasRef}
-            className="block h-full w-full drop-shadow-[0_10px_20px_rgba(0,0,0,0.4)]"
-          />
-        </div>
-
-        {/* Subtle non-blocking initial skeleton while Studio's first font/canvas mounts */}
-        {!stageReady && !isEmptyCanvas ? (
-          <div className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
-            <div className="h-44 w-72 sm:h-52 sm:w-96 rounded-[14px] border border-white/10 bg-white/[0.03] animate-pulse flex items-center justify-center">
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ash-dark">
-                {loadingHint ?? "Pressing canvas..."}
-              </span>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Blank Canvas Empty State Guide (centered at infinite world origin 0,0) */}
-        {isEmptyCanvas ? (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-            className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 w-[340px]"
-          >
-            <div className="relative flex flex-col items-center rounded-[12px] border border-dashed border-white/20 bg-spray/75 px-6 py-7 text-center backdrop-blur-sm">
-              <span className="pointer-events-none absolute top-2 left-2 h-2.5 w-2.5 border-t border-l border-pink-vivid/70" />
-              <span className="pointer-events-none absolute top-2 right-2 h-2.5 w-2.5 border-t border-r border-pink-vivid/70" />
-              <span className="pointer-events-none absolute bottom-2 left-2 h-2.5 w-2.5 border-b border-l border-pink-vivid/70" />
-              <span className="pointer-events-none absolute bottom-2 right-2 h-2.5 w-2.5 border-b border-r border-pink-vivid/70" />
-
-              <p className="font-display lowercase text-[26px] leading-none text-wall">
-                blank canvas
-              </p>
-              <p className="mt-2 font-mono text-[11px] text-ash-dark">
-                Drop stickers, upload PNG/SVG art, or add text layers anywhere.
-              </p>
-
-              <input
-                ref={emptyUploadRef}
-                type="file"
-                accept="image/png,image/webp,image/svg+xml,image/jpeg"
-                multiple
-                onChange={(e) => {
-                  if (e.target.files && e.target.files.length > 0 && onQuickUploadFile) {
-                    onQuickUploadFile(e.target.files);
-                  }
-                  e.target.value = "";
-                }}
-                className="hidden"
-              />
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onAddQuickText?.()}
-                  className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] bg-pink-228 px-3 text-[12px] font-medium text-white hover:bg-pink-vivid"
-                >
-                  <GuidanceIcon name="pen" size={13} />
-                  <span>Add text</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => emptyUploadRef.current?.click()}
-                  className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-hairline-dark bg-spray px-3 text-[12px] font-medium text-wall hover:border-pink-vivid"
-                >
-                  <GuidanceIcon name="up-arrow" size={13} />
-                  <span>Upload art</span>
-                </button>
-                {!sidebarOpen ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenComponents?.()}
-                    className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-hairline-dark bg-spray px-3 text-[12px] font-medium text-wall hover:border-pink-vivid"
-                  >
-                    <GuidanceIcon name="gallery" size={13} />
-                    <span>Components</span>
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Card Substrate Interactive Hitbox (supports right-click on card & double-click on Daisy Ring) */}
+        {/* Card Substrate Non-Movable Hitbox (right-click for template options, double-click to edit text) */}
         {isCard ? (
           <div
             onClick={(e) => {
@@ -1215,216 +1244,273 @@ export const StudioCanvas = memo(function StudioCanvas({
             title={
               config.substrate === "daisy-ring"
                 ? "Double-click to edit curved ring text · Right-click for menu"
-                : "Double-click to edit card labels · Right-click for menu"
+                : "Template base (locked) · Double-click text to edit"
             }
-            className="absolute z-[15] cursor-default rounded-[12px]"
+            className="absolute z-[12] cursor-default rounded-[12px]"
           />
         ) : null}
 
-        {/* Free-Edit Hitbox for Main Typography Layer */}
-        {textWorldBox ? (
-          <div
-            data-layer-id={MAIN_TEXT_LAYER_ID}
-            ref={(el) => {
-              hitboxRefs.current[MAIN_TEXT_LAYER_ID] = el;
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              setContextMenu(null);
-            }}
-            onDoubleClick={(e) => {
-              e.stopPropagation();
+        {/* Infinite Magnetic Center Snap Guides (GPU opacity-only, 0 React renders during drag) */}
+        <div
+          ref={snapVRef}
+          style={{ opacity: 0, left: 0, top: "-4000px", height: "8000px" }}
+          className="pointer-events-none absolute z-[35] w-[1px] -translate-x-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
+        />
+        <div
+          ref={snapHRef}
+          style={{ opacity: 0, top: 0, left: "-4000px", width: "8000px" }}
+          className="pointer-events-none absolute z-[35] h-[1px] -translate-y-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
+        />
+
+        {/* LAYER 2 (BACK STAMPS): Independent GPU Sticker/Text Layers Behind Main Text */}
+        {stamps.map((stamp, idx) =>
+          stamp.layer === "back" ? (
+            <IndependentStampLayer
+              key={stamp.id}
+              stamp={stamp}
+              isSelected={selectedLayerId === stamp.id}
+              zIndex={15 + Math.min(4, idx)}
+              registerElement={registerLayerElement}
+              onSelect={handleStampSelect}
+              onDoubleClickText={openInlineEditor}
+              onContextMenu={handleStampContextMenu}
+              onStartDrag={handleStampStartDrag}
+            />
+          ) : null
+        )}
+
+        {/* LAYER 3: Independent Main Typography Layer (Canvas + Hitbox move together via pure GPU CSS transform!) */}
+        <div
+          data-layer-id={MAIN_TEXT_LAYER_ID}
+          ref={(el) => {
+            layerElRefs.current[MAIN_TEXT_LAYER_ID] = el;
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setContextMenu(null);
+          }}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            if (textWorldBox) {
               openInlineEditor(MAIN_TEXT_LAYER_ID, e.clientX, e.clientY);
-            }}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onSelectLayer(MAIN_TEXT_LAYER_ID);
-              openContextMenuAt({
-                kind: "main-text",
-                x: e.clientX,
-                y: e.clientY,
-              });
-            }}
-            onPointerDown={(e) =>
-              startLayerDrag(
-                e,
-                "move",
-                MAIN_TEXT_LAYER_ID,
-                config.textX ?? 0,
-                config.textY ?? 0,
-                config.textScale ?? 1,
-                config.rotation,
-                textWorldBox
-              )
             }
-            style={{
-              left: `${textWorldBox.cx}px`,
-              top: `${textWorldBox.cy}px`,
-              width: `${textWorldBox.w}px`,
-              height: `${textWorldBox.h}px`,
-              transform: `translate(-50%, -50%) rotate(${config.rotation}deg)`,
-              touchAction: "none",
-            }}
-            title="Drag to move · Double-click to edit text · Right-click for menu"
-            className={`absolute z-20 cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] will-change-transform ${
-              selectedLayerId === MAIN_TEXT_LAYER_ID
-                ? "border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
-                : "border border-transparent hover:border-white/25"
+          }}
+          onContextMenu={(e) => {
+            if (!textWorldBox) return;
+            e.preventDefault();
+            e.stopPropagation();
+            onSelectLayer(MAIN_TEXT_LAYER_ID);
+            openContextMenuAt({
+              kind: "main-text",
+              x: e.clientX,
+              y: e.clientY,
+            });
+          }}
+          onPointerDown={(e) => {
+            if (!textWorldBox) return;
+            startLayerDrag(
+              e,
+              "move",
+              MAIN_TEXT_LAYER_ID,
+              config.textX ?? 0,
+              config.textY ?? 0,
+              config.textScale ?? 1,
+              config.rotation,
+              textWorldBox
+            );
+          }}
+          style={
+            textWorldBox
+              ? {
+                  left: `${textWorldBox.cx}px`,
+                  top: `${textWorldBox.cy}px`,
+                  width: `${textWorldBox.w}px`,
+                  height: `${textWorldBox.h}px`,
+                  transform: `translate3d(-50%, -50%, 0) rotate(${config.rotation}deg)`,
+                  touchAction: "none",
+                }
+              : {
+                  left: 0,
+                  top: 0,
+                  width: 0,
+                  height: 0,
+                  pointerEvents: "none",
+                }
+          }
+          title={
+            textWorldBox
+              ? "Drag to move · Double-click to edit text · Right-click for menu"
+              : undefined
+          }
+          className={`absolute z-[20] rounded-[6px] transition-[border-color] will-change-transform ${
+            textWorldBox
+              ? selectedLayerId === MAIN_TEXT_LAYER_ID
+                ? "cursor-grab active:cursor-grabbing border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
+                : "cursor-grab active:cursor-grabbing border border-transparent hover:border-white/25"
+              : "pointer-events-none"
+          }`}
+        >
+          <canvas
+            ref={mainTextCanvasRef}
+            style={
+              mainMeta
+                ? {
+                    left: `calc(50% + ${mainMeta.canvasOffsetX * textScale}px)`,
+                    top: `calc(50% + ${mainMeta.canvasOffsetY * textScale}px)`,
+                    width: `${mainMeta.cssW * textScale}px`,
+                    height: `${mainMeta.cssH * textScale}px`,
+                    transform: "translate(-50%, -50%)",
+                    opacity: textOpacity,
+                  }
+                : { width: 0, height: 0, opacity: 0 }
+            }
+            className={`pointer-events-none absolute block max-w-none transition-opacity duration-150 ${
+              stageReady && mainMeta ? "opacity-100" : "opacity-0"
             }`}
-          >
-            {selectedLayerId === MAIN_TEXT_LAYER_ID ? (
-              <>
-                <button
-                  type="button"
-                  aria-label="Rotate text layer"
-                  onPointerDown={(e) =>
-                    startLayerDrag(
-                      e,
-                      "rotate",
-                      MAIN_TEXT_LAYER_ID,
-                      config.textX ?? 0,
-                      config.textY ?? 0,
-                      config.textScale ?? 1,
-                      config.rotation,
-                      textWorldBox
-                    )
-                  }
-                  className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
-                />
-                <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 h-2 w-[1.5px] bg-pink-vivid" />
-                <button
-                  type="button"
-                  aria-label="Resize text layer"
-                  onPointerDown={(e) =>
-                    startLayerDrag(
-                      e,
-                      "scale",
-                      MAIN_TEXT_LAYER_ID,
-                      config.textX ?? 0,
-                      config.textY ?? 0,
-                      config.textScale ?? 1,
-                      config.rotation,
-                      textWorldBox
-                    )
-                  }
-                  className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
-                />
-              </>
-            ) : null}
+            aria-label={`Sticker text: ${config.text || "Blank canvas"}`}
+          />
+
+          {textWorldBox && selectedLayerId === MAIN_TEXT_LAYER_ID ? (
+            <>
+              <button
+                type="button"
+                aria-label="Rotate text layer"
+                onPointerDown={(e) =>
+                  startLayerDrag(
+                    e,
+                    "rotate",
+                    MAIN_TEXT_LAYER_ID,
+                    config.textX ?? 0,
+                    config.textY ?? 0,
+                    config.textScale ?? 1,
+                    config.rotation,
+                    textWorldBox
+                  )
+                }
+                className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
+              />
+              <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 h-2 w-[1.5px] bg-pink-vivid" />
+              <button
+                type="button"
+                aria-label="Resize text layer"
+                onPointerDown={(e) =>
+                  startLayerDrag(
+                    e,
+                    "scale",
+                    MAIN_TEXT_LAYER_ID,
+                    config.textX ?? 0,
+                    config.textY ?? 0,
+                    config.textScale ?? 1,
+                    config.rotation,
+                    textWorldBox
+                  )
+                }
+                className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
+              />
+            </>
+          ) : null}
+        </div>
+
+        {/* LAYER 4 (FRONT STAMPS): Independent GPU Sticker/Text Layers Above Main Text */}
+        {stamps.map((stamp, idx) =>
+          stamp.layer !== "back" ? (
+            <IndependentStampLayer
+              key={stamp.id}
+              stamp={stamp}
+              isSelected={selectedLayerId === stamp.id}
+              zIndex={24 + Math.min(10, idx)}
+              registerElement={registerLayerElement}
+              onSelect={handleStampSelect}
+              onDoubleClickText={openInlineEditor}
+              onContextMenu={handleStampContextMenu}
+              onStartDrag={handleStampStartDrag}
+            />
+          ) : null
+        )}
+
+        {/* Subtle non-blocking initial skeleton while Studio's first font/canvas mounts */}
+        {!stageReady && !isEmptyCanvas ? (
+          <div className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
+            <div className="h-44 w-72 sm:h-52 sm:w-96 rounded-[14px] border border-white/10 bg-white/[0.03] animate-pulse flex items-center justify-center">
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ash-dark">
+                {loadingHint ?? "Pressing canvas..."}
+              </span>
+            </div>
           </div>
         ) : null}
 
-        {/* Free-Edit Hitboxes for Every Placed Sticker, Text Block, and Upload */}
-        {stamps.map((stamp) => {
-          const box = stampWorldBoxes[stamp.id];
-          if (!box) return null;
-          const isSelected = selectedLayerId === stamp.id;
+        {/* Blank Canvas Empty State Guide (only on /studio/blank) */}
+        {isEmptyCanvas ? (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 w-[340px]"
+          >
+            <div className="relative flex flex-col items-center rounded-[12px] border border-dashed border-white/20 bg-spray/75 px-6 py-7 text-center backdrop-blur-sm">
+              <span className="pointer-events-none absolute top-2 left-2 h-2.5 w-2.5 border-t border-l border-pink-vivid/70" />
+              <span className="pointer-events-none absolute top-2 right-2 h-2.5 w-2.5 border-t border-r border-pink-vivid/70" />
+              <span className="pointer-events-none absolute bottom-2 left-2 h-2.5 w-2.5 border-b border-l border-pink-vivid/70" />
+              <span className="pointer-events-none absolute bottom-2 right-2 h-2.5 w-2.5 border-b border-r border-pink-vivid/70" />
 
-          return (
-            <div
-              key={stamp.id}
-              data-layer-id={stamp.id}
-              ref={(el) => {
-                hitboxRefs.current[stamp.id] = el;
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                setContextMenu(null);
-              }}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                if (stamp.kind === "text") {
-                  openInlineEditor(stamp.id, e.clientX, e.clientY);
-                }
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onSelectLayer(stamp.id);
-                openContextMenuAt({
-                  kind: "stamp",
-                  stampId: stamp.id,
-                  x: e.clientX,
-                  y: e.clientY,
-                });
-              }}
-              onPointerDown={(e) =>
-                startLayerDrag(
-                  e,
-                  "move",
-                  stamp.id,
-                  stamp.x,
-                  stamp.y,
-                  stamp.scale,
-                  stamp.rotation,
-                  box
-                )
-              }
-              style={{
-                left: `${box.cx}px`,
-                top: `${box.cy}px`,
-                width: `${box.w}px`,
-                height: `${box.h}px`,
-                transform: `translate(-50%, -50%) rotate(${stamp.rotation}deg)`,
-                touchAction: "none",
-              }}
-              title={
-                stamp.kind === "text"
-                  ? "Drag to move · Double-click to edit text · Right-click for menu"
-                  : `Drag to move ${stamp.label} · Right-click for menu`
-              }
-              className={`absolute z-20 cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] will-change-transform ${
-                isSelected
-                  ? "border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
-                  : "border border-transparent hover:border-white/35"
-              }`}
-            >
-              {isSelected ? (
-                <>
+              <p className="font-display lowercase text-[26px] leading-none text-wall">
+                blank canvas
+              </p>
+              <p className="mt-2 font-mono text-[11px] text-ash-dark">
+                Drop stickers, upload PNG/SVG art, or add text layers anywhere.
+              </p>
+
+              <input
+                ref={emptyUploadRef}
+                type="file"
+                accept="image/png,image/webp,image/svg+xml,image/jpeg"
+                multiple
+                onChange={(e) => {
+                  if (
+                    e.target.files &&
+                    e.target.files.length > 0 &&
+                    onQuickUploadFile
+                  ) {
+                    onQuickUploadFile(e.target.files);
+                  }
+                  e.target.value = "";
+                }}
+                className="hidden"
+              />
+
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onAddQuickText?.()}
+                  className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] bg-pink-228 px-3 text-[12px] font-medium text-white hover:bg-pink-vivid"
+                >
+                  <GuidanceIcon name="pen" size={13} />
+                  <span>Add text</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => emptyUploadRef.current?.click()}
+                  className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-hairline-dark bg-spray px-3 text-[12px] font-medium text-wall hover:border-pink-vivid"
+                >
+                  <GuidanceIcon name="up-arrow" size={13} />
+                  <span>Upload art</span>
+                </button>
+                {!sidebarOpen ? (
                   <button
                     type="button"
-                    aria-label="Rotate sticker"
-                    onPointerDown={(e) =>
-                      startLayerDrag(
-                        e,
-                        "rotate",
-                        stamp.id,
-                        stamp.x,
-                        stamp.y,
-                        stamp.scale,
-                        stamp.rotation,
-                        box
-                      )
-                    }
-                    className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
-                  />
-                  <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 h-2 w-[1.5px] bg-pink-vivid" />
-                  <button
-                    type="button"
-                    aria-label="Resize sticker"
-                    onPointerDown={(e) =>
-                      startLayerDrag(
-                        e,
-                        "scale",
-                        stamp.id,
-                        stamp.x,
-                        stamp.y,
-                        stamp.scale,
-                        stamp.rotation,
-                        box
-                      )
-                    }
-                    className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
-                  />
-                </>
-              ) : null}
+                    onClick={() => onOpenComponents?.()}
+                    className="press-btn inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-hairline-dark bg-spray px-3 text-[12px] font-medium text-wall hover:border-pink-vivid"
+                  >
+                    <GuidanceIcon name="gallery" size={13} />
+                    <span>Components</span>
+                  </button>
+                ) : null}
+              </div>
             </div>
-          );
-        })}
+          </div>
+        ) : null}
       </div>
 
-      {/* Subtle non-blocking loading indicator during async font / upload decode */}
+      {/* Subtle non-blocking loading indicator during async font decode */}
       {loadingHint && stageReady ? (
         <div
           role="status"
@@ -1543,7 +1629,12 @@ export const StudioCanvas = memo(function StudioCanvas({
               {renderMenuButton(
                 "Edit text",
                 "pen",
-                () => openInlineEditor(MAIN_TEXT_LAYER_ID, contextMenu.x, contextMenu.y),
+                () =>
+                  openInlineEditor(
+                    MAIN_TEXT_LAYER_ID,
+                    contextMenu.x,
+                    contextMenu.y
+                  ),
                 { shortcut: "Dbl-click" }
               )}
               {renderMenuButton("Style & font", "tools", () =>
@@ -1570,20 +1661,22 @@ export const StudioCanvas = memo(function StudioCanvas({
                   textOpacity: 1,
                 })
               )}
-              {isCard && onUnlockDieCut
+              {!isTemplateMode && isCard && onUnlockDieCut
                 ? renderMenuButton(
                     "Switch to free die-cut",
                     "card",
                     onUnlockDieCut
                   )
                 : null}
-              <div className="my-1 h-[1px] bg-hairline-dark" />
-              {onDeleteMainText
-                ? renderMenuButton("Delete text", "bin", onDeleteMainText, {
+              {!isTemplateMode && onDeleteMainText ? (
+                <>
+                  <div className="my-1 h-[1px] bg-hairline-dark" />
+                  {renderMenuButton("Delete text", "bin", onDeleteMainText, {
                     shortcut: "Del",
                     destructive: true,
-                  })
-                : null}
+                  })}
+                </>
+              ) : null}
             </>
           ) : null}
 
@@ -1612,7 +1705,9 @@ export const StudioCanvas = memo(function StudioCanvas({
                 : null}
               <div className="my-1 h-[1px] bg-hairline-dark" />
               {renderMenuButton(
-                contextStamp.layer === "front" ? "Send behind text" : "Bring in front of text",
+                contextStamp.layer === "front"
+                  ? "Send behind text"
+                  : "Bring in front of text",
                 contextStamp.layer === "front" ? "down-arrow" : "up-arrow",
                 () =>
                   onChangeStamp(contextStamp.id, {
@@ -1680,7 +1775,7 @@ export const StudioCanvas = memo(function StudioCanvas({
               {renderMenuButton("Edit card labels", "card", () =>
                 onOpenPanel?.("text")
               )}
-              {onUnlockDieCut
+              {!isTemplateMode && onUnlockDieCut
                 ? renderMenuButton(
                     "Switch to free die-cut",
                     "tools",
@@ -1689,17 +1784,28 @@ export const StudioCanvas = memo(function StudioCanvas({
                 : null}
               <div className="my-1 h-[1px] bg-hairline-dark" />
               {onAddQuickText
-                ? renderMenuButton("Add text layer", "more-add-plus", onAddQuickText)
+                ? renderMenuButton(
+                    "Add text layer",
+                    "more-add-plus",
+                    onAddQuickText
+                  )
                 : null}
               {onOpenComponents
-                ? renderMenuButton("Components & stickers", "gallery", onOpenComponents)
+                ? renderMenuButton(
+                    "Components & stickers",
+                    "gallery",
+                    onOpenComponents
+                  )
                 : null}
-              {onResetBlank ? (
+              {!isTemplateMode && onResetBlank ? (
                 <>
                   <div className="my-1 h-[1px] bg-hairline-dark" />
-                  {renderMenuButton("Clear to blank canvas", "bin", onResetBlank, {
-                    destructive: true,
-                  })}
+                  {renderMenuButton(
+                    "Clear to blank canvas",
+                    "bin",
+                    onResetBlank,
+                    { destructive: true }
+                  )}
                 </>
               ) : null}
             </>
@@ -1711,7 +1817,11 @@ export const StudioCanvas = memo(function StudioCanvas({
                 ? renderMenuButton("Add text layer", "pen", onAddQuickText)
                 : null}
               {onOpenComponents
-                ? renderMenuButton("Components & stickers", "gallery", onOpenComponents)
+                ? renderMenuButton(
+                    "Components & stickers",
+                    "gallery",
+                    onOpenComponents
+                  )
                 : null}
               {renderMenuButton(
                 "Reset zoom & center",
@@ -1735,7 +1845,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                     disabled: !canRedo,
                   })
                 : null}
-              {!isEmptyCanvas && onResetBlank ? (
+              {!isTemplateMode && !isEmptyCanvas && onResetBlank ? (
                 <>
                   <div className="my-1 h-[1px] bg-hairline-dark" />
                   {renderMenuButton("Clear canvas", "bin", onResetBlank, {

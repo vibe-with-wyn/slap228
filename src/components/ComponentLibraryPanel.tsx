@@ -173,6 +173,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
 
   if (!open) return null;
 
+  const isTemplateMode = config.presetId !== "blank";
   const stamps = config.stamps ?? [];
   const selectedStamp = stamps.find((s) => s.id === selectedLayerId) ?? null;
   const mainTextSelected =
@@ -357,21 +358,23 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
         {/* TEMPLATES / STYLES TAB */}
         {tab === "templates" ? (
           <>
-            <button
-              type="button"
-              onClick={onResetBlank}
-              className="press-btn flex w-full items-center justify-between rounded-[9px] border border-dashed border-hairline-dark bg-spray/70 px-3 py-2 text-left hover:border-pink-vivid hover:bg-spray"
-            >
-              <div>
-                <div className="text-[12px] font-medium text-wall">
-                  Blank Canvas
+            {!isTemplateMode ? (
+              <button
+                type="button"
+                onClick={onResetBlank}
+                className="press-btn flex w-full items-center justify-between rounded-[9px] border border-dashed border-hairline-dark bg-spray/70 px-3 py-2 text-left hover:border-pink-vivid hover:bg-spray"
+              >
+                <div>
+                  <div className="text-[12px] font-medium text-wall">
+                    Blank Canvas
+                  </div>
+                  <div className="font-mono text-[9px] text-ash-dark">
+                    Clear everything and build from scratch
+                  </div>
                 </div>
-                <div className="font-mono text-[9px] text-ash-dark">
-                  Clear everything and build from scratch
-                </div>
-              </div>
-              <GuidanceIcon name="more-add-plus" size={13} className="text-pink-vivid" />
-            </button>
+                <GuidanceIcon name="more-add-plus" size={13} className="text-pink-vivid" />
+              </button>
+            ) : null}
 
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
               {CATEGORY_META.map((cat) => (
@@ -531,22 +534,30 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                       {config.text.replace(/\n/g, " ")}
                     </div>
                     <div className="font-mono text-[9px] text-ash-dark">
-                      Main Text (drag on stage)
+                      {isTemplateMode
+                        ? "Template Text (dbl-click to edit)"
+                        : "Main Text (drag on stage)"}
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onUpdateMainText({ text: "", textX: 0, textY: 0, textScale: 1 });
-                    if (mainTextSelected) onSelectLayer(null);
-                  }}
-                  aria-label="Clear main text"
-                  className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] text-ash-dark hover:bg-white/10 hover:text-wall"
-                >
-                  <GuidanceIcon name="bin" size={12} />
-                </button>
+                {isTemplateMode ? (
+                  <span className="shrink-0 rounded-[4px] border border-hairline-dark bg-spray px-1.5 py-0.5 font-mono text-[9px] text-ash-dark">
+                    Base
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUpdateMainText({ text: "", textX: 0, textY: 0, textScale: 1 });
+                      if (mainTextSelected) onSelectLayer(null);
+                    }}
+                    aria-label="Clear main text"
+                    className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] text-ash-dark hover:bg-white/10 hover:text-wall"
+                  >
+                    <GuidanceIcon name="bin" size={12} />
+                  </button>
+                )}
               </div>
             ) : null}
 
@@ -644,17 +655,19 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
               >
                 Center
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onUpdateMainText({ text: "", textX: 0, textY: 0, textScale: 1 });
-                  onSelectLayer(null);
-                }}
-                title="Remove main text"
-                className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-pink-vivid"
-              >
-                <GuidanceIcon name="bin" size={11} />
-              </button>
+              {!isTemplateMode ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateMainText({ text: "", textX: 0, textY: 0, textScale: 1 });
+                    onSelectLayer(null);
+                  }}
+                  title="Remove main text"
+                  className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-pink-vivid"
+                >
+                  <GuidanceIcon name="bin" size={11} />
+                </button>
+              ) : null}
             </div>
           </div>
 

@@ -2418,3 +2418,297 @@ export function renderInfiniteWorldPass(
     passVersion: ++globalPassSeq,
   };
 }
+
+export interface BaseTemplatePassResult {
+  compositeCanvas: HTMLCanvasElement;
+  faceMaskCanvas: HTMLCanvasElement;
+  substrateMaskCanvas: HTMLCanvasElement;
+  canvasW: number;
+  canvasH: number;
+  worldRect: PixelBounds;
+  bellyWorld: { cx: number; cy: number; w: number; h: number };
+  passVersion: number;
+}
+
+/**
+ * Renders ONLY the card substrate base template into its own independent canvas
+ * so dragging, resizing, rotating, or editing text/stamps NEVER re-renders or
+ * moves the template underneath.
+ */
+export function renderBaseTemplateLayer(
+  config: StickerConfig
+): BaseTemplatePassResult | null {
+  if (!isCardSubstrate(config.substrate)) return null;
+
+  const pad = 44;
+  const worldW = WORLD_REF_W + pad * 2;
+  const worldH = WORLD_REF_H + pad * 2;
+  const dpr = 1.45;
+  const canvasW = Math.round(worldW * dpr);
+  const canvasH = Math.round(worldH * dpr);
+
+  const compositeCanvas = getPooledCanvas("layer-base-comp", canvasW, canvasH);
+  const compCtx = compositeCanvas.getContext("2d")!;
+  compCtx.setTransform(dpr, 0, 0, dpr, pad * dpr, pad * dpr);
+  const belly = drawCardSubstrate(compCtx, WORLD_REF_W, WORLD_REF_H, config);
+
+  const faceMaskCanvas = getPooledCanvas("layer-base-face", 1, 1);
+  const needSubMask = config.substrate === "holo";
+  const substrateMaskCanvas = getPooledCanvas(
+    "layer-base-sub",
+    needSubMask ? canvasW : 1,
+    needSubMask ? canvasH : 1
+  );
+  if (needSubMask) {
+    substrateMaskCanvas.getContext("2d")!.drawImage(compositeCanvas, 0, 0);
+  }
+
+  return {
+    compositeCanvas,
+    faceMaskCanvas,
+    substrateMaskCanvas,
+    canvasW,
+    canvasH,
+    worldRect: {
+      x: -WORLD_REF_W / 2 - pad,
+      y: -WORLD_REF_H / 2 - pad,
+      w: worldW,
+      h: worldH,
+    },
+    bellyWorld: {
+      cx: belly.x - WORLD_REF_W / 2 + belly.w / 2,
+      cy: belly.y - WORLD_REF_H / 2 + belly.h / 2,
+      w: belly.w,
+      h: belly.h,
+    },
+    passVersion: ++globalPassSeq,
+  };
+}
+
+export interface MainTextLayerPassResult {
+  compositeCanvas: HTMLCanvasElement;
+  faceMaskCanvas: HTMLCanvasElement;
+  substrateMaskCanvas: HTMLCanvasElement;
+  canvasW: number;
+  canvasH: number;
+  /** Default anchor center in world CSS pixels when textX = 0, textY = 0 */
+  anchorCx: number;
+  anchorCy: number;
+  /** CSS display dimensions of the tight-fit text canvas (at textScale = 1) */
+  cssW: number;
+  cssH: number;
+  /** Offset of canvas center relative to hitbox center (at textScale = 1) */
+  canvasOffsetX: number;
+  canvasOffsetY: number;
+  /** Selection hitbox dimensions at textScale = 1 */
+  boxW: number;
+  boxH: number;
+  passVersion: number;
+}
+
+/**
+ * Renders ONLY the Main Typography layer (plus its own die-cut contour when not
+ * on a card substrate) at canonical rotation=0, scale=1, opacity=1.
+ * Position (textX/textY), scale (textScale), rotation, and opacity are applied
+ * purely via GPU CSS transforms in StudioCanvas -> 0.0ms canvas re-render on drag!
+ */
+export function renderMainTextLayerPass(
+  config: StickerConfig,
+  bellyWorld: { cx: number; cy: number; w: number; h: number } | null,
+  options: { interactiveScrub?: boolean } = {}
+): MainTextLayerPassResult | null {
+  if (config.text.trim().length === 0) return null;
+  const isCard = isCardSubstrate(config.substrate);
+  if (isCard && (!bellyWorld || bellyWorld.w <= 0 || bellyWorld.h <= 0)) {
+    return null;
+  }
+
+  const interactiveScrub = options.interactiveScrub ?? false;
+  const bevelActive = needsFaceBevel(config);
+  const workW = Math.round(WORLD_REF_W * 1.85);
+  const workH = Math.round(WORLD_REF_H * 1.85);
+
+  const textLayer = getOrRenderTextLayer(
+    config,
+    WORLD_REF_W,
+    WORLD_REF_H,
+    workW,
+    workH,
+    true,
+    bevelActive,
+    interactiveScrub
+  );
+
+  const tb = textLayer.tightBounds ?? {
+    x: textLayer.bbox.x,
+    y: textLayer.bbox.y,
+    w: textLayer.bbox.w,
+    h: textLayer.bbox.h,
+  };
+
+  let anchorCx = 0;
+  let anchorCy = 0;
+  let cssW = tb.w;
+  let cssH = tb.h;
+  let canvasOffsetX = 0;
+  let canvasOffsetY = 0;
+  let boxW = Math.max(80, textLayer.bbox.w);
+  let boxH = Math.max(56, textLayer.bbox.h);
+  let padCss = 0;
+  let drawW = tb.w;
+  let drawH = tb.h;
+
+  if (isCard && bellyWorld) {
+    const cardMaxUp =
+      config.substrate === "vinyl-square" || config.bleedOverSubstrate
+        ? 2.1
+        : 1.15;
+    const fit = Math.min(cardMaxUp, bellyWorld.w / tb.w, bellyWorld.h / tb.h);
+    drawW = tb.w * fit;
+    drawH = tb.h * fit;
+    padCss = 8;
+    cssW = drawW + padCss * 2;
+    cssH = drawH + padCss * 2;
+    anchorCx = bellyWorld.cx;
+    anchorCy = bellyWorld.cy;
+    boxW = Math.max(80, drawW);
+    boxH = Math.max(56, drawH);
+  } else {
+    padCss = Math.max(36, Math.round(config.dieCutWidth * 1.45 + 26));
+    drawW = tb.w;
+    drawH = tb.h;
+    cssW = tb.w + padCss * 2;
+    cssH = tb.h + padCss * 2;
+    canvasOffsetX = tb.x + tb.w / 2 - textLayer.bbox.cx;
+    canvasOffsetY = tb.y + tb.h / 2 - textLayer.bbox.cy;
+  }
+
+  const maxDim = interactiveScrub ? 900 : 1680;
+  const targetDpr = interactiveScrub ? 0.9 : 1.55;
+  const dprScale = Math.min(targetDpr, maxDim / Math.max(1, cssW, cssH));
+  const canvasW = Math.max(2, Math.round(cssW * dprScale));
+  const canvasH = Math.max(2, Math.round(cssH * dprScale));
+
+  const artCanvas = getPooledCanvas("layer-text-art", canvasW, canvasH);
+  const artCtx = artCanvas.getContext("2d")!;
+  artCtx.imageSmoothingEnabled = true;
+  artCtx.imageSmoothingQuality = interactiveScrub ? "medium" : "high";
+  artCtx.drawImage(
+    textLayer.artCanvas,
+    tb.x,
+    tb.y,
+    tb.w,
+    tb.h,
+    padCss * dprScale,
+    padCss * dprScale,
+    drawW * dprScale,
+    drawH * dprScale
+  );
+
+  const compositeCanvas = getPooledCanvas("layer-text-comp", canvasW, canvasH);
+  const compCtx = compositeCanvas.getContext("2d")!;
+
+  const needSubMask = !isCard && config.substrate === "holo";
+  const substrateMaskCanvas = getPooledCanvas(
+    "layer-text-sub",
+    needSubMask ? canvasW : 1,
+    needSubMask ? canvasH : 1
+  );
+
+  const dieCutPx = Math.round(
+    config.dieCutWidth * (WORLD_REF_W / 1000) * dprScale
+  );
+  if (
+    !isCard &&
+    (config.substrate === "diecut" || config.substrate === "holo") &&
+    dieCutPx > 0
+  ) {
+    const contourQuality = interactiveScrub ? 0.45 : 0.65;
+    const contour = buildSmoothContourCanvas(
+      artCanvas,
+      dieCutPx,
+      config.dieCutColor || "#FFFFFF",
+      contourQuality
+    );
+    if (interactiveScrub) {
+      compCtx.drawImage(contour, 0, 0);
+    } else {
+      compCtx.save();
+      compCtx.shadowColor = "rgba(0, 0, 0, 0.34)";
+      compCtx.shadowBlur = Math.round(20 * dprScale);
+      compCtx.shadowOffsetY = Math.round(10 * dprScale);
+      compCtx.drawImage(contour, 0, 0);
+      compCtx.restore();
+    }
+    if (needSubMask) {
+      substrateMaskCanvas.getContext("2d")!.drawImage(contour, 0, 0);
+    }
+    compCtx.drawImage(artCanvas, 0, 0);
+  } else {
+    compCtx.drawImage(artCanvas, 0, 0);
+    if (needSubMask) {
+      substrateMaskCanvas.getContext("2d")!.drawImage(artCanvas, 0, 0);
+    }
+  }
+
+  const faceMaskCanvas = getPooledCanvas(
+    "layer-text-face",
+    bevelActive ? canvasW : 1,
+    bevelActive ? canvasH : 1
+  );
+  if (bevelActive && textLayer.faceCanvas) {
+    const rawFace = getPooledCanvas("layer-text-rawface", canvasW, canvasH);
+    const rfCtx = rawFace.getContext("2d")!;
+    rfCtx.drawImage(
+      textLayer.faceCanvas,
+      tb.x,
+      tb.y,
+      tb.w,
+      tb.h,
+      padCss * dprScale,
+      padCss * dprScale,
+      drawW * dprScale,
+      drawH * dprScale
+    );
+
+    const greenTmp = getPooledCanvas("layer-text-green", canvasW, canvasH);
+    const gCtx = greenTmp.getContext("2d")!;
+    gCtx.drawImage(rawFace, 0, 0);
+    gCtx.globalCompositeOperation = "source-in";
+    gCtx.fillStyle = "#00FF00";
+    gCtx.fillRect(0, 0, canvasW, canvasH);
+    gCtx.globalCompositeOperation = "source-over";
+
+    const outFaceCtx = faceMaskCanvas.getContext("2d")!;
+    outFaceCtx.fillStyle = "#000000";
+    outFaceCtx.fillRect(0, 0, canvasW, canvasH);
+
+    const bevelBlur = Math.max(3, Math.round(11 * dprScale));
+    outFaceCtx.save();
+    outFaceCtx.filter = `blur(${bevelBlur}px)`;
+    outFaceCtx.drawImage(greenTmp, 0, 0);
+    outFaceCtx.restore();
+
+    outFaceCtx.save();
+    outFaceCtx.globalCompositeOperation = "lighter";
+    outFaceCtx.drawImage(rawFace, 0, 0);
+    outFaceCtx.restore();
+  }
+
+  return {
+    compositeCanvas,
+    faceMaskCanvas,
+    substrateMaskCanvas,
+    canvasW,
+    canvasH,
+    anchorCx,
+    anchorCy,
+    cssW,
+    cssH,
+    canvasOffsetX,
+    canvasOffsetY,
+    boxW,
+    boxH,
+    passVersion: ++globalPassSeq,
+  };
+}

@@ -564,6 +564,10 @@ export function StudioClient({ preset }: StudioClientProps) {
   );
 
   const handleDeleteMainText = useCallback(() => {
+    if (config.presetId !== "blank") {
+      pushToast("Templates cannot be deleted. Double-click text to edit.");
+      return;
+    }
     setConfig((prev) => {
       setPast((p) => [...p.slice(-24), prev]);
       setFuture([]);
@@ -577,7 +581,7 @@ export function StudioClient({ preset }: StudioClientProps) {
     });
     setSelectedLayerId(null);
     pushToast("Deleted text");
-  }, [pushToast]);
+  }, [config.presetId, pushToast]);
 
   const handleDuplicateMainText = useCallback(() => {
     const newId = `tx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
@@ -784,6 +788,10 @@ export function StudioClient({ preset }: StudioClientProps) {
   );
 
   const handleResetBlank = useCallback(() => {
+    if (config.presetId !== "blank") {
+      pushToast("Templates cannot be deleted. Use Canvas for a blank board.");
+      return;
+    }
     updateConfig({
       presetId: BLANK_CANVAS_PRESET.id,
       text: "",
@@ -795,7 +803,7 @@ export function StudioClient({ preset }: StudioClientProps) {
     });
     setSelectedLayerId(null);
     pushToast("Cleared to blank canvas");
-  }, [updateConfig, pushToast]);
+  }, [config.presetId, updateConfig, pushToast]);
 
   const handleDropLibraryItem = useCallback(
     (payload: string, normX: number, normY: number) => {
@@ -1522,6 +1530,14 @@ export function StudioClient({ preset }: StudioClientProps) {
                       rows={2}
                       value={config.text}
                       onChange={(e) => updateConfig({ text: e.target.value })}
+                      onBlur={() => {
+                        if (
+                          config.presetId !== "blank" &&
+                          config.text.trim().length === 0
+                        ) {
+                          updateConfig({ text: preset.defaultText || "SLAP228" });
+                        }
+                      }}
                       placeholder="Write your tag (Enter for new line)..."
                       className="flex-1 resize-none rounded-[8px] border border-hairline-dark bg-spray px-3 py-2 text-[15px] font-medium text-wall placeholder:text-ash-dark/50 focus:border-pink-vivid focus:outline-none"
                     />
