@@ -15,7 +15,8 @@ export type SubstrateType =
   | "crate-stack"
   | "hot-strip"
   | "corp-oval"
-  | "cloud-puff";
+  | "cloud-puff"
+  | "daisy-ring";
 
 export type MaterialType =
   | "solid"
@@ -33,7 +34,8 @@ export type WarpType =
   | "slant"
   | "bulge"
   | "flag"
-  | "stretch";
+  | "stretch"
+  | "sphere";
 
 export type OrnamentType =
   | "none"
@@ -42,7 +44,10 @@ export type OrnamentType =
   | "drips"
   | "crown"
   | "barbed-wire"
-  | "splatter";
+  | "splatter"
+  | "halo-swoosh"
+  | "spike-burst"
+  | "goo-drops";
 
 export type GritType = "none" | "xerox" | "halftone" | "vhs" | "weathered";
 
@@ -95,6 +100,13 @@ export interface StickerConfig {
   outlineColor: string;
   outlineWidth: number; // 0 to 28
   innerHighlight: boolean;
+  /** Optional outer forcefield / double keyline stroke around outline & shadow */
+  forcefieldColor?: string;
+  forcefieldWidth?: number;
+  /** Optional contrasting outer glow color for airbrush aura templates */
+  glowColor?: string;
+  /** Stack characters vertically for tall pole/street tags */
+  verticalStack?: boolean;
 
   extrudeDepth: number; // 0 to 36
   extrudeAngle: number; // degrees (0 to 360)

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { StylePreset } from "@/presets/types";
 import { presetToConfig } from "@/presets/catalog";
 import { sharedStickerEngine } from "@/engine/webglPipeline";
+import { preloadStampsForConfig } from "@/engine/stampRegistry";
 import { loadFontsForConfig } from "@/lib/fontLoader";
 import {
   buildPreviewCacheKey,
@@ -103,9 +104,9 @@ export function SpecimenCard({
       if (!cancelled) setUpdating(true);
     }, 120);
 
-    // 2. Load only this preset's font once, then queue a single frame-paced render
+    // 2. Load only this preset's font (+ any pre-attached stamp art) once, then queue a single frame-paced render
     const cfg = presetToConfig(preset, effectiveText);
-    loadFontsForConfig(cfg).finally(() => {
+    Promise.all([loadFontsForConfig(cfg), preloadStampsForConfig(cfg)]).finally(() => {
       if (cancelled) return;
       cancelQueue = schedulePreviewRender(preset.id, () => {
         if (cancelled || !canvasRef.current) return;

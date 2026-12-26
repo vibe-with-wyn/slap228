@@ -11,9 +11,11 @@ import type {
 import { CATEGORY_META, STYLE_PRESETS } from "@/presets/catalog";
 import { CURATED_FONTS } from "@/presets/fonts";
 import {
+  INSPO_STICKERS,
   STAMP_CATEGORIES,
   STICKER_LIBRARY,
   getBuiltInStickerThumb,
+  getStampImageSrc,
   type BuiltInStickerDef,
 } from "@/engine/stickerLibrary";
 import { MAIN_TEXT_LAYER_ID } from "./StudioCanvas";
@@ -83,16 +85,17 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
 }: ComponentLibraryPanelProps) {
   const [tab, setTab] = useState<LibraryTab>("stickers");
   const [search, setSearch] = useState("");
-  const [stampCat, setStampCat] = useState<StampCategory | "all">("all");
+  const [stampCat, setStampCat] = useState<StampCategory | "all" | "inspo">("all");
   const [templateCat, setTemplateCat] = useState<StyleCategory | "all">("all");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
-  // Generate 24 vector thumbnails progressively (4 per frame) so Studio opens with 0ms freeze
+  // Generate vector thumbnails progressively (4 per frame) while image stickers use native lazy <img>
   useEffect(() => {
     if (!open || tab !== "stickers") return;
     let cancelled = false;
+    const vectorStickers = STICKER_LIBRARY.filter((d) => !d.imageSrc);
     let cursor = 0;
     const BATCH = 4;
 
@@ -100,15 +103,15 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
       if (cancelled) return;
       const patch: Record<string, string> = {};
       let produced = 0;
-      while (cursor < STICKER_LIBRARY.length && produced < BATCH) {
-        const def = STICKER_LIBRARY[cursor++];
+      while (cursor < vectorStickers.length && produced < BATCH) {
+        const def = vectorStickers[cursor++];
         patch[def.id] = getBuiltInStickerThumb(def);
         produced++;
       }
       if (produced > 0) {
         setThumbs((prev) => ({ ...prev, ...patch }));
       }
-      if (cursor < STICKER_LIBRARY.length) {
+      if (cursor < vectorStickers.length) {
         requestAnimationFrame(pump);
       }
     };
@@ -129,8 +132,16 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
     selectedLayerId === MAIN_TEXT_LAYER_ID && config.text.trim().length > 0;
 
   const filteredStickers = STICKER_LIBRARY.filter((s) => {
-    if (stampCat !== "all" && s.category !== stampCat) return false;
-    if (q && !s.label.toLowerCase().includes(q) && !s.category.includes(q)) {
+    if (stampCat === "inspo" && s.source !== "inspo") return false;
+    if (stampCat !== "all" && stampCat !== "inspo" && s.category !== stampCat) {
+      return false;
+    }
+    if (
+      q &&
+      !s.label.toLowerCase().includes(q) &&
+      !s.category.includes(q) &&
+      !s.id.toLowerCase().includes(q)
+    ) {
       return false;
     }
     return true;
@@ -241,7 +252,18 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                     : "text-ash-dark hover:text-wall"
                 }`}
               >
-                All
+                All ({STICKER_LIBRARY.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStampCat("inspo")}
+                className={`press-btn shrink-0 rounded-[5px] px-2 py-1 text-[10px] font-medium ${
+                  stampCat === "inspo"
+                    ? "bg-pink-228 text-white"
+                    : "text-ash-dark hover:text-wall"
+                }`}
+              >
+                Pack ({INSPO_STICKERS.length})
               </button>
               {STAMP_CATEGORIES.map((c) => (
                 <button
@@ -280,11 +302,13 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                   title={`Add ${def.label}`}
                   className="press-btn group flex flex-col items-center gap-1 rounded-[9px] border border-hairline-dark bg-spray p-2 hover:border-pink-vivid/70 hover:bg-spray-hover"
                 >
-                  {thumbs[def.id] ? (
+                  {def.imageSrc || thumbs[def.id] ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={thumbs[def.id]}
+                      src={def.imageSrc ?? thumbs[def.id]}
                       alt={def.label}
+                      loading="lazy"
+                      decoding="async"
                       draggable={false}
                       className="anim-fade h-12 w-12 object-contain transition-transform duration-150 group-hover:scale-110"
                     />
@@ -836,7 +860,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
             </label>
           </div>
 
-          {selectedStamp.kind !== "upload" ? (
+          {selectedStamp.kind !== "upload" && !getStampImageSrc(selectedStamp) ? (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[9px] text-ash-dark">Fill</span>

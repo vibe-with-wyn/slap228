@@ -117,6 +117,7 @@ const SUBSTRATES: { id: SubstrateType; label: string }[] = [
   { id: "hot-strip", label: "Hot Strip" },
   { id: "corp-oval", label: "Corp Oval" },
   { id: "cloud-puff", label: "Cloud Puff" },
+  { id: "daisy-ring", label: "Daisy Ring" },
 ];
 
 const BACKDROPS: { id: BackdropType; label: string; swatch: string }[] = [
@@ -143,6 +144,7 @@ const WARPS: { id: WarpType; label: string }[] = [
   { id: "bulge", label: "Bulge" },
   { id: "flag", label: "Flag" },
   { id: "slant", label: "Slant" },
+  { id: "sphere", label: "Globe" },
 ];
 
 const GRITS: { id: GritType; label: string }[] = [
@@ -159,6 +161,9 @@ const ORNAMENTS: { id: OrnamentType; label: string }[] = [
   { id: "cybersigil", label: "Cybersigil" },
   { id: "drips", label: "Drips" },
   { id: "crown", label: "Crown" },
+  { id: "halo-swoosh", label: "Halo Tag" },
+  { id: "spike-burst", label: "Spike Burst" },
+  { id: "goo-drops", label: "Goo Drops" },
   { id: "barbed-wire", label: "Barbed Wire" },
   { id: "splatter", label: "Splatter" },
 ];
@@ -470,6 +475,9 @@ export function StudioClient({ preset }: StudioClientProps) {
   const addBuiltInStamp = useCallback(
     (def: BuiltInStickerDef, pos?: { x: number; y: number }) => {
       const id = `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+      if (def.imageSrc) {
+        void preloadUploadedStampImage(def.imageSrc).catch(() => null);
+      }
       setConfig((prev) => {
         setPast((p) => [...p.slice(-24), prev]);
         setFuture([]);
@@ -486,6 +494,7 @@ export function StudioClient({ preset }: StudioClientProps) {
           color: def.defaultColor,
           accentColor: def.defaultAccent,
           layer: def.defaultLayer,
+          customSrc: def.imageSrc,
         };
         return { ...prev, stamps: [...existing, stamp] };
       });
@@ -915,6 +924,14 @@ export function StudioClient({ preset }: StudioClientProps) {
         substrate: sub,
         labelAccentColor: "#F3A2C6",
         labelSubText: "DREAMIN IN THE CLOUDS",
+      });
+      return;
+    }
+    if (sub === "daisy-ring") {
+      updateConfig({
+        substrate: sub,
+        labelAccentColor: "#1B5E42",
+        labelSubText: "FORWARD",
       });
       return;
     }
@@ -1504,7 +1521,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                   {/* Clean 6-Option Warp Row */}
                   <div className="space-y-2">
                     <span className="block text-[12px] text-ash-dark">Warp</span>
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
                       {WARPS.map((w) => {
                         const active = config.warp === w.id;
                         return (

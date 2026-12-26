@@ -327,6 +327,99 @@ export function drawOrnamentLayer(
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  } else if (ornament === "halo-swoosh" && layer === "front") {
+    // Authentic graffiti writer halo ring + double side quotes + sweeping underline swoosh
+    const haloRx = Math.max(26, w * 0.14);
+    const haloRy = Math.max(8, haloRx * 0.3);
+    const haloY = y - s * 0.16;
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // Halo ring
+    ctx.save();
+    ctx.translate(cx - w * 0.04, haloY);
+    ctx.rotate(-0.08);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, haloRx, haloRy, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(4, s * 0.042);
+    ctx.stroke();
+    ctx.restore();
+
+    // Side double quote ticks (like inspo/templates/10.jpg & 16.jpg)
+    const tickH = Math.max(14, s * 0.15);
+    const drawTicks = (tx: number, ty: number, slant: number) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(4, s * 0.04);
+      for (const off of [-tickH * 0.32, tickH * 0.32]) {
+        ctx.beginPath();
+        ctx.moveTo(tx + off, ty - tickH * 0.5);
+        ctx.lineTo(tx + off + slant, ty + tickH * 0.5);
+        ctx.stroke();
+      }
+    };
+    drawTicks(x - s * 0.14, cy + h * 0.16, -tickH * 0.35);
+    drawTicks(x + w + s * 0.14, cy - h * 0.16, -tickH * 0.35);
+
+    // Sweeping underline swoosh
+    const uy = y + h + s * 0.1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(5, s * 0.048);
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.04, uy + s * 0.04);
+    ctx.quadraticCurveTo(cx, uy - s * 0.09, x + w + s * 0.06, uy + s * 0.02);
+    ctx.stroke();
+  } else if (ornament === "spike-burst" && layer === "back") {
+    // Jagged electric graffiti spike burst behind text (inspo/templates/13.jpg & 8.jpg)
+    const spikes = 16;
+    const rxOuter = w * 0.66;
+    const ryOuter = h * 0.88;
+    const rxInner = w * 0.44;
+    const ryInner = h * 0.52;
+
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const a = (i / (spikes * 2)) * Math.PI * 2;
+      const outer = i % 2 === 0;
+      const jitter = outer ? 0.88 + rng() * 0.28 : 0.92 + rng() * 0.14;
+      const px = cx + Math.cos(a) * (outer ? rxOuter : rxInner) * jitter;
+      const py = cy + Math.sin(a) * (outer ? ryOuter : ryInner) * jitter;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = outlineColor;
+    ctx.lineWidth = Math.max(4, s * 0.032);
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  } else if (ornament === "goo-drops" && layer === "front") {
+    // Detached glossy liquid-goo blobs floating around text (inspo/templates/3.jpg & 20.jpg)
+    const drops = [
+      { dx: x - s * 0.12, dy: y + h * 0.18, r: s * 0.08 },
+      { dx: x + w * 0.12, dy: y - s * 0.12, r: s * 0.095 },
+      { dx: x + w * 0.48, dy: y + h + s * 0.14, r: s * 0.11 },
+      { dx: x + w * 0.82, dy: y - s * 0.14, r: s * 0.075 },
+      { dx: x + w + s * 0.12, dy: y + h * 0.72, r: s * 0.09 },
+      { dx: x + w * 0.28, dy: y + h + s * 0.1, r: s * 0.06 },
+      { dx: x + w * 0.72, dy: y + h + s * 0.12, r: s * 0.07 },
+    ];
+    for (const d of drops) {
+      ctx.beginPath();
+      ctx.ellipse(d.dx, d.dy, d.r * 1.18, d.r * 0.88, rng() * 0.8 - 0.4, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = outlineColor;
+      ctx.lineWidth = Math.max(2.5, d.r * 0.25);
+      ctx.stroke();
+
+      // Glossy specular dot
+      ctx.fillStyle = "rgba(255,255,255,0.72)";
+      ctx.beginPath();
+      ctx.arc(d.dx - d.r * 0.3, d.dy - d.r * 0.22, Math.max(1.8, d.r * 0.24), 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   ctx.restore();

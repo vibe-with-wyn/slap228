@@ -9,6 +9,9 @@ export interface BuiltInStickerDef {
   defaultAccent: string;
   defaultScale: number;
   defaultLayer: "back" | "front";
+  /** Direct transparent WebP artwork path for exact inspo sticker cutouts */
+  imageSrc?: string;
+  source?: "inspo" | "vector";
 }
 
 export const STAMP_CATEGORIES: { id: StampCategory; label: string }[] = [
@@ -18,8 +21,60 @@ export const STAMP_CATEGORIES: { id: StampCategory; label: string }[] = [
   { id: "icons", label: "Street Icons" },
 ];
 
+export const INSPO_STICKERS: BuiltInStickerDef[] = [
+  { id: "inspo-1", label: "Crew Sheet", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.42, defaultLayer: "front", imageSrc: "/stickers/inspo/1.webp", source: "inspo" },
+  { id: "inspo-2", label: "Heavy Eyes", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/2.webp", source: "inspo" },
+  { id: "inspo-3", label: "Melt Rick", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/3.webp", source: "inspo" },
+  { id: "inspo-4", label: "Brain Pop", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.4, defaultLayer: "front", imageSrc: "/stickers/inspo/4.webp", source: "inspo" },
+  { id: "inspo-5", label: "Holo Skull", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/5.webp", source: "inspo" },
+  { id: "inspo-6", label: "Slime Eye", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/6.webp", source: "inspo" },
+  { id: "inspo-7", label: "Sketch Daisy", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/7.webp", source: "inspo" },
+  { id: "inspo-8", label: "Hypno Bart", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/8.webp", source: "inspo" },
+  { id: "inspo-9", label: "Vamp Punk", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/9.webp", source: "inspo" },
+  { id: "inspo-10", label: "Punk Not Death", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/10.webp", source: "inspo" },
+  { id: "inspo-11", label: "Spiky Shades", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/11.webp", source: "inspo" },
+  { id: "inspo-12", label: "Scribble Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/12.webp", source: "inspo" },
+  { id: "inspo-13", label: "Rubber Hose", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/13.webp", source: "inspo" },
+  { id: "inspo-14", label: "Grin Face", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/14.webp", source: "inspo" },
+  { id: "inspo-15", label: "Spiky Grin", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/15.webp", source: "inspo" },
+  { id: "inspo-16", label: "Pee Punk", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.4, defaultLayer: "front", imageSrc: "/stickers/inspo/16.webp", source: "inspo" },
+  { id: "inspo-17", label: "Rebel Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/17.webp", source: "inspo" },
+  { id: "inspo-18", label: "Get Mad", category: "props", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.4, defaultLayer: "front", imageSrc: "/stickers/inspo/18.webp", source: "inspo" },
+  { id: "inspo-19", label: "Own Enemy", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/19.webp", source: "inspo" },
+  { id: "inspo-20", label: "Open Up", category: "props", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/20.webp", source: "inspo" },
+  { id: "inspo-21", label: "Beanie Scream", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.4, defaultLayer: "front", imageSrc: "/stickers/inspo/21.webp", source: "inspo" },
+  { id: "inspo-22", label: "Eye Sunflower", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/22.webp", source: "inspo" },
+  { id: "inspo-23", label: "Chrome Grillz", category: "props", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.32, defaultLayer: "front", imageSrc: "/stickers/inspo/23.webp", source: "inspo" },
+  { id: "inspo-24", label: "Braces Lips", category: "props", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.32, defaultLayer: "front", imageSrc: "/stickers/inspo/24.webp", source: "inspo" },
+  { id: "inspo-25", label: "No Sign", category: "props", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/25.webp", source: "inspo" },
+  { id: "inspo-26", label: "Bloodshot Eye", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/26.webp", source: "inspo" },
+  { id: "inspo-27", label: "Tear Heart", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/27.webp", source: "inspo" },
+  { id: "inspo-28", label: "Swirl Star", category: "flairs", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/28.webp", source: "inspo" },
+  { id: "inspo-29", label: "Swear Bubble", category: "props", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/29.webp", source: "inspo" },
+  { id: "inspo-30", label: "Anger Pop", category: "flairs", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.26, defaultLayer: "front", imageSrc: "/stickers/inspo/30.webp", source: "inspo" },
+  { id: "inspo-31", label: "Fang Smiley", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.32, defaultLayer: "front", imageSrc: "/stickers/inspo/31.webp", source: "inspo" },
+  { id: "inspo-32", label: "Punk Walker", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/32.webp", source: "inspo" },
+  { id: "inspo-33", label: "Skate Icon", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/33.webp", source: "inspo" },
+  { id: "inspo-34", label: "Skate Grab", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/34.webp", source: "inspo" },
+  { id: "inspo-35", label: "Runner", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/35.webp", source: "inspo" },
+  { id: "inspo-36", label: "Backflip", category: "icons", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/36.webp", source: "inspo" },
+  { id: "inspo-37", label: "Portrait Grain", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/37.webp", source: "inspo" },
+  { id: "inspo-38", label: "Xerox Shades", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/38.webp", source: "inspo" },
+  { id: "inspo-39", label: "Dream Man", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/39.webp", source: "inspo" },
+  { id: "inspo-40", label: "This Is Not AI", category: "props", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/40.webp", source: "inspo" },
+  { id: "inspo-41", label: "Explicit Flat", category: "props", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/41.webp", source: "inspo" },
+  { id: "inspo-42", label: "Explicit Peel", category: "props", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/42.webp", source: "inspo" },
+  { id: "inspo-43", label: "Pink Cap Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/43.webp", source: "inspo" },
+  { id: "inspo-44", label: "Beanie Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/44.webp", source: "inspo" },
+  { id: "inspo-45", label: "Halo Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/45.webp", source: "inspo" },
+  { id: "inspo-46", label: "Blue Hair Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/46.webp", source: "inspo" },
+  { id: "inspo-47", label: "Curly Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/47.webp", source: "inspo" },
+  { id: "inspo-48", label: "Purple Cap Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/48.webp", source: "inspo" },
+];
+
 export const STICKER_LIBRARY: BuiltInStickerDef[] = [
-  // CHARACTERS (inspired by uploaded spiky punk heads + Pinterest sheets)
+  ...INSPO_STICKERS,
+  // RECOLORABLE GRAFFITI VECTOR PROPS & TAG FLAIRS
   {
     id: "spiky-punk",
     label: "Spiky Punk",
@@ -243,6 +298,13 @@ export const STICKER_LIBRARY: BuiltInStickerDef[] = [
     defaultLayer: "front",
   },
 ];
+
+const STICKER_BY_ID = new Map(STICKER_LIBRARY.map((def) => [def.id, def]));
+
+export function getStampImageSrc(stamp: Pick<StickerStamp, "kind" | "customSrc">): string | undefined {
+  if (stamp.customSrc) return stamp.customSrc;
+  return STICKER_BY_ID.get(stamp.kind)?.imageSrc;
+}
 
 // Cached decoded HTMLImageElements for user-uploaded custom sticker stamps
 const uploadedImageCache = new Map<string, HTMLImageElement>();
@@ -1348,6 +1410,7 @@ export function drawBuiltInStickerVector(
       ]);
       break;
     }
+
   }
 
   ctx.restore();
@@ -1449,12 +1512,15 @@ export function drawPlacedStamp(
         ctx.fillText(line, 0, ly);
       });
     }
-  } else if (stamp.kind === "upload" && stamp.customSrc) {
-    const img = getCachedStampImage(stamp.customSrc);
+  } else if (getStampImageSrc(stamp)) {
+    const src = getStampImageSrc(stamp)!;
+    const img = getCachedStampImage(src);
     if (img) {
       const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
       const drawW = ratio >= 1 ? size : size * ratio;
       const drawH = ratio >= 1 ? size / ratio : size;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
     }
   } else if (size <= 280) {
@@ -1476,7 +1542,20 @@ export function drawPlacedStamp(
   ctx.restore();
 }
 
-registerStampRenderer(drawPlacedStamp);
+export async function preloadStampImages(stamps: StickerStamp[]): Promise<void> {
+  const jobs: Promise<unknown>[] = [];
+  for (const s of stamps) {
+    const src = getStampImageSrc(s);
+    if (src) {
+      jobs.push(preloadUploadedStampImage(src).catch(() => null));
+    }
+  }
+  if (jobs.length > 0) {
+    await Promise.all(jobs);
+  }
+}
+
+registerStampRenderer(drawPlacedStamp, preloadStampImages);
 
 const thumbCache = new Map<string, string>();
 
@@ -1485,6 +1564,7 @@ const thumbCache = new Map<string, string>();
  * component panel so every built-in sticker shows its exact live vector art.
  */
 export function getBuiltInStickerThumb(def: BuiltInStickerDef): string {
+  if (def.imageSrc) return def.imageSrc;
   const cached = thumbCache.get(def.id);
   if (cached) return cached;
   if (typeof document === "undefined") return "";

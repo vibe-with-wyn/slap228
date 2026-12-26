@@ -1,7 +1,7 @@
 import type { SavedSlap, StickerConfig } from "@/presets/types";
 import { findOpaqueBounds } from "@/engine/typographyPass";
 import { sharedStickerEngine } from "@/engine/webglPipeline";
-import { ensureStampRendererLoaded } from "@/engine/stampRegistry";
+import { preloadStampsForConfig } from "@/engine/stampRegistry";
 import { loadFontsForConfig } from "@/lib/fontLoader";
 
 function slugifyFilename(text: string): string {
@@ -65,11 +65,10 @@ export function renderHighResCanvas(
 }
 
 async function ensureExportAssets(config: StickerConfig) {
-  const jobs: Promise<unknown>[] = [loadFontsForConfig(config)];
-  if (config.stamps && config.stamps.length > 0) {
-    jobs.push(ensureStampRendererLoaded());
-  }
-  await Promise.all(jobs);
+  await Promise.all([
+    loadFontsForConfig(config),
+    preloadStampsForConfig(config),
+  ]);
 }
 
 export async function exportPng300Dpi(

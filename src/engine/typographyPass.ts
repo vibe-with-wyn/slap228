@@ -189,15 +189,34 @@ function layoutLines(
 } {
   const raw = (config.text || "SLAP228").replace(/\r/g, "");
   const display = config.uppercase ? raw.toUpperCase() : raw;
-  const lines = display
+  let lines = display
     .split("\n")
     .map((l) => l.trimEnd())
     .filter((l, i, arr) => l.length > 0 || arr.length === 1);
 
+  // Vertical stacked pole-tag mode (inspo/templates/12.jpg)
+  if (config.verticalStack && lines.length === 1) {
+    const compact = lines[0].replace(/\s+/g, "");
+    if (compact.length > 1) {
+      lines = Array.from(compact.slice(0, 10));
+    }
+  }
+
+  // Auto-stack multi-word phrases into a round globe when Globe (sphere) warp is active
+  if (config.warp === "sphere" && lines.length === 1) {
+    const words = lines[0].trim().split(/\s+/).filter(Boolean);
+    if (words.length >= 2 && words.length <= 3) {
+      lines = words;
+    } else if (words.length > 3) {
+      const mid = Math.ceil(words.length / 2);
+      lines = [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
+    }
+  }
+
   const safeLines = lines.length > 0 ? lines : ["SLAP228"];
 
-  const maxTextW = refW * 0.58;
-  const maxTextH = refH * 0.46;
+  const maxTextW = config.verticalStack ? refW * 0.24 : refW * 0.58;
+  const maxTextH = config.verticalStack ? refH * 0.78 : refH * 0.46;
 
   const refSize = 100;
   ctx.font = `${config.fontWeight} ${refSize}px "${config.fontFamily}", sans-serif`;
@@ -252,6 +271,11 @@ function layoutLines(
     let cursorX = -totalLineW / 2;
     const baseLineY = startY + lineIdx * stepY;
 
+    const lineNorm =
+      safeLines.length <= 1
+        ? 0
+        : (lineIdx / (safeLines.length - 1)) * 2 - 1;
+
     chars.forEach((ch, idx) => {
       const cw = widths[idx];
       const gx = cursorX + cw / 2;
@@ -281,6 +305,20 @@ function layoutLines(
       } else if (config.warp === "stretch" && warpFactor > 0) {
         gScaleX = 1 + 0.42 * warpFactor;
         gScaleY = 1 - 0.14 * warpFactor;
+      } else if (config.warp === "sphere" && warpFactor > 0) {
+        const bell = Math.max(0, 1 - norm * norm);
+        const edge = norm * norm;
+        if (safeLines.length <= 1) {
+          gScaleY = 1 + bell * 0.45 * warpFactor;
+          gScaleX = 1 - edge * 0.12 * warpFactor;
+        } else {
+          // Circular psychedelic fish-eye globe (GOOD VIBES / SILENT DISCO / HOLY SHIT)
+          offsetY =
+            lineNorm * (edge * 0.48 - bell * 0.14) * fontSize * warpFactor;
+          gScaleY = 1 + (bell * 0.34 - edge * 0.18) * warpFactor;
+          gScaleX = 1 - Math.abs(lineNorm) * 0.12 * warpFactor;
+          angle = -lineNorm * norm * 0.42 * warpFactor;
+        }
       }
 
       const finalX = centerX + gx * config.scaleX;
@@ -593,6 +631,10 @@ function buildTextCacheKey(
     config.outlineColor,
     config.outlineWidth,
     config.innerHighlight ? 1 : 0,
+    config.forcefieldColor ?? "",
+    config.forcefieldWidth ?? 0,
+    config.glowColor ?? "",
+    config.verticalStack ? 1 : 0,
     config.extrudeDepth,
     config.extrudeAngle,
     config.extrudeColor,
@@ -660,6 +702,26 @@ function getOrRenderTextLayer(
   if (config.material === "ransom") {
     drawRansomBlocks(artCtx, glyphs, fontSize, config);
   } else {
+    const ffW = (config.forcefieldWidth ?? 0) * scaleFactor;
+    if (config.forcefieldColor && ffW > 0) {
+      artCtx.strokeStyle = config.forcefieldColor;
+      artCtx.lineWidth = (config.outlineWidth * scaleFactor * 1.5) + ffW * 2;
+      drawGlyphSet(artCtx, glyphs, fontSize, config, "stroke");
+      const extrudeStepsFf = Math.round(config.extrudeDepth * scaleFactor);
+      if (extrudeStepsFf > 0) {
+        const ang = (config.extrudeAngle * Math.PI) / 180;
+        drawGlyphSet(
+          artCtx,
+          glyphs,
+          fontSize,
+          config,
+          "stroke",
+          Math.cos(ang) * extrudeStepsFf,
+          Math.sin(ang) * extrudeStepsFf
+        );
+      }
+    }
+
     const extrudeSteps = Math.round(config.extrudeDepth * scaleFactor);
     if (extrudeSteps > 0) {
       const ang = (config.extrudeAngle * Math.PI) / 180;
@@ -689,10 +751,14 @@ function getOrRenderTextLayer(
 
     if (config.material === "airbrush") {
       artCtx.save();
-      artCtx.shadowColor = config.fillColor;
-      artCtx.shadowBlur = Math.round(28 * scaleFactor);
+      artCtx.shadowColor = config.glowColor || config.fillColor;
+      artCtx.shadowBlur = Math.round(32 * scaleFactor);
       artCtx.fillStyle = createFillStyle(artCtx, config, bbox);
       drawGlyphSet(artCtx, glyphs, fontSize, config, "fill");
+      if (config.glowColor) {
+        // Double pass strengthens contrasting aura halos (inspo/templates/21.jpg & 11.jpg)
+        drawGlyphSet(artCtx, glyphs, fontSize, config, "fill");
+      }
       artCtx.restore();
     }
 
@@ -1077,9 +1143,10 @@ export function renderTypographyPass(
       }
     }
 
-    const artBounds = drawMainText
-      ? findOpaqueBounds(workArtCanvas, fastPreview ? 2 : 1)
-      : null;
+    const artBounds =
+      drawMainText && belly.w > 0 && belly.h > 0
+        ? findOpaqueBounds(workArtCanvas, fastPreview ? 2 : 1)
+        : null;
     if (artBounds) {
       const cardTextOffX = (config.textX ?? 0) * width;
       const cardTextOffY = (config.textY ?? 0) * height;
@@ -1703,7 +1770,7 @@ export function renderInfiniteWorldPass(
       }
     }
 
-    if (hasMainText && textLayer) {
+    if (hasMainText && textLayer && belly.w > 0 && belly.h > 0) {
       const tb = textLayer.tightBounds ?? {
         x: textLayer.bbox.x,
         y: textLayer.bbox.y,

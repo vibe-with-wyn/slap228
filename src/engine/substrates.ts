@@ -424,7 +424,8 @@ export function isCardSubstrate(sub: SubstrateType): boolean {
     sub === "crate-stack" ||
     sub === "hot-strip" ||
     sub === "corp-oval" ||
-    sub === "cloud-puff"
+    sub === "cloud-puff" ||
+    sub === "daisy-ring"
   );
 }
 
@@ -873,6 +874,173 @@ export function drawCloudPuffSubstrate(
 }
 
 /**
+ * Retro circular patch with curved top & bottom groovy lettering around a
+ * smiling cream daisy (inspired by inspo/templates/25.jpg KEEP PUSHING FORWARD).
+ */
+export function drawDaisyRingSubstrate(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  config: StickerConfig
+) {
+  const cx = width * 0.5;
+  const cy = height * 0.5;
+  const r = Math.min(width, height) * 0.435;
+  const bg = config.labelAccentColor || "#1B5E42";
+  const textFill = config.fillColor || "#E49AC2";
+  const ink = "#141413";
+
+  // Split live text cleanly across top & bottom arcs (supports newline or 2+ words)
+  const raw = (config.text || "KEEP PUSHING\nFORWARD").trim();
+  const display = config.uppercase ? raw.toUpperCase() : raw;
+  const lines = display.split("\n").map((l) => l.trim()).filter(Boolean);
+  let topArc = "";
+  let bottomArc = "";
+  if (lines.length >= 2) {
+    topArc = lines[0];
+    bottomArc = lines.slice(1).join(" ");
+  } else {
+    const words = display.split(/\s+/).filter(Boolean);
+    if (words.length >= 3) {
+      topArc = words.slice(0, 2).join(" ");
+      bottomArc = words.slice(2).join(" ");
+    } else if (words.length === 2) {
+      topArc = words[0];
+      bottomArc = words[1];
+    } else {
+      topArc = display;
+      bottomArc = (config.labelSubText ?? "FORWARD").toUpperCase();
+    }
+  }
+
+  ctx.save();
+
+  // Outer crisp vinyl cut rim + soft drop shadow
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
+  ctx.shadowBlur = Math.round(r * 0.08);
+  ctx.shadowOffsetY = Math.round(r * 0.05);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.045, 0, Math.PI * 2);
+  ctx.fillStyle = "#FAF8F3";
+  ctx.fill();
+  ctx.restore();
+
+  // Forest green circular badge body
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = bg;
+  ctx.fill();
+
+  // Center groovy smiling cream daisy
+  const petals = 11;
+  const petalOuter = r * 0.54;
+  const petalWidth = r * 0.16;
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < petals; i++) {
+    const a = (i / petals) * Math.PI * 2 - Math.PI / 2;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.14);
+    ctx.bezierCurveTo(
+      -petalWidth,
+      -petalOuter * 0.62,
+      -petalWidth * 0.85,
+      -petalOuter,
+      0,
+      -petalOuter
+    );
+    ctx.bezierCurveTo(
+      petalWidth * 0.85,
+      -petalOuter,
+      petalWidth,
+      -petalOuter * 0.62,
+      0,
+      -r * 0.14
+    );
+    ctx.closePath();
+    ctx.fillStyle = "#FDF5DC";
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = Math.max(1.8, r * 0.014);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Sunny center face
+  const faceR = r * 0.17;
+  ctx.beginPath();
+  ctx.arc(0, 0, faceR, 0, Math.PI * 2);
+  ctx.fillStyle = "#FACC15";
+  ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = Math.max(2, r * 0.015);
+  ctx.stroke();
+
+  // Cute sleepy-happy eyes + smile
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.arc(-faceR * 0.34, -faceR * 0.1, faceR * 0.11, 0, Math.PI * 2);
+  ctx.arc(faceR * 0.34, -faceR * 0.1, faceR * 0.11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, faceR * 0.08, faceR * 0.32, 0.18 * Math.PI, 0.82 * Math.PI);
+  ctx.lineWidth = Math.max(1.6, r * 0.013);
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ctx.restore();
+
+  // Chunky curved groovy arc text along top & bottom perimeter
+  const drawOutlinedArc = (str: string, bottom: boolean) => {
+    const clean = str.trim();
+    if (!clean) return;
+    const chars = Array.from(clean);
+    const count = chars.length;
+    const arcR = r * 0.765;
+    const maxSpan = bottom ? 1.85 : 2.15;
+    const stepRad = Math.min(0.24, maxSpan / Math.max(1, count));
+    const totalSpan = stepRad * Math.max(0, count - 1);
+    const startAngle = bottom
+      ? Math.PI / 2 + totalSpan / 2
+      : -Math.PI / 2 - totalSpan / 2;
+
+    const fontPx = Math.round(r * (count > 10 ? 0.25 : 0.3));
+    ctx.save();
+    ctx.font = `${config.fontWeight} ${fontPx}px "${config.fontFamily}", "Shrikhand", cursive`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    chars.forEach((ch, idx) => {
+      if (ch === " ") return;
+      const angle = bottom ? startAngle - idx * stepRad : startAngle + idx * stepRad;
+      const x = cx + Math.cos(angle) * arcR;
+      const y = cy + Math.sin(angle) * arcR;
+      const rot = bottom ? angle - Math.PI / 2 : angle + Math.PI / 2;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.strokeStyle = config.outlineColor || ink;
+      ctx.lineWidth = Math.max(3, r * 0.032);
+      ctx.strokeText(ch, 0, 0);
+      ctx.fillStyle = textFill;
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    });
+    ctx.restore();
+  };
+
+  drawOutlinedArc(topArc, false);
+  drawOutlinedArc(bottomArc, true);
+
+  ctx.restore();
+}
+
+/**
  * Draws any card/badge substrate and returns the exact safe bounding box
  * where live typography + ornaments should be auto-fitted.
  */
@@ -882,6 +1050,10 @@ export function drawCardSubstrate(
   height: number,
   config: StickerConfig
 ): { x: number; y: number; w: number; h: number } {
+  if (config.substrate === "daisy-ring") {
+    drawDaisyRingSubstrate(ctx, width, height, config);
+    return { x: width * 0.5, y: height * 0.5, w: 0, h: 0 };
+  }
   if (config.substrate === "label228") {
     drawLabel228Substrate(ctx, width, height, config);
     return {

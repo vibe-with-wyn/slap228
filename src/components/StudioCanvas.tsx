@@ -18,8 +18,7 @@ import {
 } from "@/engine/typographyPass";
 import { needsShaderPass, sharedStickerEngine } from "@/engine/webglPipeline";
 import { loadFontsForConfig } from "@/lib/fontLoader";
-import { ensureStampRendererLoaded } from "@/engine/stampRegistry";
-import { preloadUploadedStampImage } from "@/engine/stickerLibrary";
+import { preloadStampsForConfig } from "@/engine/stampRegistry";
 import { GuidanceIcon } from "./GuidanceIcon";
 
 export const MAIN_TEXT_LAYER_ID = "__main_text__";
@@ -108,6 +107,10 @@ function getGeometryFingerprint(c: StickerConfig): string {
     outlineColor: c.outlineColor,
     outlineWidth: c.outlineWidth,
     innerHighlight: c.innerHighlight,
+    forcefieldColor: c.forcefieldColor,
+    forcefieldWidth: c.forcefieldWidth,
+    glowColor: c.glowColor,
+    verticalStack: c.verticalStack,
     extrudeDepth: c.extrudeDepth,
     extrudeAngle: c.extrudeAngle,
     extrudeColor: c.extrudeColor,
@@ -277,17 +280,7 @@ export const StudioCanvas = memo(function StudioCanvas({
       setLoadingHint(null);
     };
 
-    const stampJobs: Promise<unknown>[] = [];
-    if (config.stamps && config.stamps.length > 0) {
-      stampJobs.push(ensureStampRendererLoaded());
-      for (const s of config.stamps) {
-        if (s.kind === "upload" && s.customSrc) {
-          stampJobs.push(preloadUploadedStampImage(s.customSrc).catch(() => null));
-        }
-      }
-    }
-
-    Promise.all([loadFontsForConfig(config), ...stampJobs]).finally(() => {
+    Promise.all([loadFontsForConfig(config), preloadStampsForConfig(config)]).finally(() => {
       window.clearTimeout(loadingTimer);
       if (cancelled) return;
       if (rapidScrub) {
