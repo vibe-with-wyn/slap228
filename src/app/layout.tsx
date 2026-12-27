@@ -28,9 +28,33 @@ const ibmMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://slap228.sleepdeprived.workers.dev"),
   title: "Slap228 | Street Sticker Press",
   description:
     "Press your own throw-ups, handstyles, blackletter, Y2K chrome, eggshell tags, and 228 slap sheets straight in the browser. No AI, no login wall, no watermark.",
+  openGraph: {
+    title: "Slap228 | Street Sticker Press",
+    description:
+      "Tags, throw-ups, chrome, eggshell & 228 sheets straight in your browser. Zero AI, no login wall, no watermark.",
+    url: "https://slap228.sleepdeprived.workers.dev",
+    siteName: "Slap228",
+    type: "website",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Slap228 Street Sticker Press",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Slap228 | Street Sticker Press",
+    description:
+      "Tags, throw-ups, chrome, eggshell & 228 sheets straight in your browser. Zero AI, no login wall, no watermark.",
+    images: ["/og-image.png"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

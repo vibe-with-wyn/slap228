@@ -3,6 +3,7 @@
   &nbsp;&nbsp;&nbsp;
   <img src="./docs/stickers/slap228-beanie-kid.png" alt="Slap228 official Beanie Kid character" width="142" />
   <p>A browser sticker press for tags, throw-ups, chrome type, and 228 slaps. Zero AI, zero login wall.</p>
+  <p><a href="https://slap228.sleepdeprived.workers.dev"><strong>Try it live at slap228.sleepdeprived.workers.dev</strong></a></p>
 </div>
 
 ## Why I built this
@@ -20,29 +21,29 @@ Every sticker below was pressed straight out of Slap228 in the browser:
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="./docs/stickers/eggshell-marker.png" alt="Eggshell Marker sticker reading WYNN" width="230" /><br />
-      <sub>Eggshell Marker Slap</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="./docs/stickers/crate-stack.png" alt="Crate Stack vinyl square reading CRATE DIGGER" width="180" /><br />
+      <img src="./docs/stickers/crate-stack.png" alt="Crate Stack vinyl square pressed in Slap228" width="185" /><br />
       <sub>Crate Stack</sub>
     </td>
     <td align="center" width="33%">
-      <img src="./docs/stickers/silent-disco-globe.png" alt="Silent Disco Globe 3D warped sticker reading SILENT DISCO" width="205" /><br />
-      <sub>Silent Disco Globe</sub>
+      <img src="./docs/stickers/kush-throwup.png" alt="Purple bubble throw-up sticker with Purple Cap Kid pressed in Slap228" width="240" /><br />
+      <sub>Bubble Throw-Up + Cap Kid</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="./docs/stickers/street-tag-halo.png" alt="Orange handstyle street tag sticker with halo pressed in Slap228" width="210" /><br />
+      <sub>Street Handstyle Tag</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="./docs/stickers/lilac-periwinkle-orb.png" alt="Lilac Periwinkle Orb vinyl tile reading STAY UP" width="180" /><br />
+      <img src="./docs/stickers/lilac-periwinkle-orb.png" alt="Lilac Periwinkle Orb vinyl tile pressed in Slap228" width="185" /><br />
       <sub>Lilac Periwinkle Orb</sub>
     </td>
     <td align="center" width="33%">
-      <img src="./docs/stickers/daisy-smile-ring.png" alt="Daisy Ring Patch sticker reading KEEP PUSHING FORWARD" width="180" /><br />
+      <img src="./docs/stickers/daisy-smile-ring.png" alt="Daisy Ring Patch sticker pressed in Slap228" width="185" /><br />
       <sub>Daisy Ring Patch</sub>
     </td>
     <td align="center" width="33%">
-      <img src="./docs/stickers/crimson-globe-warp.png" alt="Crimson Globe Warp sticker reading GOOD VIBES ONLY" width="200" /><br />
+      <img src="./docs/stickers/crimson-globe-warp.png" alt="Crimson Globe Warp sticker pressed in Slap228" width="200" /><br />
       <sub>Crimson Globe Warp</sub>
     </td>
   </tr>
