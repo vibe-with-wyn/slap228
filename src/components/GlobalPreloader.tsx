@@ -12,24 +12,28 @@ import {
   ensureStampRendererLoaded,
   preloadStampsForConfig,
 } from "@/engine/stampRegistry";
+import { fetchCachedImageUrl } from "@/lib/assetCache";
 
 const MIN_DISPLAY_MS = 900;
 const MAX_WAIT_MS = 4000;
 
 function preloadImage(src: string): Promise<void> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    const done = () => resolve();
-    img.onload = () => {
-      if (typeof img.decode === "function") {
-        img.decode().then(done).catch(done);
-      } else {
-        done();
-      }
-    };
-    img.onerror = done;
-    img.src = src;
-  });
+  return fetchCachedImageUrl(src).then(
+    (resolvedUrl) =>
+      new Promise<void>((resolve) => {
+        const img = new Image();
+        const done = () => resolve();
+        img.onload = () => {
+          if (typeof img.decode === "function") {
+            img.decode().then(done).catch(done);
+          } else {
+            done();
+          }
+        };
+        img.onerror = done;
+        img.src = resolvedUrl;
+      })
+  );
 }
 
 function getStageMessage(pct: number): string {

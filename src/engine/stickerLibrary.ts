@@ -5,6 +5,11 @@ import {
   extractImageColorPalette,
   hasActiveColorMap,
 } from "./colorRemap";
+import {
+  fetchCachedImageUrl,
+  getCachedImageUrlSync,
+  resolveAssetUrl,
+} from "@/lib/assetCache";
 
 export interface VectorColorPart {
   key: string;
@@ -137,7 +142,7 @@ export interface BuiltInStickerDef {
   source?: "inspo" | "vector";
 }
 
-export const INSPO_SPRITE_URL = "/stickers/inspo-sprite.webp";
+export const INSPO_SPRITE_URL = resolveAssetUrl("/stickers/inspo-sprite.webp");
 export const INSPO_SPRITE_COLS = 8;
 export const INSPO_SPRITE_ROWS = 6;
 
@@ -445,10 +450,11 @@ const STICKER_BY_ID = new Map(STICKER_LIBRARY.map((def) => [def.id, def]));
 
 export function getStampImageSrc(stamp: Pick<StickerStamp, "kind" | "customSrc">): string | undefined {
   if (stamp.customSrc) return stamp.customSrc;
-  return STICKER_BY_ID.get(stamp.kind)?.imageSrc;
+  const raw = STICKER_BY_ID.get(stamp.kind)?.imageSrc;
+  return raw ? resolveAssetUrl(raw) : undefined;
 }
 
-// Cached decoded HTMLImageElements for user-uploaded custom sticker stamps
+// Cached decoded HTMLImageElements for built-in cutouts and user-uploaded stamps
 const uploadedImageCache = new Map<string, HTMLImageElement>();
 
 export function preloadUploadedStampImage(src: string): Promise<HTMLImageElement> {
@@ -456,16 +462,19 @@ export function preloadUploadedStampImage(src: string): Promise<HTMLImageElement
   if (existing && existing.complete && existing.naturalWidth > 0) {
     return Promise.resolve(existing);
   }
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      uploadedImageCache.set(src, img);
-      resolve(img);
-    };
-    img.onerror = reject;
-    img.src = src;
-  });
+  return fetchCachedImageUrl(src).then(
+    (localOrResolvedUrl) =>
+      new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          uploadedImageCache.set(src, img);
+          resolve(img);
+        };
+        img.onerror = reject;
+        img.src = localOrResolvedUrl;
+      })
+  );
 }
 
 export function getCachedStampImage(src: string): HTMLImageElement | null {
@@ -474,7 +483,7 @@ export function getCachedStampImage(src: string): HTMLImageElement | null {
   if (!img && typeof Image !== "undefined") {
     const fresh = new Image();
     fresh.crossOrigin = "anonymous";
-    fresh.src = src;
+    fresh.src = getCachedImageUrlSync(src);
     uploadedImageCache.set(src, fresh);
   }
   return null;

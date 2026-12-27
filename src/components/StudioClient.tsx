@@ -329,30 +329,25 @@ export function StudioClient({ preset }: StudioClientProps) {
     const initial = config.stamps?.[config.stamps.length - 1];
     return initial ? initial.id : null;
   });
-  const [uploadedComponents, setUploadedComponents] = useState<
-    UploadedComponentItem[]
-  >(() =>
-    pendingUpload
-      ? [
-          {
-            id: `u-init-${Date.now().toString(36)}`,
-            label: pendingUpload.label,
-            src: pendingUpload.src,
-          },
-        ]
-      : []
-  );
+  const uploadedComponents = useSlapStore((s) => s.uploads);
+  const addStoredUpload = useSlapStore((s) => s.addUpload);
+  const removeStoredUpload = useSlapStore((s) => s.removeUpload);
   const fontFileInputRef = useRef<HTMLInputElement | null>(null);
   const fontGridRef = useRef<HTMLDivElement | null>(null);
   const requestedFontCardsRef = useRef<Set<string>>(new Set());
   const pendingFontBatchesRef = useRef(0);
 
-  // Consume transient handoff upload cleanly after mount
+  // Consume transient handoff upload cleanly into IndexedDB-backed uploads after mount
   useEffect(() => {
     if (!pendingUpload) return;
+    addStoredUpload({
+      id: `u-init-${Date.now().toString(36)}`,
+      label: pendingUpload.label,
+      src: pendingUpload.src,
+    });
     void preloadUploadedStampImage(pendingUpload.src).catch(() => null);
     setPendingUpload(null);
-  }, [pendingUpload, setPendingUpload]);
+  }, [pendingUpload, setPendingUpload, addStoredUpload]);
 
   // Auto-collapse component drawer on smaller viewports after mount
   useEffect(() => {
@@ -821,7 +816,7 @@ export function StudioClient({ preset }: StudioClientProps) {
             src,
           };
           void preloadUploadedStampImage(src).catch(() => null);
-          setUploadedComponents((prev) => [item, ...prev]);
+          addStoredUpload(item);
           if (autoStamp) {
             addUploadedStamp(item);
           } else {
@@ -831,7 +826,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         reader.readAsDataURL(file);
       });
     },
-    [addUploadedStamp, pushToast]
+    [addStoredUpload, addUploadedStamp, pushToast]
   );
 
   const handleResetBlank = useCallback(() => {
@@ -910,9 +905,8 @@ export function StudioClient({ preset }: StudioClientProps) {
     [handleUploadComponentFiles]
   );
   const handleRemoveUpload = useCallback(
-    (id: string) =>
-      setUploadedComponents((prev) => prev.filter((u) => u.id !== id)),
-    []
+    (id: string) => removeStoredUpload(id),
+    [removeStoredUpload]
   );
 
   const handleSaveToTray = () => {

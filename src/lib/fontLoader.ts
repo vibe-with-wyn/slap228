@@ -8,6 +8,10 @@ import {
   type FontCategory,
 } from "@/presets/fonts";
 import type { StickerConfig } from "@/presets/types";
+import {
+  fetchCachedArrayBuffer,
+  resolveAssetUrl,
+} from "@/lib/assetCache";
 
 const stylesheetPromises = new Map<string, Promise<void>>();
 const localFacePromises = new Map<string, Promise<void>>();
@@ -74,17 +78,21 @@ function loadLocalFontEntry(entry: CuratedFont): Promise<void> {
   if (existing) return existing;
 
   const weight = String(entry.weights[0] ?? 400);
-  const url = entry.localUrl;
-  const fmt = url.endsWith(".woff2")
+  const rawUrl = entry.localUrl;
+  const resolvedUrl = resolveAssetUrl(rawUrl);
+  const fmt = rawUrl.endsWith(".woff2")
     ? "woff2"
-    : url.endsWith(".woff")
+    : rawUrl.endsWith(".woff")
       ? "woff"
-      : url.endsWith(".otf")
+      : rawUrl.endsWith(".otf")
         ? "opentype"
         : "truetype";
   const promise = (async () => {
     try {
-      const face = new FontFace(entry.family, `url(${url}) format("${fmt}")`, {
+      const cachedBuffer = await fetchCachedArrayBuffer(rawUrl);
+      const source: string | ArrayBuffer =
+        cachedBuffer ?? `url(${resolvedUrl}) format("${fmt}")`;
+      const face = new FontFace(entry.family, source, {
         weight: "100 900",
         style: "normal",
         display: "swap",

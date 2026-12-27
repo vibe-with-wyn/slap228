@@ -1,8 +1,9 @@
 "use client";
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { SavedSlap, StickerConfig } from "@/presets/types";
+import { indexedDbStateStorage } from "@/lib/indexedDbStorage";
 
 export interface ToastItem {
   id: string;
@@ -15,16 +16,27 @@ export interface PendingCanvasUpload {
   src: string;
 }
 
+export interface StoredUploadItem {
+  id: string;
+  label: string;
+  src: string;
+}
+
 interface SlapStoreState {
   /** Shared live specimen word typed on the homepage */
   previewText: string;
   setPreviewText: (text: string) => void;
 
-  /** Local Slap Tray persisted in browser storage (zero account needed) */
+  /** Local Slap Tray persisted in IndexedDB (zero account needed, 100+ MB headroom) */
   tray: SavedSlap[];
   addToTray: (slap: SavedSlap) => void;
   removeFromTray: (id: string) => void;
   clearTray: () => void;
+
+  /** User-uploaded custom PNG/WebP/SVG stickers persisted locally in IndexedDB */
+  uploads: StoredUploadItem[];
+  addUpload: (item: StoredUploadItem) => void;
+  removeUpload: (id: string) => void;
 
   /** Transient upload handoff from Styles page into Blank Canvas Studio */
   pendingUpload: PendingCanvasUpload | null;
@@ -45,13 +57,26 @@ export const useSlapStore = create<SlapStoreState>()(
       tray: [],
       addToTray: (slap) =>
         set((state) => ({
-          tray: [slap, ...state.tray].slice(0, 16),
+          tray: [slap, ...state.tray].slice(0, 48),
         })),
       removeFromTray: (id) =>
         set((state) => ({
           tray: state.tray.filter((item) => item.id !== id),
         })),
       clearTray: () => set({ tray: [] }),
+
+      uploads: [],
+      addUpload: (item) =>
+        set((state) => ({
+          uploads: [
+            item,
+            ...state.uploads.filter((u) => u.id !== item.id),
+          ].slice(0, 36),
+        })),
+      removeUpload: (id) =>
+        set((state) => ({
+          uploads: state.uploads.filter((u) => u.id !== id),
+        })),
 
       pendingUpload: null,
       setPendingUpload: (item) => set({ pendingUpload: item }),
@@ -73,8 +98,10 @@ export const useSlapStore = create<SlapStoreState>()(
     }),
     {
       name: "slap228-local-v1",
+      storage: createJSONStorage(() => indexedDbStateStorage),
       partialize: (state) => ({
         tray: state.tray,
+        uploads: state.uploads,
       }),
     }
   )

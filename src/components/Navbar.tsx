@@ -16,11 +16,13 @@ const NAV_LINKS: { href: string; label: string; icon: GuidanceIconName }[] = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const cleanPath =
+    pathname && pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const router = useRouter();
   const trayCount = useSlapStore((s) => s.tray.length);
 
   const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || pathname === href) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || cleanPath === href) {
       return;
     }
     e.preventDefault();
@@ -60,12 +62,12 @@ export function Navbar() {
           {NAV_LINKS.map((item) => {
             const active =
               item.href === "/"
-                ? pathname === "/" ||
-                  (pathname.startsWith("/studio") &&
-                    pathname !== "/studio/blank")
+                ? cleanPath === "/" ||
+                  (cleanPath.startsWith("/studio") &&
+                    cleanPath !== "/studio/blank")
                 : item.href === "/studio/blank"
-                ? pathname === "/studio/blank"
-                : pathname.startsWith(item.href);
+                ? cleanPath === "/studio/blank"
+                : cleanPath.startsWith(item.href);
 
             return (
               <Link
