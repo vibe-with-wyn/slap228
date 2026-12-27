@@ -132,11 +132,11 @@ export function GlobalPreloader() {
             ])
           : Promise.resolve();
 
-      // 2. Critical brand marks + single-request 48-sticker sprite sheet
+      // 2. Critical brand marks + single-request 56-sticker sprite sheet
       const pAssets = Promise.all([
         preloadImage("/slap228-nav-kid.webp"),
         preloadImage("/slap228-sticker.webp"),
-        preloadImage("/stickers/inspo-sprite.webp"),
+        preloadImage("/stickers/inspo-sprite-v2.webp"),
       ]).then(() => undefined);
 
       // 3. Stamp renderer module warm-up

@@ -137,14 +137,14 @@ export interface BuiltInStickerDef {
   defaultLayer: "back" | "front";
   /** Direct transparent WebP artwork path for exact inspo sticker cutouts */
   imageSrc?: string;
-  /** Zero-based tile index inside /stickers/inspo-sprite.webp (8x6 grid of 96x96 tiles) */
+  /** Zero-based tile index inside /stickers/inspo-sprite-v2.webp (8x7 grid of 96x96 tiles) */
   spriteIndex?: number;
   source?: "inspo" | "vector";
 }
 
-export const INSPO_SPRITE_URL = resolveAssetUrl("/stickers/inspo-sprite.webp");
+export const INSPO_SPRITE_URL = resolveAssetUrl("/stickers/inspo-sprite-v2.webp");
 export const INSPO_SPRITE_COLS = 8;
-export const INSPO_SPRITE_ROWS = 6;
+export const INSPO_SPRITE_ROWS = 7;
 
 export const STAMP_CATEGORIES: { id: StampCategory; label: string }[] = [
   { id: "characters", label: "Characters" },
@@ -154,7 +154,15 @@ export const STAMP_CATEGORIES: { id: StampCategory; label: string }[] = [
 ];
 
 const INSPO_STICKERS_RAW: BuiltInStickerDef[] = [
-  { id: "inspo-1", label: "Crew Sheet", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.42, defaultLayer: "front", imageSrc: "/stickers/inspo/1.webp", source: "inspo" },
+  { id: "inspo-1a", label: "Bandana Grillz", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/1a.webp", source: "inspo" },
+  { id: "inspo-1b", label: "Pink Durag", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/1b.webp", source: "inspo" },
+  { id: "inspo-1c", label: "Locs Grin", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/1c.webp", source: "inspo" },
+  { id: "inspo-1d", label: "Red Devil", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/1d.webp", source: "inspo" },
+  { id: "inspo-1e", label: "Kitty Dreads", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/1e.webp", source: "inspo" },
+  { id: "inspo-1f", label: "Graff Cap Kid", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/1f.webp", source: "inspo" },
+  { id: "inspo-1g", label: "Orange Beanie", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/1g.webp", source: "inspo" },
+  { id: "inspo-1h", label: "Star Eyes", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/1h.webp", source: "inspo" },
+  { id: "inspo-1i", label: "Star Beanie", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.36, defaultLayer: "front", imageSrc: "/stickers/inspo/1i.webp", source: "inspo" },
   { id: "inspo-2", label: "Heavy Eyes", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.34, defaultLayer: "front", imageSrc: "/stickers/inspo/2.webp", source: "inspo" },
   { id: "inspo-3", label: "Melt Rick", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.38, defaultLayer: "front", imageSrc: "/stickers/inspo/3.webp", source: "inspo" },
   { id: "inspo-4", label: "Brain Pop", category: "characters", defaultColor: "#FFFFFF", defaultAccent: "#090809", defaultScale: 0.4, defaultLayer: "front", imageSrc: "/stickers/inspo/4.webp", source: "inspo" },
