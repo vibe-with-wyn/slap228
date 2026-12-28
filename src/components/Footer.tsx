@@ -127,7 +127,9 @@ export function Footer() {
             />
             <p>© 2026 Slap228. Stay up. Buff squad hates this.</p>
           </div>
-          <p className="font-mono text-[11px]">No AI / Runs on your rig</p>
+          <p className="font-mono text-[11px]">
+            No AI touches your slaps and everything runs right on your rig.
+          </p>
         </div>
       </div>
     </footer>

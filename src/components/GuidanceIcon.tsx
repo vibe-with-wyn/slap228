@@ -110,12 +110,14 @@ const ICON_PATHS: Record<GuidanceIconName, readonly string[]> = {
 interface GuidanceIconProps {
   name: GuidanceIconName;
   size?: number;
+  strokeWidth?: number;
   className?: string;
 }
 
 export function GuidanceIcon({
   name,
   size = 18,
+  strokeWidth = 2.35,
   className,
 }: GuidanceIconProps) {
   const paths = ICON_PATHS[name];
@@ -124,10 +126,12 @@ export function GuidanceIcon({
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="-1.5 -1.5 27 27"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       className={className}
       aria-hidden="true"
     >
