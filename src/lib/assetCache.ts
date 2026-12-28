@@ -7,7 +7,7 @@
  * with ZERO network requests to Cloudflare CDN / R2.
  */
 
-const ASSET_CACHE_NAME = "slap228-assets-v2";
+const ASSET_CACHE_NAME = "slap228-assets-v3";
 const ASSET_CACHE_PREFIX = "slap228-assets-";
 
 const RAW_ASSET_BASE = (
