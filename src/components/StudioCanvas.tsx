@@ -25,6 +25,7 @@ import {
 } from "@/engine/typographyPass";
 import {
   buildSmoothContourCanvas,
+  getPooledCanvas,
   getSubstrateSubtextZones,
   isCardSubstrate,
   splitDaisyRingText,
@@ -918,6 +919,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   const showCombinedDieCut =
     config.dieCutWidth > 0 &&
     !isCard &&
+    (config.substrate === "diecut" || config.substrate === "holo") &&
     (config.stamps ?? []).some((s) => !s.hidden);
 
   useEffect(() => {
@@ -928,7 +930,8 @@ export const StudioCanvas = memo(function StudioCanvas({
         if (cancelled) return;
         const outCanvas = dieCutPreviewRef.current;
         if (!outCanvas) return;
-        const scale = 0.55;
+        // High-clarity scale + shadow-free silhouette -> razor-crisp vinyl cutline (zero blurry halo)
+        const scale = 0.85;
         const padW = 240;
         const padH = 200;
         const worldFullW = WORLD_REF_W + padW * 2;
@@ -936,9 +939,7 @@ export const StudioCanvas = memo(function StudioCanvas({
         const sw = Math.round(worldFullW * scale);
         const sh = Math.round(worldFullH * scale);
 
-        const sil = document.createElement("canvas");
-        sil.width = sw;
-        sil.height = sh;
+        const sil = getPooledCanvas("live-diecut-sil", sw, sh);
         const sCtx = sil.getContext("2d");
         if (!sCtx) return;
 
@@ -950,7 +951,7 @@ export const StudioCanvas = memo(function StudioCanvas({
         const list = config.stamps ?? [];
         for (const st of list) {
           if (st.hidden || st.layer !== "back") continue;
-          drawRegisteredStamp(sCtx, st, cx, cy, refW, refH);
+          drawRegisteredStamp(sCtx, { ...st, shadow: false }, cx, cy, refW, refH);
         }
         if (mainTextCanvasRef.current && mainMeta && config.text.trim().length > 0) {
           sCtx.save();
@@ -971,14 +972,19 @@ export const StudioCanvas = memo(function StudioCanvas({
         }
         for (const st of list) {
           if (st.hidden || st.layer === "back") continue;
-          drawRegisteredStamp(sCtx, st, cx, cy, refW, refH);
+          drawRegisteredStamp(sCtx, { ...st, shadow: false }, cx, cy, refW, refH);
         }
 
+        // Match 300 DPI export die-cut width 1:1 and use crisp GPU source-in dilation
+        const dieCutRadius = Math.max(
+          2,
+          config.dieCutWidth * (WORLD_REF_W / 1000) * scale
+        );
         const contour = buildSmoothContourCanvas(
           sil,
-          Math.max(2, config.dieCutWidth * scale),
+          dieCutRadius,
           config.dieCutColor || "#FFFFFF",
-          1
+          0.95
         );
 
         if (outCanvas.width !== sw) outCanvas.width = sw;
@@ -988,10 +994,8 @@ export const StudioCanvas = memo(function StudioCanvas({
           oCtx.clearRect(0, 0, sw, sh);
           oCtx.drawImage(contour, 0, 0, sw, sh);
         }
-        sil.width = 1;
-        sil.height = 1;
       });
-    }, 140);
+    }, 120);
 
     return () => {
       cancelled = true;
@@ -1002,6 +1006,7 @@ export const StudioCanvas = memo(function StudioCanvas({
     config.stamps,
     config.dieCutWidth,
     config.dieCutColor,
+    config.substrate,
     config.text,
     config.textX,
     config.textY,
@@ -2219,6 +2224,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                 selectedLayerIds.length > 1 &&
                 selectedLayerIds.includes(stamp.id)
               }
+              suppressShadow={showCombinedDieCut}
               zIndex={20 + idx}
               registerElement={registerLayerElement}
               onSelect={handleStampSelect}
@@ -2375,6 +2381,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                 selectedLayerIds.length > 1 &&
                 selectedLayerIds.includes(stamp.id)
               }
+              suppressShadow={showCombinedDieCut}
               zIndex={510 + idx}
               registerElement={registerLayerElement}
               onSelect={handleStampSelect}

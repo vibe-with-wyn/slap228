@@ -1439,14 +1439,26 @@ export function renderTypographyPass(
     ctx.translate(-bbox.cx, -bbox.cy);
   };
 
+  const hasCombinedDieCut =
+    !isCard &&
+    (config.substrate === "diecut" || config.substrate === "holo") &&
+    config.dieCutWidth > 0;
+
   // Non-card substrates draw back stamps directly on workArtCanvas so they
-  // inherit the unified vinyl die-cut contour seamlessly.
+  // inherit the unified vinyl die-cut contour seamlessly. Strip per-stamp
+  // drop shadows when combined die-cut is active so ink sits flush on vinyl
+  // and shadows never bloat into a fuzzy white contour halo.
   if (!isCard && stamps.length > 0) {
     for (const stamp of stamps) {
       if (stamp.layer === "back" && stamp.id !== excludeLayerId) {
         const shifted =
-          exportShiftX !== 0 || exportShiftY !== 0
-            ? { ...stamp, x: stamp.x + exportShiftX, y: stamp.y + exportShiftY }
+          exportShiftX !== 0 || exportShiftY !== 0 || hasCombinedDieCut
+            ? {
+                ...stamp,
+                x: stamp.x + exportShiftX,
+                y: stamp.y + exportShiftY,
+                shadow: hasCombinedDieCut ? false : stamp.shadow,
+              }
             : stamp;
         drawRegisteredStamp(artCtx, shifted, workW * 0.5, workH * 0.5, width, height);
       }
@@ -1467,8 +1479,13 @@ export function renderTypographyPass(
     for (const stamp of stamps) {
       if (stamp.layer === "front" && stamp.id !== excludeLayerId) {
         const shifted =
-          exportShiftX !== 0 || exportShiftY !== 0
-            ? { ...stamp, x: stamp.x + exportShiftX, y: stamp.y + exportShiftY }
+          exportShiftX !== 0 || exportShiftY !== 0 || hasCombinedDieCut
+            ? {
+                ...stamp,
+                x: stamp.x + exportShiftX,
+                y: stamp.y + exportShiftY,
+                shadow: hasCombinedDieCut ? false : stamp.shadow,
+              }
             : stamp;
         drawRegisteredStamp(artCtx, shifted, workW * 0.5, workH * 0.5, width, height);
       }
@@ -2348,9 +2365,20 @@ export function renderInfiniteWorldPass(
     const artCtx = artCanvas.getContext("2d")!;
     setupWorldTransform(artCtx);
 
+    const hasWorldDieCut =
+      (config.substrate === "diecut" || config.substrate === "holo") &&
+      config.dieCutWidth > 0;
+
     for (const stamp of stamps) {
       if (stamp.layer === "back" && stamp.id !== excludeLayerId) {
-        drawRegisteredStamp(artCtx, stamp, 0, 0, WORLD_REF_W, WORLD_REF_H);
+        drawRegisteredStamp(
+          artCtx,
+          hasWorldDieCut ? { ...stamp, shadow: false } : stamp,
+          0,
+          0,
+          WORLD_REF_W,
+          WORLD_REF_H
+        );
       }
     }
 
@@ -2385,7 +2413,14 @@ export function renderInfiniteWorldPass(
 
     for (const stamp of stamps) {
       if (stamp.layer === "front" && stamp.id !== excludeLayerId) {
-        drawRegisteredStamp(artCtx, stamp, 0, 0, WORLD_REF_W, WORLD_REF_H);
+        drawRegisteredStamp(
+          artCtx,
+          hasWorldDieCut ? { ...stamp, shadow: false } : stamp,
+          0,
+          0,
+          WORLD_REF_W,
+          WORLD_REF_H
+        );
       }
     }
 

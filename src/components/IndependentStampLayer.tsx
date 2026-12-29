@@ -24,6 +24,7 @@ interface IndependentStampLayerProps {
   stamp: StickerStamp;
   isSelected: boolean;
   isMultiSelected?: boolean;
+  suppressShadow?: boolean;
   zIndex: number;
   registerElement: (id: string, el: HTMLDivElement | null) => void;
   onSelect: (id: string, additive?: boolean) => void;
@@ -366,6 +367,7 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
   stamp,
   isSelected,
   isMultiSelected = false,
+  suppressShadow = false,
   zIndex,
   registerElement,
   onSelect,
@@ -428,9 +430,10 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
     visualH = drawSize;
   }
 
-  const shadowFilter = stamp.shadow
-    ? "drop-shadow(0 8px 14px rgba(0, 0, 0, 0.48))"
-    : "";
+  const shadowFilter =
+    stamp.shadow && !suppressShadow
+      ? "drop-shadow(0 8px 14px rgba(0, 0, 0, 0.48))"
+      : "";
   const combinedFilter =
     [imgColorFilter !== "none" ? imgColorFilter : "", shadowFilter]
       .filter(Boolean)
