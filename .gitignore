@@ -43,4 +43,7 @@ next-env.d.ts
 # graphify
 /graphify-out/
 
+# local design specs & plans
+/docs/superpowers/
+
 /inspo

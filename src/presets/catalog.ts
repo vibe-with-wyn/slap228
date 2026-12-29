@@ -430,13 +430,13 @@ export const STYLE_PRESETS: StylePreset[] = [
     },
   },
 
-  // Template #4 (4.jpg): Stark white NYC throw-up with thick purple forcefield & exact purple beanie cyclops peeker (KUSH)
+  // Template #4 (4.jpg): Stark white NYC throw-up with thick purple forcefield (KUSH)
   {
     id: "chrome-peeker-throw",
     slug: "chrome-peeker-throw",
-    name: "White Peeker Throw",
+    name: "White Forcefield Throw",
     category: "hiphop",
-    shortNote: "Stark white NYC bubble throw-up with thick purple forcefield and exact beanie cyclops peeker",
+    shortNote: "Stark white NYC bubble throw-up with thick purple forcefield",
     defaultText: "KUSH",
     config: {
       fontFamily: "Souper 3",
@@ -466,28 +466,13 @@ export const STYLE_PRESETS: StylePreset[] = [
       dieCutColor: "#FFFFFF",
       dieCutWidth: 0,
       labelAccentColor: "#6B21D6",
-      labelTopText: "PEEKER",
+      labelTopText: "KUSH",
       ornament: "none",
       ornamentColor: "#6B21D6",
       grit: "none",
       gritIntensity: 0,
       chromeGloss: 0,
-      textX: -0.08,
-      stamps: [
-        {
-          id: "peeker-default-1",
-          kind: "upload",
-          label: "Beanie Cyclops Peeker",
-          x: 0.25,
-          y: 0.01,
-          scale: 0.42,
-          rotation: 0,
-          color: "#FFFFFF",
-          accentColor: "#6B21D6",
-          layer: "back",
-          customSrc: "/stickers/inspo/peeker-4.webp",
-        },
-      ],
+      stamps: [],
     },
   },
 
