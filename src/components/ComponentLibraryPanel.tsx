@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type {
+  RawShapeType,
   StampCategory,
   StickerConfig,
   StickerStamp,
@@ -9,8 +10,6 @@ import type {
   StylePreset,
 } from "@/presets/types";
 import { CATEGORY_META, STYLE_PRESETS } from "@/presets/catalog";
-import { CURATED_FONTS, FONT_CATEGORIES, type FontCategory } from "@/presets/fonts";
-import { loadStickerFont } from "@/lib/fontLoader";
 import {
   INSPO_SPRITE_COLS,
   INSPO_SPRITE_ROWS,
@@ -18,20 +17,12 @@ import {
   STAMP_CATEGORIES,
   STICKER_LIBRARY,
   getBuiltInStickerThumb,
-  getStampImageSrc,
-  getVectorColorParts,
-  preloadUploadedStampImage,
   type BuiltInStickerDef,
 } from "@/engine/stickerLibrary";
-import {
-  extractImageColorPalette,
-  hasActiveColorMap,
-  type ExtractedPalette,
-} from "@/engine/colorRemap";
+import { RAW_SHAPES_CATALOG, type RawShapeDef } from "@/engine/rawShapes";
+import { TEXT_STARTER_PRESETS, type TextStarterDef } from "@/engine/styledTextStamp";
 import { isCardSubstrate } from "@/engine/substrates";
 import { BASE_TEMPLATE_LAYER_ID, MAIN_TEXT_LAYER_ID } from "./StudioCanvas";
-import { CustomColorPicker } from "./CustomColorPicker";
-import { DetailColorStrip, type DetailColorSlot } from "./DetailColorStrip";
 import { GuidanceIcon } from "./GuidanceIcon";
 
 export interface UploadedComponentItem {
@@ -40,7 +31,13 @@ export interface UploadedComponentItem {
   src: string;
 }
 
-type LibraryTab = "stickers" | "templates" | "uploads" | "layers";
+type LibraryTab =
+  | "shapes"
+  | "text"
+  | "stickers"
+  | "uploads"
+  | "templates"
+  | "layers";
 
 interface ComponentLibraryPanelProps {
   open: boolean;
@@ -48,6 +45,8 @@ interface ComponentLibraryPanelProps {
   config: StickerConfig;
   selectedLayerId: string | null;
   onSelectLayer: (id: string | null) => void;
+  onAddShape: (def: RawShapeDef) => void;
+  onAddTextStarter: (starter: TextStarterDef) => void;
   onAddBuiltInStamp: (def: BuiltInStickerDef) => void;
   onAddTextStamp: () => void;
   onAddUploadedStamp: (item: UploadedComponentItem) => void;
@@ -55,8 +54,8 @@ interface ComponentLibraryPanelProps {
   onMoveStampOrder: (id: string, dir: "up" | "down") => void;
   onDuplicateStamp: (id: string) => void;
   onDeleteStamp: (id: string) => void;
-  onUpdateMainText: (patch: Partial<StickerConfig>) => void;
-  onOpenFinishPanel?: () => void;
+  onDeleteMainText: () => void;
+  onDeleteBaseTemplate: () => void;
   onApplyTemplate: (preset: StylePreset) => void;
   onResetBlank: () => void;
   uploads: UploadedComponentItem[];
@@ -64,58 +63,152 @@ interface ComponentLibraryPanelProps {
   onRemoveUpload: (id: string) => void;
 }
 
-const STAMP_SWATCHES = [
-  "#F5F5F5",
-  "#090809",
-  "#FD2AB0",
-  "#FFD600",
-  "#65FF00",
-  "#38BDF8",
-  "#EF4444",
-];
-
-function MiniSwatchRow({
-  label,
-  value,
-  onChange,
-  ariaPrefix,
+function RawShapeIcon({
+  type,
+  c1,
+  c2,
 }: {
-  label: string;
-  value: string;
-  onChange: (hex: string) => void;
-  ariaPrefix: string;
+  type: RawShapeType;
+  c1: string;
+  c2: string;
 }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="font-mono text-[9px] text-ash-dark shrink-0">{label}</span>
-      <div className="flex items-center gap-1">
-        {STAMP_SWATCHES.map((hex) => (
-          <button
-            key={hex}
-            type="button"
-            aria-label={`Set ${ariaPrefix} to ${hex}`}
-            onClick={() => onChange(hex)}
-            style={{ backgroundColor: hex }}
-            className={`h-4 w-4 rounded-full border press-btn ${
-              value.toLowerCase() === hex.toLowerCase()
-                ? "border-pink-vivid ring-1 ring-pink-vivid"
-                : "border-white/20"
-            }`}
+  switch (type) {
+    case "blank-228":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <rect x="3" y="3" width="58" height="38" rx="4" fill={c2} stroke="#090809" strokeWidth="3" />
+          <rect x="4.5" y="4.5" width="55" height="11" rx="2.5" fill={c1} />
+          <line x1="9" y1="24" x2="55" y2="24" stroke="#090809" strokeOpacity="0.22" strokeWidth="2" />
+          <line x1="9" y1="31" x2="55" y2="31" stroke="#090809" strokeOpacity="0.22" strokeWidth="2" />
+          <rect x="4.5" y="36.5" width="55" height="3" fill={c1} />
+        </svg>
+      );
+    case "blank-eggshell":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <rect x="3" y="3" width="58" height="38" rx="5" fill={c2} stroke="#090809" strokeWidth="3" />
+          <rect x="5" y="5" width="54" height="11" rx="3" fill={c1} />
+          <rect x="7" y="7" width="50" height="30" rx="2" fill="none" stroke={c1} strokeWidth="1.5" />
+        </svg>
+      );
+    case "blank-nametag":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <rect x="3" y="3" width="58" height="38" rx="6" fill={c1} stroke="#090809" strokeWidth="3" />
+          <rect x="8" y="16" width="48" height="19" rx="3" fill="#FFFFFF" />
+        </svg>
+      );
+    case "rounded-rect":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <rect x="4" y="4" width="56" height="36" rx="9" fill={c1} stroke="#FFFFFF" strokeWidth="3" />
+        </svg>
+      );
+    case "rect":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <rect x="5" y="5" width="54" height="34" fill={c1} stroke="#090809" strokeWidth="3" />
+        </svg>
+      );
+    case "pill":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <rect x="4" y="10" width="56" height="24" rx="12" fill={c1} stroke="#090809" strokeWidth="3" />
+        </svg>
+      );
+    case "circle":
+      return (
+        <svg viewBox="0 0 48 48" className="h-10 w-10" aria-hidden="true">
+          <circle cx="24" cy="24" r="19" fill={c1} stroke="#090809" strokeWidth="3" />
+        </svg>
+      );
+    case "oval":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <ellipse cx="32" cy="22" rx="27" ry="17" fill={c1} stroke="#090809" strokeWidth="3" />
+        </svg>
+      );
+    case "starburst":
+      return (
+        <svg viewBox="0 0 48 48" className="h-10 w-10" aria-hidden="true">
+          <polygon
+            points="24,3 28,12 37,7 34,16 44,17 37,24 44,31 34,32 37,41 28,36 24,45 20,36 11,41 14,32 4,31 11,24 4,17 14,16 11,7 20,12"
+            fill={c1}
+            stroke="#090809"
+            strokeWidth="2.5"
           />
-        ))}
-        <CustomColorPicker
-          value={value}
-          onChange={onChange}
-          ariaLabel={`Custom ${ariaPrefix}`}
-          size="sm"
-          align="right"
-        />
-      </div>
-    </div>
-  );
+        </svg>
+      );
+    case "jagged-burst":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <polygon
+            points="32,3 40,12 56,5 50,18 61,24 49,30 56,40 39,34 31,42 23,34 8,40 15,28 3,22 16,16 9,6 24,13"
+            fill={c1}
+            stroke="#090809"
+            strokeWidth="2.5"
+          />
+        </svg>
+      );
+    case "cloud-puff":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <path
+            d="M18 36h28a11 11 0 0 0 2-21.8A13 13 0 0 0 23 11a10 10 0 0 0-8 10A9 9 0 0 0 18 36Z"
+            fill={c1}
+            stroke="#090809"
+            strokeWidth="3"
+          />
+        </svg>
+      );
+    case "speech-bubble":
+      return (
+        <svg viewBox="0 0 64 48" className="h-10 w-12" aria-hidden="true">
+          <path
+            d="M10 6h44a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6H25l-11 9 2-9h-6a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6Z"
+            fill={c1}
+            stroke="#090809"
+            strokeWidth="3"
+          />
+        </svg>
+      );
+    case "torn-tape":
+      return (
+        <svg viewBox="0 0 64 34" className="h-9 w-12" aria-hidden="true">
+          <polygon
+            points="6,6 58,6 61,11 57,17 61,23 58,28 6,28 3,23 7,17 3,11"
+            fill={c1}
+            stroke="#090809"
+            strokeWidth="2.5"
+          />
+        </svg>
+      );
+    case "caution-strip":
+      return (
+        <svg viewBox="0 0 64 34" className="h-9 w-12" aria-hidden="true">
+          <rect x="4" y="6" width="56" height="22" rx="2" fill={c1} stroke="#090809" strokeWidth="2.5" />
+          <path d="M12 6l-6 22h7l6-22zm16 0l-6 22h7l6-22zm16 0l-6 22h7l6-22z" fill={c2} />
+        </svg>
+      );
+    case "checker-bar":
+      return (
+        <svg viewBox="0 0 64 34" className="h-9 w-12" aria-hidden="true">
+          <rect x="4" y="6" width="56" height="22" rx="2" fill={c1} stroke="#090809" strokeWidth="2.5" />
+          <rect x="5" y="7" width="11" height="10" fill={c2} />
+          <rect x="27" y="7" width="11" height="10" fill={c2} />
+          <rect x="49" y="7" width="10" height="10" fill={c2} />
+          <rect x="16" y="17" width="11" height="10" fill={c2} />
+          <rect x="38" y="17" width="11" height="10" fill={c2} />
+        </svg>
+      );
+    case "frame":
+      return (
+        <svg viewBox="0 0 64 44" className="h-10 w-12" aria-hidden="true">
+          <rect x="6" y="6" width="52" height="32" rx="6" fill="none" stroke={c1} strokeWidth="5" />
+        </svg>
+      );
+  }
 }
-
-const QUICK_TEXT_FONTS = CURATED_FONTS;
 
 export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   open,
@@ -123,6 +216,8 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   config,
   selectedLayerId,
   onSelectLayer,
+  onAddShape,
+  onAddTextStarter,
   onAddBuiltInStamp,
   onAddTextStamp,
   onAddUploadedStamp,
@@ -130,57 +225,23 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   onMoveStampOrder,
   onDuplicateStamp,
   onDeleteStamp,
-  onUpdateMainText,
-  onOpenFinishPanel,
+  onDeleteMainText,
+  onDeleteBaseTemplate,
   onApplyTemplate,
   onResetBlank,
   uploads,
   onUploadFiles,
   onRemoveUpload,
 }: ComponentLibraryPanelProps) {
-  const [tab, setTab] = useState<LibraryTab>("stickers");
+  const [tab, setTab] = useState<LibraryTab>("shapes");
   const [search, setSearch] = useState("");
+  const [shapeGroup, setShapeGroup] = useState<"all" | "blanks" | "shapes" | "strips">("all");
   const [stampCat, setStampCat] = useState<StampCategory | "all" | "inspo">("all");
   const [templateCat, setTemplateCat] = useState<StyleCategory | "all">("all");
-  const [stampFontCat, setStampFontCat] = useState<FontCategory>("graffiti");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
-
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
-  const [extractedPalettes, setExtractedPalettes] = useState<
-    Record<string, ExtractedPalette>
-  >({});
 
-  const selectedStampForPalette = useMemo(
-    () => (config.stamps ?? []).find((s) => s.id === selectedLayerId) ?? null,
-    [config.stamps, selectedLayerId]
-  );
-  const selectedImageSrcForPalette =
-    selectedStampForPalette && selectedStampForPalette.kind !== "text"
-      ? getStampImageSrc(selectedStampForPalette)
-      : undefined;
-
-  // Lazily extract dominant artwork colors (beanie, hair, skin, etc.) for any selected image sticker
-  useEffect(() => {
-    if (!open || !selectedImageSrcForPalette) return;
-    if (extractedPalettes[selectedImageSrcForPalette]) return;
-    let cancelled = false;
-    void preloadUploadedStampImage(selectedImageSrcForPalette)
-      .then((img) => {
-        if (cancelled) return;
-        const pal = extractImageColorPalette(img, selectedImageSrcForPalette);
-        setExtractedPalettes((prev) =>
-          prev[selectedImageSrcForPalette]
-            ? prev
-            : { ...prev, [selectedImageSrcForPalette]: pal }
-        );
-      })
-      .catch(() => null);
-    return () => {
-      cancelled = true;
-    };
-  }, [open, selectedImageSrcForPalette, extractedPalettes]);
-
-  // Generate vector thumbnails progressively (4 per frame) while image stickers use native lazy <img>
+  // Generate vector sticker thumbnails progressively (4 per frame)
   useEffect(() => {
     if (!open || tab !== "stickers") return;
     let cancelled = false;
@@ -213,6 +274,34 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   }, [open, tab]);
 
   const q = search.trim().toLowerCase();
+
+  const filteredShapes = useMemo(
+    () =>
+      RAW_SHAPES_CATALOG.filter((s) => {
+        if (shapeGroup !== "all" && s.group !== shapeGroup) return false;
+        if (q && !s.label.toLowerCase().includes(q) && !s.type.includes(q)) {
+          return false;
+        }
+        return true;
+      }),
+    [shapeGroup, q]
+  );
+
+  const filteredTextStarters = useMemo(
+    () =>
+      TEXT_STARTER_PRESETS.filter((t) => {
+        if (
+          q &&
+          !t.label.toLowerCase().includes(q) &&
+          !t.note.toLowerCase().includes(q) &&
+          !t.sample.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [q]
+  );
 
   const filteredStickers = useMemo(
     () =>
@@ -257,36 +346,38 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
 
   if (!open) return null;
 
-  const isTemplateMode = config.presetId !== "blank";
   const hasCardBase = isCardSubstrate(config.substrate);
   const stamps = config.stamps ?? [];
-  const selectedStamp = stamps.find((s) => s.id === selectedLayerId) ?? null;
-  const mainTextSelected =
-    selectedLayerId === MAIN_TEXT_LAYER_ID && config.text.trim().length > 0;
-  const baseTemplateSelected =
-    selectedLayerId === BASE_TEMPLATE_LAYER_ID && hasCardBase;
+  const totalLayers =
+    stamps.length +
+    (config.text.trim().length > 0 ? 1 : 0) +
+    (hasCardBase ? 1 : 0);
 
   return (
     <aside
-      aria-label="Component library"
-      className="anim-fade fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-22 z-30 flex w-[286px] sm:w-[298px] flex-col overflow-hidden rounded-[14px] spray-dock"
+      aria-label="Component stencil drawer"
+      className="anim-fade fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-4 z-30 flex w-[274px] sm:w-[282px] flex-col overflow-hidden rounded-[14px] spray-dock"
     >
       {/* Header + Quick Add Text + Search */}
-      <div className="border-b border-hairline-dark px-3.5 pt-3 pb-2.5 space-y-2.5">
+      <div className="border-b border-hairline-dark px-3 pt-3 pb-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-[13px] font-semibold text-wall">
               Components
             </span>
             <span className="font-mono text-[10px] text-ash-dark">
-              {STICKER_LIBRARY.length + STYLE_PRESETS.length + uploads.length}
+              {RAW_SHAPES_CATALOG.length +
+                TEXT_STARTER_PRESETS.length +
+                STICKER_LIBRARY.length +
+                STYLE_PRESETS.length +
+                uploads.length}
             </span>
           </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={onAddTextStamp}
-              title="Add free text layer"
+              title="Drop a fresh free text block"
               className="press-btn inline-flex h-6 items-center gap-1 rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[10px] text-wall hover:border-pink-vivid hover:text-pink-vivid"
             >
               <GuidanceIcon name="more-add-plus" size={10} />
@@ -295,7 +386,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close component panel"
+              aria-label="Collapse component drawer"
               className="press-btn flex h-6 w-6 items-center justify-center rounded-[6px] text-ash-dark hover:bg-spray-hover hover:text-wall"
             >
               <GuidanceIcon name="remove-x-cross" size={13} />
@@ -307,21 +398,20 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Dig through stickers & styles..."
+          placeholder="Search shapes, text, stickers..."
           className="h-8 w-full rounded-[7px] border border-hairline-dark bg-spray px-2.5 font-mono text-[11px] text-wall placeholder:text-ash-dark/45 focus:border-pink-vivid focus:outline-none"
         />
 
-        {/* 4 Draw.io Workbench Tabs */}
-        <div className="grid grid-cols-4 gap-1">
+        {/* 6 Draw.io Stencil Tabs (2x3 crisp grid) */}
+        <div className="grid grid-cols-3 gap-1">
           {(
             [
+              { id: "shapes", label: "Shapes" },
+              { id: "text", label: "Text" },
               { id: "stickers", label: "Stickers" },
+              { id: "uploads", label: uploads.length > 0 ? `Art (${uploads.length})` : "Uploads" },
               { id: "templates", label: "Styles" },
-              { id: "uploads", label: "Uploads" },
-              {
-                id: "layers",
-                label: stamps.length > 0 ? `Layers (${stamps.length})` : "Layers",
-              },
+              { id: "layers", label: totalLayers > 0 ? `Layers (${totalLayers})` : "Layers" },
             ] as { id: LibraryTab; label: string }[]
           ).map((t) => {
             const active = tab === t.id;
@@ -343,8 +433,136 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
         </div>
       </div>
 
-      {/* Scrollable Body */}
+      {/* Pure Scrollable Stencil Body */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+        {/* RAW SHAPES & BLANK BACKGROUNDS TAB */}
+        {tab === "shapes" ? (
+          <>
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+              {(
+                [
+                  { id: "all", label: `All (${RAW_SHAPES_CATALOG.length})` },
+                  { id: "blanks", label: "Blanks" },
+                  { id: "shapes", label: "Shapes" },
+                  { id: "strips", label: "Strips" },
+                ] as const
+              ).map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setShapeGroup(g.id)}
+                  className={`press-btn shrink-0 rounded-[5px] px-2 py-1 text-[10px] font-medium ${
+                    shapeGroup === g.id
+                      ? "bg-white/15 text-wall"
+                      : "text-ash-dark hover:text-wall"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+
+            <p className="font-mono text-[10px] text-ash-dark/70">
+              Click or drag raw blanks, shapes, and frames onto the board. Stack
+              as many as you want.
+            </p>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {filteredShapes.map((def) => (
+                <button
+                  key={def.type}
+                  type="button"
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(
+                      "application/x-slap228-stamp",
+                      JSON.stringify({ type: "shape", shapeType: def.type })
+                    );
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
+                  onClick={() => onAddShape(def)}
+                  title={`Add ${def.label}`}
+                  className="press-btn group flex flex-col items-center justify-center gap-1.5 rounded-[9px] border border-hairline-dark bg-spray px-2 py-2.5 hover:border-pink-vivid/70 hover:bg-spray-hover"
+                >
+                  <div className="flex h-10 items-center justify-center transition-transform duration-150 group-hover:scale-105">
+                    <RawShapeIcon
+                      type={def.type}
+                      c1={def.defaultColor}
+                      c2={def.defaultAccent}
+                    />
+                  </div>
+                  <span className="w-full truncate text-center text-[10px] text-ash-dark group-hover:text-wall">
+                    {def.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+
+        {/* FULL-POWER FREE TEXT BLOCKS TAB */}
+        {tab === "text" ? (
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={onAddTextStamp}
+              className="press-btn flex w-full items-center justify-between rounded-[9px] border border-pink-vivid/60 bg-pink-soft px-3 py-2.5 text-left hover:bg-pink-228 hover:text-white"
+            >
+              <div>
+                <div className="text-[12px] font-semibold text-wall">
+                  Add Plain Free Text
+                </div>
+                <div className="font-mono text-[9px] text-ash-dark">
+                  Full fonts, warps, 3D, chrome, and outline
+                </div>
+              </div>
+              <GuidanceIcon name="more-add-plus" size={14} className="text-pink-vivid" />
+            </button>
+
+            <p className="font-mono text-[10px] text-ash-dark/70">
+              Or drag a raw lettering starter straight onto the board. Double-click
+              any text to rewrite.
+            </p>
+
+            <div className="space-y-1.5">
+              {filteredTextStarters.map((starter) => (
+                <button
+                  key={starter.id}
+                  type="button"
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(
+                      "application/x-slap228-stamp",
+                      JSON.stringify({ type: "text-starter", starterId: starter.id })
+                    );
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
+                  onClick={() => onAddTextStarter(starter)}
+                  className="press-btn group flex w-full items-center justify-between gap-2 rounded-[9px] border border-hairline-dark bg-spray px-3 py-2 text-left hover:border-pink-vivid/70 hover:bg-spray-hover"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[12px] font-semibold text-wall">
+                      {starter.label}
+                    </div>
+                    <div className="truncate font-mono text-[9px] text-ash-dark">
+                      {starter.note}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      color: starter.patch.color || "#FFFFFF",
+                      borderColor: starter.patch.forcefieldColor || starter.patch.accentColor || "#090809",
+                    }}
+                    className="shrink-0 rounded-[5px] border bg-black/50 px-2 py-0.5 font-mono text-[10px] font-bold tracking-tight"
+                  >
+                    {starter.sample}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {/* STICKERS TAB */}
         {tab === "stickers" ? (
           <>
@@ -388,8 +606,8 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
             </div>
 
             <p className="font-mono text-[10px] text-ash-dark/70">
-              Click or drag onto the board. Scroll zooms, dragging the background
-              pans.
+              Click or drag onto the board. Every cutout and vector can be
+              recolored per part on the right.
             </p>
 
             <div className="grid grid-cols-3 gap-1.5">
@@ -443,26 +661,105 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
           </>
         ) : null}
 
-        {/* TEMPLATES / STYLES TAB */}
+        {/* UPLOADS TAB */}
+        {tab === "uploads" ? (
+          <div className="space-y-3">
+            <input
+              ref={uploadInputRef}
+              type="file"
+              accept="image/png,image/webp,image/svg+xml,image/jpeg"
+              multiple
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                  onUploadFiles(e.target.files);
+                }
+                e.target.value = "";
+              }}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => uploadInputRef.current?.click()}
+              className="press-btn flex w-full flex-col items-center gap-1.5 rounded-[10px] border border-dashed border-hairline-dark bg-spray/70 px-3 py-5 text-center hover:border-pink-vivid hover:bg-spray"
+            >
+              <GuidanceIcon name="up-arrow" size={18} className="text-pink-vivid" />
+              <span className="text-[12px] font-medium text-wall">
+                Bring your own art
+              </span>
+              <span className="font-mono text-[10px] text-ash-dark">
+                PNG, WebP, or SVG. Stays local in your browser.
+              </span>
+            </button>
+
+            {uploads.length > 0 ? (
+              <div className="grid grid-cols-2 gap-2">
+                {uploads.map((item) => (
+                  <div
+                    key={item.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(
+                        "application/x-slap228-stamp",
+                        JSON.stringify({ type: "upload", id: item.id })
+                      );
+                      e.dataTransfer.effectAllowed = "copy";
+                    }}
+                    className="group relative flex flex-col items-center gap-1 rounded-[9px] border border-hairline-dark bg-spray p-2 hover:border-pink-vivid/70"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onAddUploadedStamp(item)}
+                      className="flex w-full flex-col items-center gap-1"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.src}
+                        alt={item.label}
+                        draggable={false}
+                        className="h-14 w-full object-contain"
+                      />
+                      <span className="w-full truncate text-center font-mono text-[10px] text-ash-dark group-hover:text-wall">
+                        {item.label}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveUpload(item.id)}
+                      aria-label={`Remove ${item.label}`}
+                      className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-spray-stage/90 text-ash-dark opacity-0 group-hover:opacity-100 hover:text-wall"
+                    >
+                      <GuidanceIcon name="remove-x-cross" size={10} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-center font-mono text-[10px] text-ash-dark/65">
+                Drop characters, bootleg logos, or transparent PNGs here. Saved
+                to your own IndexedDB so they stay ready next time.
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        {/* STARTER STYLES TAB */}
         {tab === "templates" ? (
           <>
-            {!isTemplateMode ? (
-              <button
-                type="button"
-                onClick={onResetBlank}
-                className="press-btn flex w-full items-center justify-between rounded-[9px] border border-dashed border-hairline-dark bg-spray/70 px-3 py-2 text-left hover:border-pink-vivid hover:bg-spray"
-              >
-                <div>
-                  <div className="text-[12px] font-medium text-wall">
-                    Blank Canvas
-                  </div>
-                  <div className="font-mono text-[9px] text-ash-dark">
-                    Nuke the board and start from zero
-                  </div>
+            <button
+              type="button"
+              onClick={onResetBlank}
+              className="press-btn flex w-full items-center justify-between rounded-[9px] border border-dashed border-hairline-dark bg-spray/70 px-3 py-2 text-left hover:border-pink-vivid hover:bg-spray"
+            >
+              <div>
+                <div className="text-[12px] font-medium text-wall">
+                  Blank Canvas
                 </div>
-                <GuidanceIcon name="more-add-plus" size={13} className="text-pink-vivid" />
-              </button>
-            ) : null}
+                <div className="font-mono text-[9px] text-ash-dark">
+                  Wipe the board and build from raw parts
+                </div>
+              </div>
+              <GuidanceIcon name="more-add-plus" size={13} className="text-pink-vivid" />
+            </button>
 
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
               {CATEGORY_META.map((cat) => (
@@ -519,96 +816,14 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
           </>
         ) : null}
 
-        {/* UPLOADS TAB */}
-        {tab === "uploads" ? (
-          <div className="space-y-3">
-            <input
-              ref={uploadInputRef}
-              type="file"
-              accept="image/png,image/webp,image/svg+xml,image/jpeg"
-              multiple
-              onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0) {
-                  onUploadFiles(e.target.files);
-                }
-                e.target.value = "";
-              }}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => uploadInputRef.current?.click()}
-              className="press-btn flex w-full flex-col items-center gap-1.5 rounded-[10px] border border-dashed border-hairline-dark bg-spray/70 px-3 py-5 text-center hover:border-pink-vivid hover:bg-spray"
-            >
-              <GuidanceIcon name="up-arrow" size={18} className="text-pink-vivid" />
-              <span className="text-[12px] font-medium text-wall">
-                Bring your own art
-              </span>
-              <span className="font-mono text-[10px] text-ash-dark">
-                PNG, WebP, or SVG. Never leaves your browser.
-              </span>
-            </button>
-
-            {uploads.length > 0 ? (
-              <div className="grid grid-cols-2 gap-2">
-                {uploads.map((item) => (
-                  <div
-                    key={item.id}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData(
-                        "application/x-slap228-stamp",
-                        JSON.stringify({ type: "upload", id: item.id })
-                      );
-                      e.dataTransfer.effectAllowed = "copy";
-                    }}
-                    className="group relative flex flex-col items-center gap-1 rounded-[9px] border border-hairline-dark bg-spray p-2 hover:border-pink-vivid/70"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onAddUploadedStamp(item)}
-                      className="flex w-full flex-col items-center gap-1"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.src}
-                        alt={item.label}
-                        draggable={false}
-                        className="h-14 w-full object-contain"
-                      />
-                      <span className="w-full truncate text-center font-mono text-[10px] text-ash-dark group-hover:text-wall">
-                        {item.label}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRemoveUpload(item.id)}
-                      aria-label={`Remove ${item.label}`}
-                      className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-spray-stage/90 text-ash-dark opacity-0 group-hover:opacity-100 hover:text-wall"
-                    >
-                      <GuidanceIcon name="remove-x-cross" size={10} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-center font-mono text-[10px] text-ash-dark/65">
-                Drop characters, bootleg logos, or transparent PNGs here. We
-                don&apos;t upload them anywhere because we don&apos;t care to host
-                your files.
-              </p>
-            )}
-          </div>
-        ) : null}
-
-        {/* LAYERS TAB (Everything Freely Editable) */}
+        {/* LAYERS TAB (Everything Unlocked, Hideable, Lockable, Deletable) */}
         {tab === "layers" ? (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {hasCardBase ? (
               <div
                 onClick={() => onSelectLayer(BASE_TEMPLATE_LAYER_ID)}
                 className={`flex cursor-pointer items-center justify-between gap-2 rounded-[8px] border px-2.5 py-2 ${
-                  baseTemplateSelected
+                  selectedLayerId === BASE_TEMPLATE_LAYER_ID
                     ? "border-pink-vivid bg-pink-soft text-wall"
                     : "border-hairline-dark bg-spray/80 text-wall hover:bg-spray-hover"
                 }`}
@@ -620,16 +835,24 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                   />
                   <div className="min-w-0">
                     <div className="truncate text-[12px] font-medium text-wall">
-                      Template Background
+                      Base Card ({config.substrate})
                     </div>
                     <div className="font-mono text-[9px] text-ash-dark">
-                      Move, scale, rotate, recolor
+                      Click to restyle or trash
                     </div>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-[4px] border border-hairline-dark bg-spray px-1.5 py-0.5 font-mono text-[9px] text-ash-dark">
-                  Base
-                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteBaseTemplate();
+                  }}
+                  aria-label="Delete base background"
+                  className="press-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-ash-dark hover:bg-white/10 hover:text-rose-400"
+                >
+                  <GuidanceIcon name="bin" size={12} />
+                </button>
               </div>
             ) : null}
 
@@ -637,7 +860,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
               <div
                 onClick={() => onSelectLayer(MAIN_TEXT_LAYER_ID)}
                 className={`flex cursor-pointer items-center justify-between gap-2 rounded-[8px] border px-2.5 py-2 ${
-                  mainTextSelected
+                  selectedLayerId === MAIN_TEXT_LAYER_ID
                     ? "border-pink-vivid bg-pink-soft text-wall"
                     : "border-hairline-dark bg-spray/80 text-wall hover:bg-spray-hover"
                 }`}
@@ -653,62 +876,88 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                       {config.text.replace(/\n/g, " ")}
                     </div>
                     <div className="font-mono text-[9px] text-ash-dark">
-                      {isTemplateMode
-                        ? "Template text (locked base, dbl-click)"
-                        : "Main text (drag anywhere)"}
+                      Main text layer
                     </div>
                   </div>
                 </div>
-                {isTemplateMode ? (
-                  <span className="shrink-0 rounded-[4px] border border-hairline-dark bg-spray px-1.5 py-0.5 font-mono text-[9px] text-ash-dark">
-                    Base
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onUpdateMainText({ text: "", textX: 0, textY: 0, textScale: 1 });
-                      if (mainTextSelected) onSelectLayer(null);
-                    }}
-                    aria-label="Clear main text"
-                    className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] text-ash-dark hover:bg-white/10 hover:text-wall"
-                  >
-                    <GuidanceIcon name="bin" size={12} />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteMainText();
+                  }}
+                  aria-label="Delete main text"
+                  className="press-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-ash-dark hover:bg-white/10 hover:text-rose-400"
+                >
+                  <GuidanceIcon name="bin" size={12} />
+                </button>
               </div>
             ) : null}
 
-            {stamps.length === 0 && config.text.trim().length === 0 ? (
+            {totalLayers === 0 ? (
               <p className="py-6 text-center font-mono text-[10px] text-ash-dark/70">
-                Dead empty. Drop a sticker, upload art, or add text so this board
-                earns its keep.
+                Empty board. Drop a shape, throw down text, grab a marker, or
+                slap a sticker on it.
               </p>
             ) : (
               stamps.map((stamp, idx) => {
                 const active = selectedLayerId === stamp.id;
+                const kindTag =
+                  stamp.kind === "shape"
+                    ? "Shape"
+                    : stamp.kind === "text"
+                      ? "Text"
+                      : stamp.kind === "stroke"
+                        ? stamp.brush ?? "Stroke"
+                        : "Sticker";
                 return (
                   <div
                     key={stamp.id}
                     onClick={() => onSelectLayer(stamp.id)}
-                    className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] border px-2.5 py-2 ${
+                    className={`flex cursor-pointer items-center justify-between gap-1 rounded-[8px] border px-2 py-1.5 ${
                       active
                         ? "border-pink-vivid bg-pink-soft text-wall"
                         : "border-hairline-dark bg-spray text-wall hover:bg-spray-hover"
-                    }`}
+                    } ${stamp.hidden ? "opacity-45" : ""}`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[12px] font-medium">
+                      <div className="truncate text-[11px] font-medium">
                         {stamp.kind === "text"
                           ? stamp.text || stamp.label
                           : stamp.label}
                       </div>
                       <div className="font-mono text-[9px] uppercase text-ash-dark">
-                        {stamp.layer === "front" ? "Over text" : "Behind text"}
+                        {kindTag} · {stamp.layer === "front" ? "Top" : "Back"}
+                        {stamp.locked ? " · Locked" : ""}
                       </div>
                     </div>
-                    <div className="flex items-center gap-0.5">
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdateStamp(stamp.id, { hidden: !stamp.hidden });
+                        }}
+                        title={stamp.hidden ? "Show layer" : "Hide layer"}
+                        aria-label={stamp.hidden ? "Show layer" : "Hide layer"}
+                        className={`press-btn flex h-6 w-5 items-center justify-center rounded-[4px] hover:bg-white/10 ${
+                          stamp.hidden ? "text-pink-vivid" : "text-ash-dark hover:text-wall"
+                        }`}
+                      >
+                        <GuidanceIcon name="eye" size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDuplicateStamp(stamp.id);
+                        }}
+                        title="Duplicate"
+                        aria-label="Duplicate layer"
+                        className="press-btn flex h-6 w-5 items-center justify-center rounded-[4px] text-ash-dark hover:bg-white/10 hover:text-wall"
+                      >
+                        <GuidanceIcon name="more-add-plus" size={10} />
+                      </button>
                       <button
                         type="button"
                         disabled={idx === stamps.length - 1}
@@ -740,9 +989,9 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                           onDeleteStamp(stamp.id);
                         }}
                         aria-label={`Delete ${stamp.label}`}
-                        className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] text-ash-dark hover:bg-white/10 hover:text-wall"
+                        className="press-btn flex h-6 w-5 items-center justify-center rounded-[4px] text-ash-dark hover:bg-white/10 hover:text-rose-400"
                       >
-                        <GuidanceIcon name="bin" size={12} />
+                        <GuidanceIcon name="bin" size={11} />
                       </button>
                     </div>
                   </div>
@@ -752,922 +1001,6 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
           </div>
         ) : null}
       </div>
-
-      {/* Template Background Inspector Footer (Move, Resize, Rotate, Full Colors, Border, Roundness) */}
-      {baseTemplateSelected ? (() => {
-        const sub = config.substrate;
-        const hasSecondary =
-          sub === "eggshell" ||
-          sub === "label228" ||
-          sub === "daisy-ring" ||
-          sub === "cloud-puff" ||
-          sub === "corp-oval";
-        const secondaryLabel =
-          sub === "daisy-ring"
-            ? "Petals"
-            : sub === "cloud-puff"
-              ? "Puffs"
-              : sub === "corp-oval"
-                ? "Rim"
-                : "Paper";
-        const defaultSecondary =
-          sub === "daisy-ring"
-            ? "#FCF7DE"
-            : sub === "cloud-puff"
-              ? "#E5E7EB"
-              : sub === "corp-oval"
-                ? "#F9FAFB"
-                : "#FAF8F3";
-
-        const hasInk = sub !== "vinyl-square";
-        const inkLabel =
-          sub === "daisy-ring"
-            ? "Center"
-            : sub === "street-plate"
-              ? "Frame"
-              : sub === "corp-oval" || sub === "cloud-puff"
-                ? "Line Ink"
-                : "Label Ink";
-        const defaultInk =
-          sub === "daisy-ring"
-            ? "#FBC638"
-            : sub === "eggshell" || sub === "label228"
-              ? "#FAF8F3"
-              : sub === "crate-stack"
-                ? config.fillColor || "#FACC15"
-                : sub === "hot-strip"
-                  ? "#F5F5F5"
-                  : "#141413";
-
-        const hasRadius =
-          sub === "eggshell" ||
-          sub === "label228" ||
-          sub === "crate-stack" ||
-          sub === "hot-strip" ||
-          sub === "street-plate" ||
-          sub === "vinyl-square";
-
-        return (
-          <div className="max-h-[46vh] overflow-y-auto border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-[11px] font-semibold text-wall">
-                Template Background
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateMainText({
-                      bgX: 0,
-                      bgY: 0,
-                      bgScale: 1,
-                      bgRotation: 0,
-                      bgOpacity: 1,
-                      labelSecondaryColor: undefined,
-                      labelInkColor: undefined,
-                      labelBorderColor: undefined,
-                      labelBorderWidth: 0,
-                      labelRadius: undefined,
-                    })
-                  }
-                  className="press-btn rounded-[5px] bg-spray px-2 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
-                >
-                  Reset
-                </button>
-                {onOpenFinishPanel ? (
-                  <button
-                    type="button"
-                    onClick={onOpenFinishPanel}
-                    className="press-btn rounded-[5px] bg-pink-228 px-2 py-1 font-mono text-[9px] text-white hover:bg-pink-vivid"
-                  >
-                    Finish
-                  </button>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <label className="space-y-1">
-                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                  <span>Size</span>
-                  <span className="text-wall">
-                    {Math.round((config.bgScale ?? 1) * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="pink-range"
-                  min={0.3}
-                  max={2.0}
-                  step={0.05}
-                  value={config.bgScale ?? 1}
-                  onChange={(e) =>
-                    onUpdateMainText({ bgScale: parseFloat(e.target.value) })
-                  }
-                />
-              </label>
-              <label className="space-y-1">
-                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                  <span>Angle</span>
-                  <span className="text-wall">{config.bgRotation ?? 0}deg</span>
-                </div>
-                <input
-                  type="range"
-                  className="pink-range"
-                  min={-45}
-                  max={45}
-                  step={1}
-                  value={config.bgRotation ?? 0}
-                  onChange={(e) =>
-                    onUpdateMainText({ bgRotation: parseInt(e.target.value, 10) })
-                  }
-                />
-              </label>
-              <label className="space-y-1">
-                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                  <span>Opacity</span>
-                  <span className="text-wall">
-                    {Math.round((config.bgOpacity ?? 1) * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="pink-range"
-                  min={0.15}
-                  max={1}
-                  step={0.05}
-                  value={config.bgOpacity ?? 1}
-                  onChange={(e) =>
-                    onUpdateMainText({ bgOpacity: parseFloat(e.target.value) })
-                  }
-                />
-              </label>
-            </div>
-
-            <div className="space-y-1.5 border-t border-hairline-dark/70 pt-2">
-              <MiniSwatchRow
-                label="Base"
-                value={config.labelAccentColor}
-                onChange={(hex) => onUpdateMainText({ labelAccentColor: hex })}
-                ariaPrefix="background color"
-              />
-              {hasSecondary ? (
-                <MiniSwatchRow
-                  label={secondaryLabel}
-                  value={config.labelSecondaryColor ?? defaultSecondary}
-                  onChange={(hex) =>
-                    onUpdateMainText({ labelSecondaryColor: hex })
-                  }
-                  ariaPrefix={secondaryLabel.toLowerCase()}
-                />
-              ) : null}
-              {hasInk ? (
-                <MiniSwatchRow
-                  label={inkLabel}
-                  value={config.labelInkColor ?? defaultInk}
-                  onChange={(hex) => onUpdateMainText({ labelInkColor: hex })}
-                  ariaPrefix={inkLabel.toLowerCase()}
-                />
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 border-t border-hairline-dark/70 pt-2">
-              <label className="space-y-1">
-                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                  <span>Border</span>
-                  <span className="text-wall">
-                    {config.labelBorderWidth ?? 0}px
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="pink-range"
-                  min={0}
-                  max={24}
-                  step={1}
-                  value={config.labelBorderWidth ?? 0}
-                  onChange={(e) =>
-                    onUpdateMainText({
-                      labelBorderWidth: parseInt(e.target.value, 10),
-                      labelBorderColor: config.labelBorderColor || "#FFFFFF",
-                    })
-                  }
-                />
-              </label>
-              {hasRadius ? (
-                <label className="space-y-1">
-                  <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                    <span>Corners</span>
-                    <span className="text-wall">
-                      {config.labelRadius ?? 12}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    className="pink-range"
-                    min={0}
-                    max={100}
-                    step={2}
-                    value={config.labelRadius ?? 12}
-                    onChange={(e) =>
-                      onUpdateMainText({
-                        labelRadius: parseInt(e.target.value, 10),
-                      })
-                    }
-                  />
-                </label>
-              ) : null}
-            </div>
-
-            {(config.labelBorderWidth ?? 0) > 0 ? (
-              <MiniSwatchRow
-                label="Border"
-                value={config.labelBorderColor ?? "#FFFFFF"}
-                onChange={(hex) => onUpdateMainText({ labelBorderColor: hex })}
-                ariaPrefix="template border color"
-              />
-            ) : null}
-          </div>
-        );
-      })() : null}
-
-      {/* Main Text Free-Edit Inspector Footer */}
-      {mainTextSelected ? (
-        <div className="max-h-[44vh] overflow-y-auto border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[11px] font-semibold text-wall">
-              Main Text Layer
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateMainText({
-                    textX: 0,
-                    textY: 0,
-                    textScale: 1,
-                    rotation: 0,
-                    textOpacity: 1,
-                  })
-                }
-                className="press-btn rounded-[5px] bg-spray px-2 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
-              >
-                Center
-              </button>
-              {!isTemplateMode ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onUpdateMainText({ text: "", textX: 0, textY: 0, textScale: 1 });
-                    onSelectLayer(null);
-                  }}
-                  title="Remove main text"
-                  className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-pink-vivid"
-                >
-                  <GuidanceIcon name="bin" size={11} />
-                </button>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <label className="space-y-1">
-              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                <span>Size</span>
-                <span className="text-wall">
-                  {Math.round((config.textScale ?? 1) * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                className="pink-range"
-                min={0.3}
-                max={1.9}
-                step={0.05}
-                value={config.textScale ?? 1}
-                onChange={(e) =>
-                  onUpdateMainText({ textScale: parseFloat(e.target.value) })
-                }
-              />
-            </label>
-            <label className="space-y-1">
-              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                <span>Angle</span>
-                <span className="text-wall">{config.rotation}deg</span>
-              </div>
-              <input
-                type="range"
-                className="pink-range"
-                min={-45}
-                max={45}
-                step={1}
-                value={config.rotation}
-                onChange={(e) =>
-                  onUpdateMainText({ rotation: parseInt(e.target.value, 10) })
-                }
-              />
-            </label>
-            <label className="space-y-1">
-              <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                <span>Opacity</span>
-                <span className="text-wall">
-                  {Math.round((config.textOpacity ?? 1) * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                className="pink-range"
-                min={0.15}
-                max={1}
-                step={0.05}
-                value={config.textOpacity ?? 1}
-                onChange={(e) =>
-                  onUpdateMainText({ textOpacity: parseFloat(e.target.value) })
-                }
-              />
-            </label>
-          </div>
-
-          <div className="space-y-1.5 border-t border-hairline-dark/70 pt-2">
-            <MiniSwatchRow
-              label="Fill"
-              value={config.fillColor}
-              onChange={(hex) => onUpdateMainText({ fillColor: hex })}
-              ariaPrefix="main text fill"
-            />
-            {config.material !== "solid" ? (
-              <MiniSwatchRow
-                label="Fill 2"
-                value={config.fillColor2}
-                onChange={(hex) => onUpdateMainText({ fillColor2: hex })}
-                ariaPrefix="main text gradient"
-              />
-            ) : null}
-            <MiniSwatchRow
-              label="Outline"
-              value={config.outlineColor}
-              onChange={(hex) => onUpdateMainText({ outlineColor: hex })}
-              ariaPrefix="main text outline"
-            />
-            {config.extrudeDepth > 0 ? (
-              <MiniSwatchRow
-                label="3D Ink"
-                value={config.extrudeColor}
-                onChange={(hex) => onUpdateMainText({ extrudeColor: hex })}
-                ariaPrefix="main text shadow"
-              />
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {/* Selected Sticker / Text Stamp Inspector Footer (Per-Detail Colors, Hue, Tint, Border & Shadow FX) */}
-      {selectedStamp ? (() => {
-        const stampImgSrc =
-          selectedStamp.kind !== "text"
-            ? getStampImageSrc(selectedStamp)
-            : undefined;
-        const isImageStamp =
-          selectedStamp.kind !== "text" &&
-          (selectedStamp.kind === "upload" || Boolean(stampImgSrc));
-        const hasFxChanges =
-          Boolean(selectedStamp.hue) ||
-          (selectedStamp.saturation ?? 100) !== 100 ||
-          (selectedStamp.brightness ?? 100) !== 100 ||
-          (selectedStamp.tintStrength ?? 0) > 0 ||
-          (selectedStamp.borderWidth ?? 0) > 0 ||
-          Boolean(selectedStamp.shadow);
-
-        const imagePalette = stampImgSrc
-          ? extractedPalettes[stampImgSrc]
-          : undefined;
-
-        const imageColorSlots: DetailColorSlot[] = imagePalette
-          ? imagePalette.swatches.map((sw) => ({
-              key: sw.hex,
-              label: sw.label,
-              originalHex: sw.hex,
-              currentHex: selectedStamp.colorMap?.[sw.hex] || sw.hex,
-            }))
-          : [];
-
-        const vectorDef =
-          !isImageStamp && selectedStamp.kind !== "text"
-            ? STICKER_LIBRARY.find((d) => d.id === selectedStamp.kind)
-            : undefined;
-        const vectorParts =
-          !isImageStamp && selectedStamp.kind !== "text"
-            ? getVectorColorParts(
-                selectedStamp.kind,
-                vectorDef?.defaultColor ?? selectedStamp.color,
-                vectorDef?.defaultAccent ?? selectedStamp.accentColor
-              )
-            : [];
-        const vectorColorSlots: DetailColorSlot[] = vectorParts.map((part) => ({
-          key: part.key,
-          label: part.label,
-          originalHex: part.defaultColor,
-          currentHex:
-            part.key === "primary"
-              ? selectedStamp.partColors?.primary || selectedStamp.color
-              : part.key === "accent"
-                ? selectedStamp.partColors?.accent || selectedStamp.accentColor
-                : selectedStamp.partColors?.[part.key] || part.defaultColor,
-        }));
-
-        return (
-          <div className="max-h-[48vh] overflow-y-auto border-t border-hairline-dark bg-spray-stage/95 px-3 py-2.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-[11px] font-semibold text-wall">
-                {selectedStamp.kind === "text"
-                  ? "Text Layer"
-                  : selectedStamp.label}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateStamp(selectedStamp.id, {
-                      layer: selectedStamp.layer === "front" ? "back" : "front",
-                    })
-                  }
-                  className="press-btn rounded-[5px] bg-spray px-1.5 py-1 font-mono text-[9px] text-wall hover:bg-spray-hover"
-                >
-                  {selectedStamp.layer === "front" ? "Back" : "Front"}
-                </button>
-                <button
-                  type="button"
-                  title="Flip horizontal"
-                  onClick={() =>
-                    onUpdateStamp(selectedStamp.id, {
-                      flipX: !selectedStamp.flipX,
-                    })
-                  }
-                  className={`press-btn rounded-[5px] px-1.5 py-1 font-mono text-[9px] ${
-                    selectedStamp.flipX
-                      ? "bg-pink-228 text-white"
-                      : "bg-spray text-wall hover:bg-spray-hover"
-                  }`}
-                >
-                  Flip H
-                </button>
-                <button
-                  type="button"
-                  title="Flip vertical"
-                  onClick={() =>
-                    onUpdateStamp(selectedStamp.id, {
-                      flipY: !selectedStamp.flipY,
-                    })
-                  }
-                  className={`press-btn rounded-[5px] px-1.5 py-1 font-mono text-[9px] ${
-                    selectedStamp.flipY
-                      ? "bg-pink-228 text-white"
-                      : "bg-spray text-wall hover:bg-spray-hover"
-                  }`}
-                >
-                  Flip V
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDuplicateStamp(selectedStamp.id)}
-                  title="Duplicate"
-                  className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-wall"
-                >
-                  <GuidanceIcon name="more-add-plus" size={11} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteStamp(selectedStamp.id)}
-                  title="Delete"
-                  className="press-btn flex h-6 w-6 items-center justify-center rounded-[5px] bg-spray text-ash-dark hover:text-pink-vivid"
-                >
-                  <GuidanceIcon name="bin" size={11} />
-                </button>
-              </div>
-            </div>
-
-            {selectedStamp.kind === "text" ? (
-              <div className="space-y-1.5">
-                <input
-                  type="text"
-                  maxLength={32}
-                  value={selectedStamp.text ?? ""}
-                  onChange={(e) =>
-                    onUpdateStamp(selectedStamp.id, {
-                      text: e.target.value,
-                      label: e.target.value || "Text",
-                    })
-                  }
-                  placeholder="Write your line..."
-                  className="h-7 w-full rounded-[6px] border border-hairline-dark bg-spray px-2 font-mono text-[11px] text-wall focus:border-pink-vivid focus:outline-none"
-                />
-                <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-0.5">
-                  {FONT_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setStampFontCat(cat.id)}
-                      className={`press-btn shrink-0 rounded-[4px] px-1.5 py-0.5 font-mono text-[9px] ${
-                        stampFontCat === cat.id
-                          ? "bg-pink-soft text-pink-vivid border border-pink-vivid/40"
-                          : "bg-spray/70 text-ash-dark hover:text-wall"
-                      }`}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="snap-rail flex items-center gap-1 overflow-x-auto pb-0.5">
-                  {QUICK_TEXT_FONTS.filter((f) => f.vibe === stampFontCat).map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => {
-                        void loadStickerFont(f.family, f.weights[0] ?? 400);
-                        onUpdateStamp(selectedStamp.id, { fontFamily: f.family });
-                      }}
-                      className={`press-btn shrink-0 rounded-[5px] px-2 py-0.5 text-[10px] ${
-                        selectedStamp.fontFamily === f.family
-                          ? "bg-pink-228 text-white"
-                          : "bg-spray text-ash-dark hover:text-wall"
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            <div className="grid grid-cols-3 gap-2">
-              <label className="space-y-1">
-                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                  <span>Size</span>
-                  <span className="text-wall">
-                    {Math.round(selectedStamp.scale * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="pink-range"
-                  min={0.12}
-                  max={1.4}
-                  step={0.02}
-                  value={selectedStamp.scale}
-                  onChange={(e) =>
-                    onUpdateStamp(selectedStamp.id, {
-                      scale: parseFloat(e.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1">
-                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                  <span>Angle</span>
-                  <span className="text-wall">{selectedStamp.rotation}deg</span>
-                </div>
-                <input
-                  type="range"
-                  className="pink-range"
-                  min={-180}
-                  max={180}
-                  step={1}
-                  value={selectedStamp.rotation}
-                  onChange={(e) =>
-                    onUpdateStamp(selectedStamp.id, {
-                      rotation: parseInt(e.target.value, 10),
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1">
-                <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                  <span>Opacity</span>
-                  <span className="text-wall">
-                    {Math.round((selectedStamp.opacity ?? 1) * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="pink-range"
-                  min={0.15}
-                  max={1}
-                  step={0.05}
-                  value={selectedStamp.opacity ?? 1}
-                  onChange={(e) =>
-                    onUpdateStamp(selectedStamp.id, {
-                      opacity: parseFloat(e.target.value),
-                    })
-                  }
-                />
-              </label>
-            </div>
-
-            {selectedStamp.kind === "text" ? (
-              <div className="space-y-1.5 border-t border-hairline-dark/70 pt-2">
-                <MiniSwatchRow
-                  label="Fill"
-                  value={selectedStamp.color}
-                  onChange={(hex) =>
-                    onUpdateStamp(selectedStamp.id, { color: hex })
-                  }
-                  ariaPrefix="sticker fill"
-                />
-                <MiniSwatchRow
-                  label="Outline"
-                  value={selectedStamp.accentColor}
-                  onChange={(hex) =>
-                    onUpdateStamp(selectedStamp.id, { accentColor: hex })
-                  }
-                  ariaPrefix="sticker outline"
-                />
-                <label className="block space-y-1 pt-0.5">
-                  <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                    <span>Stroke</span>
-                    <span className="text-wall">
-                      {selectedStamp.outlineWidth ?? 10}px
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    className="pink-range"
-                    min={0}
-                    max={22}
-                    step={1}
-                    value={selectedStamp.outlineWidth ?? 10}
-                    onChange={(e) =>
-                      onUpdateStamp(selectedStamp.id, {
-                        outlineWidth: parseInt(e.target.value, 10),
-                      })
-                    }
-                  />
-                </label>
-              </div>
-            ) : !isImageStamp ? (
-              <DetailColorStrip
-                key={`vec-${selectedStamp.id}`}
-                title="Part Colors"
-                slots={vectorColorSlots}
-                onChangeSlot={(key, nextHex) => {
-                  const nextParts = {
-                    ...(selectedStamp.partColors ?? {}),
-                    [key]: nextHex,
-                  };
-                  const patch: Partial<StickerStamp> = {
-                    partColors: nextParts,
-                  };
-                  if (key === "primary") patch.color = nextHex;
-                  if (key === "accent") patch.accentColor = nextHex;
-                  onUpdateStamp(selectedStamp.id, patch);
-                }}
-                onResetSlot={(key) => {
-                  const nextParts = { ...(selectedStamp.partColors ?? {}) };
-                  delete nextParts[key];
-                  const def = STICKER_LIBRARY.find(
-                    (d) => d.id === selectedStamp.kind
-                  );
-                  const patch: Partial<StickerStamp> = {
-                    partColors:
-                      Object.keys(nextParts).length > 0 ? nextParts : undefined,
-                  };
-                  if (key === "primary" && def) patch.color = def.defaultColor;
-                  if (key === "accent" && def)
-                    patch.accentColor = def.defaultAccent;
-                  onUpdateStamp(selectedStamp.id, patch);
-                }}
-                onResetAll={() => {
-                  const def = STICKER_LIBRARY.find(
-                    (d) => d.id === selectedStamp.kind
-                  );
-                  onUpdateStamp(selectedStamp.id, {
-                    partColors: undefined,
-                    ...(def
-                      ? {
-                          color: def.defaultColor,
-                          accentColor: def.defaultAccent,
-                        }
-                      : {}),
-                  });
-                }}
-              />
-            ) : (
-              <>
-                <DetailColorStrip
-                  key={`img-${selectedStamp.id}`}
-                  title="Sticker Colors"
-                  slots={imageColorSlots}
-                  onChangeSlot={(origHex, nextHex) => {
-                    onUpdateStamp(selectedStamp.id, {
-                      colorMap: {
-                        ...(selectedStamp.colorMap ?? {}),
-                        [origHex]: nextHex,
-                      },
-                    });
-                  }}
-                  onResetSlot={(origHex) => {
-                    const nextMap = { ...(selectedStamp.colorMap ?? {}) };
-                    delete nextMap[origHex];
-                    onUpdateStamp(selectedStamp.id, {
-                      colorMap: hasActiveColorMap(nextMap)
-                        ? nextMap
-                        : undefined,
-                    });
-                  }}
-                  onResetAll={() => {
-                    onUpdateStamp(selectedStamp.id, { colorMap: undefined });
-                  }}
-                />
-
-                <div className="space-y-2 border-t border-hairline-dark/70 pt-2">
-                  <div className="grid grid-cols-3 gap-2">
-                    <label className="space-y-1">
-                      <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                        <span>Hue</span>
-                        <span className="text-wall">
-                          {selectedStamp.hue ?? 0}°
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        className="pink-range"
-                        min={-180}
-                        max={180}
-                        step={2}
-                        value={selectedStamp.hue ?? 0}
-                        onChange={(e) =>
-                          onUpdateStamp(selectedStamp.id, {
-                            hue: parseInt(e.target.value, 10),
-                          })
-                        }
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                        <span>Sat</span>
-                        <span className="text-wall">
-                          {selectedStamp.saturation ?? 100}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        className="pink-range"
-                        min={0}
-                        max={200}
-                        step={5}
-                        value={selectedStamp.saturation ?? 100}
-                        onChange={(e) =>
-                          onUpdateStamp(selectedStamp.id, {
-                            saturation: parseInt(e.target.value, 10),
-                          })
-                        }
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                        <span>Bright</span>
-                        <span className="text-wall">
-                          {selectedStamp.brightness ?? 100}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        className="pink-range"
-                        min={50}
-                        max={150}
-                        step={5}
-                        value={selectedStamp.brightness ?? 100}
-                        onChange={(e) =>
-                          onUpdateStamp(selectedStamp.id, {
-                            brightness: parseInt(e.target.value, 10),
-                          })
-                        }
-                      />
-                    </label>
-                  </div>
-
-                  <MiniSwatchRow
-                    label="Tint"
-                    value={selectedStamp.tintColor ?? "#FD2AB0"}
-                    onChange={(hex) =>
-                      onUpdateStamp(selectedStamp.id, {
-                        tintColor: hex,
-                        tintStrength:
-                          (selectedStamp.tintStrength ?? 0) > 0
-                            ? selectedStamp.tintStrength
-                            : 55,
-                      })
-                    }
-                    ariaPrefix="sticker tint"
-                  />
-
-                  {(selectedStamp.tintStrength ?? 0) > 0 ? (
-                    <label className="block space-y-1">
-                      <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                        <span>Tint mix</span>
-                        <span className="text-wall">
-                          {selectedStamp.tintStrength ?? 0}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        className="pink-range"
-                        min={0}
-                        max={100}
-                        step={5}
-                        value={selectedStamp.tintStrength ?? 0}
-                        onChange={(e) =>
-                          onUpdateStamp(selectedStamp.id, {
-                            tintStrength: parseInt(e.target.value, 10),
-                          })
-                        }
-                      />
-                    </label>
-                  ) : null}
-                </div>
-              </>
-            )}
-
-            {/* Vinyl Cutline Border & Peel Shadow Controls for All Stickers */}
-            <div className="space-y-2 border-t border-hairline-dark/70 pt-2">
-              <div className="flex items-center justify-between gap-2">
-                {selectedStamp.kind !== "text" ? (
-                  <label className="flex-1 space-y-1">
-                    <div className="flex justify-between font-mono text-[9px] text-ash-dark">
-                      <span>Cutline</span>
-                      <span className="text-wall">
-                        {selectedStamp.borderWidth ?? 0}px
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      className="pink-range"
-                      min={0}
-                      max={16}
-                      step={1}
-                      value={selectedStamp.borderWidth ?? 0}
-                      onChange={(e) =>
-                        onUpdateStamp(selectedStamp.id, {
-                          borderWidth: parseInt(e.target.value, 10),
-                          borderColor: selectedStamp.borderColor || "#FFFFFF",
-                        })
-                      }
-                    />
-                  </label>
-                ) : null}
-                <div className="flex items-center gap-1 pt-2">
-                  <button
-                    type="button"
-                    aria-pressed={Boolean(selectedStamp.shadow)}
-                    onClick={() =>
-                      onUpdateStamp(selectedStamp.id, {
-                        shadow: !selectedStamp.shadow,
-                      })
-                    }
-                    className={`press-btn rounded-[5px] px-2 py-1 font-mono text-[9px] ${
-                      selectedStamp.shadow
-                        ? "bg-pink-228 text-white"
-                        : "bg-spray text-wall hover:bg-spray-hover"
-                    }`}
-                  >
-                    Shadow
-                  </button>
-                  {hasFxChanges ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateStamp(selectedStamp.id, {
-                          hue: 0,
-                          saturation: 100,
-                          brightness: 100,
-                          contrast: 100,
-                          tintStrength: 0,
-                          borderWidth: 0,
-                          shadow: false,
-                        })
-                      }
-                      className="press-btn rounded-[5px] bg-spray px-2 py-1 font-mono text-[9px] text-ash-dark hover:text-wall"
-                    >
-                      Reset FX
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-
-              {selectedStamp.kind !== "text" &&
-              (selectedStamp.borderWidth ?? 0) > 0 ? (
-                <MiniSwatchRow
-                  label="Border"
-                  value={selectedStamp.borderColor ?? "#FFFFFF"}
-                  onChange={(hex) =>
-                    onUpdateStamp(selectedStamp.id, { borderColor: hex })
-                  }
-                  ariaPrefix="sticker border"
-                />
-              ) : null}
-            </div>
-          </div>
-        );
-      })() : null}
     </aside>
   );
 });

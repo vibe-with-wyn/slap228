@@ -5,6 +5,9 @@ import {
   extractImageColorPalette,
   hasActiveColorMap,
 } from "./colorRemap";
+import { drawRawShape } from "./rawShapes";
+import { drawFreehandStroke } from "./freehandStroke";
+import { drawStyledTextStamp } from "./styledTextStamp";
 import {
   fetchCachedImageUrl,
   getCachedImageUrlSync,
@@ -1784,6 +1787,7 @@ export function drawPlacedStamp(
   refW: number,
   refH: number
 ) {
+  if (stamp.hidden) return;
   const px = centerX + stamp.x * refW;
   const py = centerY + stamp.y * refH;
   const size = Math.max(36, stamp.scale * refH);
@@ -1801,38 +1805,26 @@ export function drawPlacedStamp(
   }
 
   if (stamp.kind === "text") {
-    const content = (stamp.text ?? stamp.label ?? "TAG").trim();
-    if (content.length > 0) {
-      const fam = stamp.fontFamily || "Archivo Black";
-      const lines = content.split("\n");
-      const fontSize = Math.max(18, Math.round(size * 0.42));
-      const lineStep = fontSize * 0.96;
-      const startY = -((lines.length - 1) * lineStep) / 2;
-      const strokeW = Math.max(0, (stamp.outlineWidth ?? 10) * (size / 220));
-
-      if (stamp.shadow) {
-        ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-        ctx.shadowBlur = Math.max(8, 14 * scaleRatio);
-        ctx.shadowOffsetY = Math.max(4, 7 * scaleRatio);
-      }
-
-      ctx.font = `700 ${fontSize}px "${fam}", sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-
-      lines.forEach((line, idx) => {
-        const ly = startY + idx * lineStep;
-        if (strokeW > 0) {
-          ctx.strokeStyle = stamp.accentColor || "#090809";
-          ctx.lineWidth = strokeW * 2;
-          ctx.strokeText(line, 0, ly);
-        }
-        ctx.fillStyle = stamp.color || "#FFFFFF";
-        ctx.fillText(line, 0, ly);
-      });
+    if (stamp.shadow) {
+      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+      ctx.shadowBlur = Math.max(8, 14 * scaleRatio);
+      ctx.shadowOffsetY = Math.max(4, 7 * scaleRatio);
     }
+    drawStyledTextStamp(ctx, stamp, size);
+  } else if (stamp.kind === "shape") {
+    if (stamp.shadow) {
+      ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
+      ctx.shadowBlur = Math.max(8, 16 * scaleRatio);
+      ctx.shadowOffsetY = Math.max(4, 8 * scaleRatio);
+    }
+    drawRawShape(ctx, stamp, size);
+  } else if (stamp.kind === "stroke") {
+    if (stamp.shadow) {
+      ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
+      ctx.shadowBlur = Math.max(6, 12 * scaleRatio);
+      ctx.shadowOffsetY = Math.max(3, 6 * scaleRatio);
+    }
+    drawFreehandStroke(ctx, stamp, size);
   } else if (getStampImageSrc(stamp)) {
     const src = getStampImageSrc(stamp)!;
     const img = getCachedStampImage(src);

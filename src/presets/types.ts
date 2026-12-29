@@ -70,9 +70,36 @@ export type BackdropType = "mat" | "paper" | "pole" | "laptop";
 
 export type StampCategory = "characters" | "props" | "flairs" | "icons";
 
+export type RawShapeType =
+  | "rect"
+  | "rounded-rect"
+  | "pill"
+  | "circle"
+  | "oval"
+  | "starburst"
+  | "jagged-burst"
+  | "cloud-puff"
+  | "speech-bubble"
+  | "torn-tape"
+  | "caution-strip"
+  | "checker-bar"
+  | "frame"
+  | "blank-228"
+  | "blank-eggshell"
+  | "blank-nametag";
+
+export type ShapeFillMode =
+  | "solid"
+  | "gradient"
+  | "checker"
+  | "halftone"
+  | "stripes";
+
+export type BrushType = "mop" | "chisel" | "spray";
+
 export interface StickerStamp {
   id: string;
-  kind: string; // Built-in StickerLibrary id, "upload", or "text"
+  kind: string; // Built-in StickerLibrary id, "upload", "text", "shape", or "stroke"
   label: string;
   x: number; // Normalized offset from canvas center (-0.65..0.65)
   y: number; // Normalized offset from canvas center (-0.65..0.65)
@@ -84,11 +111,45 @@ export interface StickerStamp {
   flipX?: boolean;
   flipY?: boolean;
   opacity?: number; // 0.1..1 (default 1)
+  locked?: boolean;
+  hidden?: boolean;
   customSrc?: string;
   /** Optional text stamp properties when kind === "text" */
   text?: string;
   fontFamily?: string;
   outlineWidth?: number;
+  uppercase?: boolean;
+  letterSpacing?: number;
+  lineHeight?: number;
+  scaleX?: number;
+  scaleY?: number;
+  skewX?: number;
+  material?: MaterialType;
+  fillColor2?: string;
+  fillColor3?: string;
+  forcefieldColor?: string;
+  forcefieldWidth?: number;
+  extrudeDepth?: number;
+  extrudeAngle?: number;
+  extrudeColor?: string;
+  warp?: WarpType;
+  warpStrength?: number;
+  innerHighlight?: boolean;
+  /** Optional raw shape / blank background properties when kind === "shape" */
+  shapeType?: RawShapeType;
+  shapeAspectX?: number; // 0.4..2.6 (default 1.35 for cards, 1 for square/circle)
+  shapeAspectY?: number; // 0.4..2.0 (default 1)
+  fillMode?: ShapeFillMode;
+  gradientAngle?: number; // 0..360 deg
+  cornerRadius?: number; // 0..100%
+  strokeWidth?: number; // 0..24 px
+  strokeColor?: string;
+  /** Optional freehand drawing stroke properties when kind === "stroke" */
+  brush?: BrushType;
+  points?: [number, number][]; // Normalized within [-0.5..0.5] local stroke box
+  strokeSize?: number; // Relative brush width (4..44)
+  drips?: boolean;
+  seed?: number;
   /** Live color & vinyl FX customization for image cutouts, uploads, vectors, and text stamps */
   hue?: number; // -180..180 deg
   saturation?: number; // 0..200% (default 100)

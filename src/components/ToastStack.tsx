@@ -12,12 +12,12 @@ export function ToastStack() {
   return (
     <div
       aria-live="polite"
-      className="fixed top-[120px] right-4 sm:right-6 z-50 flex flex-col items-end gap-2 max-w-[min(360px,calc(100vw-2rem))] pointer-events-none"
+      className="fixed bottom-[68px] left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-[min(340px,calc(100vw-2rem))] pointer-events-none"
     >
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="anim-pop-down pointer-events-auto spray-dock flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-[10px] w-full"
+          className="anim-pop-up pointer-events-auto spray-dock flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-[10px] w-full"
         >
           <div className="flex items-start gap-2.5 min-w-0">
             <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-pink-vivid" />

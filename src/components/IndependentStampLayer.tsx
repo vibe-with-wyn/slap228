@@ -13,6 +13,9 @@ import {
   extractImageColorPalette,
   hasActiveColorMap,
 } from "@/engine/colorRemap";
+import { drawRawShape, getRawShapeBoxRatio } from "@/engine/rawShapes";
+import { drawFreehandStroke } from "@/engine/freehandStroke";
+import { drawStyledTextStamp } from "@/engine/styledTextStamp";
 import { loadStickerFont } from "@/lib/fontLoader";
 import { WORLD_REF_H, WORLD_REF_W, type WorldBox } from "@/engine/typographyPass";
 
@@ -39,49 +42,68 @@ const FX_IMAGE_DIM = 360;
 
 /**
  * Memoized visual renderer for any stamp needing local canvas drawing (vectors,
- * free text layers, OR image cutouts with custom tint/border FX). Re-renders
- * ONLY when its own appearance props change, NEVER on drag/scale/rotate!
+ * raw shapes, freehand strokes, full-power text layers, OR image cutouts with
+ * custom tint/border/colorMap FX). Re-renders ONLY when its own appearance props
+ * change — NEVER on drag/scale/rotate!
  */
 const StampLocalCanvas = memo(function StampLocalCanvas({
-  kind,
+  stamp,
   imageSrc,
-  text,
-  label,
-  fontFamily,
-  outlineWidth,
-  color,
-  accentColor,
-  hue,
-  saturation,
-  brightness,
-  contrast,
-  tintColor,
-  tintStrength,
-  borderWidth,
-  borderColor,
-  colorMap,
-  partColors,
 }: {
-  kind: string;
+  stamp: StickerStamp;
   imageSrc?: string;
-  text?: string;
-  label: string;
-  fontFamily?: string;
-  outlineWidth?: number;
-  color: string;
-  accentColor: string;
-  hue?: number;
-  saturation?: number;
-  brightness?: number;
-  contrast?: number;
-  tintColor?: string;
-  tintStrength?: number;
-  borderWidth?: number;
-  borderColor?: string;
-  colorMap?: Record<string, string>;
-  partColors?: Record<string, string>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const {
+    kind,
+    text,
+    label,
+    fontFamily,
+    outlineWidth,
+    uppercase,
+    letterSpacing,
+    lineHeight,
+    scaleX,
+    scaleY,
+    skewX,
+    material,
+    fillColor2,
+    fillColor3,
+    forcefieldColor,
+    forcefieldWidth,
+    extrudeDepth,
+    extrudeAngle,
+    extrudeColor,
+    warp,
+    warpStrength,
+    innerHighlight,
+    shapeType,
+    shapeAspectX,
+    shapeAspectY,
+    fillMode,
+    gradientAngle,
+    cornerRadius,
+    strokeWidth,
+    strokeColor,
+    brush,
+    points,
+    strokeSize,
+    drips,
+    seed,
+    color,
+    accentColor,
+    hue,
+    saturation,
+    brightness,
+    contrast,
+    tintColor,
+    tintStrength,
+    borderWidth,
+    borderColor,
+    colorMap,
+    partColors,
+  } = stamp;
 
   useEffect(() => {
     let cancelled = false;
@@ -89,49 +111,52 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
     const paint = (loadedImg?: HTMLImageElement) => {
       if (cancelled || !canvasRef.current) return;
       const canvas = canvasRef.current;
+      const dpr = 2;
 
       if (kind === "text") {
-        const dpr = 2;
-        const content = (text ?? label ?? "TAG").trim();
-        const fam = fontFamily || "Archivo Black";
-        const lines = content.length > 0 ? content.split("\n") : ["TAG"];
-        const fontSize = Math.max(18, Math.round(TEXT_BASE_SIZE * 0.42));
-        const lineStep = fontSize * 0.96;
-        const strokeW = Math.max(0, (outlineWidth ?? 10) * (TEXT_BASE_SIZE / 220));
-        const cssW = Math.round(TEXT_BASE_SIZE * 2.4);
-        const cssH = Math.round(TEXT_BASE_SIZE * 1.45);
-
+        const cssW = Math.round(TEXT_BASE_SIZE * 2.8);
+        const cssH = Math.round(TEXT_BASE_SIZE * 1.75);
         if (canvas.width !== cssW * dpr) canvas.width = cssW * dpr;
         if (canvas.height !== cssH * dpr) canvas.height = cssH * dpr;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         ctx.setTransform(dpr, 0, 0, dpr, (cssW / 2) * dpr, (cssH / 2) * dpr);
         ctx.clearRect(-cssW / 2, -cssH / 2, cssW, cssH);
-
-        if (content.length === 0) return;
-
-        ctx.font = `700 ${fontSize}px "${fam}", sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.lineJoin = "round";
-        ctx.lineCap = "round";
-
-        const startY = -((lines.length - 1) * lineStep) / 2;
-        lines.forEach((line, idx) => {
-          const ly = startY + idx * lineStep;
-          if (strokeW > 0) {
-            ctx.strokeStyle = accentColor || "#090809";
-            ctx.lineWidth = strokeW * 2;
-            ctx.strokeText(line, 0, ly);
-          }
-          ctx.fillStyle = color || "#FFFFFF";
-          ctx.fillText(line, 0, ly);
-        });
+        drawStyledTextStamp(ctx, stamp, TEXT_BASE_SIZE);
         return;
       }
 
-      const dpr = 2;
-      const dim = imageSrc ? FX_IMAGE_DIM : Math.round(VECTOR_BASE_PX * VECTOR_CANVAS_PAD);
+      if (kind === "shape") {
+        const { ax, ay } = getRawShapeBoxRatio(stamp);
+        const pad = 1.24;
+        const cssW = Math.round(VECTOR_BASE_PX * ax * pad);
+        const cssH = Math.round(VECTOR_BASE_PX * ay * pad);
+        if (canvas.width !== cssW * dpr) canvas.width = cssW * dpr;
+        if (canvas.height !== cssH * dpr) canvas.height = cssH * dpr;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.setTransform(dpr, 0, 0, dpr, (cssW / 2) * dpr, (cssH / 2) * dpr);
+        ctx.clearRect(-cssW / 2, -cssH / 2, cssW, cssH);
+        drawRawShape(ctx, stamp, VECTOR_BASE_PX);
+        return;
+      }
+
+      if (kind === "stroke") {
+        const dim = Math.round(VECTOR_BASE_PX * 1.35);
+        const pxDim = Math.round(dim * dpr);
+        if (canvas.width !== pxDim) canvas.width = pxDim;
+        if (canvas.height !== pxDim) canvas.height = pxDim;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.setTransform(dpr, 0, 0, dpr, (dim / 2) * dpr, (dim / 2) * dpr);
+        ctx.clearRect(-dim / 2, -dim / 2, dim, dim);
+        drawFreehandStroke(ctx, stamp, VECTOR_BASE_PX);
+        return;
+      }
+
+      const dim = imageSrc
+        ? FX_IMAGE_DIM
+        : Math.round(VECTOR_BASE_PX * VECTOR_CANVAS_PAD);
       const pxDim = Math.round(dim * dpr);
       if (canvas.width !== pxDim) canvas.width = pxDim;
       if (canvas.height !== pxDim) canvas.height = pxDim;
@@ -171,7 +196,7 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
           applyColorMapToCanvas(sCtx, pxDim, pxDim, palette, colorMap);
         }
       } else if (!imageSrc) {
-        const innerSize = (VECTOR_BASE_PX * 0.92) * dpr;
+        const innerSize = VECTOR_BASE_PX * 0.92 * dpr;
         drawBuiltInStickerVector(
           sCtx,
           kind,
@@ -243,6 +268,7 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     kind,
     imageSrc,
@@ -250,6 +276,36 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
     label,
     fontFamily,
     outlineWidth,
+    uppercase,
+    letterSpacing,
+    lineHeight,
+    scaleX,
+    scaleY,
+    skewX,
+    material,
+    fillColor2,
+    fillColor3,
+    forcefieldColor,
+    forcefieldWidth,
+    extrudeDepth,
+    extrudeAngle,
+    extrudeColor,
+    warp,
+    warpStrength,
+    innerHighlight,
+    shapeType,
+    shapeAspectX,
+    shapeAspectY,
+    fillMode,
+    gradientAngle,
+    cornerRadius,
+    strokeWidth,
+    strokeColor,
+    brush,
+    points,
+    strokeSize,
+    drips,
+    seed,
     color,
     accentColor,
     hue,
@@ -273,9 +329,9 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
 });
 
 /**
- * Truly independent GPU-positioned layer for any placed sticker, uploaded PNG,
- * or free text block. Dragging, resizing, rotating, flipping, or adjusting CSS
- * color filters runs on GPU with ZERO re-renders of the template or main text.
+ * Truly independent GPU-positioned layer for any placed sticker, raw shape,
+ * freehand stroke, uploaded PNG, or full-power text block. Dragging, resizing,
+ * rotating, or flipping runs on GPU with ZERO re-renders of sibling layers.
  */
 export const IndependentStampLayer = memo(function IndependentStampLayer({
   stamp,
@@ -287,14 +343,40 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
   onContextMenu,
   onStartDrag,
 }: IndependentStampLayerProps) {
+  if (stamp.hidden) return null;
+
   const cx = stamp.x * WORLD_REF_W;
   const cy = stamp.y * WORLD_REF_H;
   const drawSize = Math.max(36, stamp.scale * WORLD_REF_H);
-  const boxH = Math.max(44, drawSize);
-  const boxW = stamp.kind === "text" ? Math.max(120, boxH * 1.65) : boxH;
-  const box: WorldBox = { cx, cy, w: boxW, h: boxH };
 
-  const imageSrc = stamp.kind === "text" ? undefined : getStampImageSrc(stamp);
+  let boxW = Math.max(44, drawSize);
+  let boxH = Math.max(44, drawSize);
+  let visualW = drawSize * VECTOR_CANVAS_PAD;
+  let visualH = drawSize * VECTOR_CANVAS_PAD;
+
+  const isRawCanvasKind =
+    stamp.kind === "text" || stamp.kind === "shape" || stamp.kind === "stroke";
+  const imageSrc = isRawCanvasKind ? undefined : getStampImageSrc(stamp);
+
+  if (stamp.kind === "text") {
+    boxH = Math.max(48, drawSize);
+    boxW = Math.max(130, drawSize * 1.9);
+    visualW = drawSize * 2.8;
+    visualH = drawSize * 1.75;
+  } else if (stamp.kind === "shape") {
+    const { ax, ay } = getRawShapeBoxRatio(stamp);
+    boxW = Math.max(44, drawSize * ax);
+    boxH = Math.max(44, drawSize * ay);
+    visualW = drawSize * ax * 1.24;
+    visualH = drawSize * ay * 1.24;
+  } else if (stamp.kind === "stroke") {
+    boxW = Math.max(44, drawSize);
+    boxH = Math.max(44, drawSize);
+    visualW = drawSize * 1.35;
+    visualH = drawSize * 1.35;
+  }
+
+  const box: WorldBox = { cx, cy, w: boxW, h: boxH };
   const opacity = Math.max(0.05, Math.min(1, stamp.opacity ?? 1));
   const flipTransform =
     stamp.flipX || stamp.flipY
@@ -309,6 +391,11 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
   const imgColorFilter =
     imageSrc && !needsCanvasFx ? buildStampColorFilter(stamp) : "none";
 
+  if (imageSrc && !needsCanvasFx) {
+    visualW = drawSize;
+    visualH = drawSize;
+  }
+
   const shadowFilter = stamp.shadow
     ? "drop-shadow(0 8px 14px rgba(0, 0, 0, 0.48))"
     : "";
@@ -317,18 +404,7 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
       .filter(Boolean)
       .join(" ") || undefined;
 
-  const visualW =
-    stamp.kind === "text"
-      ? drawSize * 2.4
-      : imageSrc && !needsCanvasFx
-        ? drawSize
-        : drawSize * VECTOR_CANVAS_PAD;
-  const visualH =
-    stamp.kind === "text"
-      ? drawSize * 1.45
-      : imageSrc && !needsCanvasFx
-        ? drawSize
-        : drawSize * VECTOR_CANVAS_PAD;
+  const isLocked = Boolean(stamp.locked);
 
   return (
     <div
@@ -340,7 +416,7 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
-        if (stamp.kind === "text") {
+        if (stamp.kind === "text" && !isLocked) {
           onDoubleClickText(stamp.id, e.clientX, e.clientY);
         }
       }}
@@ -350,7 +426,14 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
         onSelect(stamp.id);
         onContextMenu(stamp.id, e.clientX, e.clientY);
       }}
-      onPointerDown={(e) => onStartDrag(e, "move", stamp, box)}
+      onPointerDown={(e) => {
+        if (isLocked) {
+          e.stopPropagation();
+          onSelect(stamp.id);
+          return;
+        }
+        onStartDrag(e, "move", stamp, box);
+      }}
       style={{
         left: `${cx}px`,
         top: `${cy}px`,
@@ -361,17 +444,25 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
         touchAction: "none",
       }}
       title={
-        stamp.kind === "text"
-          ? "Drag it anywhere. Double-click to rewrite. Right-click for controls."
-          : `Drag ${stamp.label} anywhere. Right-click for controls.`
+        isLocked
+          ? `${stamp.label} (locked)`
+          : stamp.kind === "text"
+            ? "Drag anywhere. Double-click to rewrite. Right-click for controls."
+            : `Drag ${stamp.label} anywhere. Right-click for controls.`
       }
-      className={`absolute cursor-grab active:cursor-grabbing rounded-[6px] transition-[border-color] will-change-transform ${
+      className={`absolute rounded-[6px] transition-[border-color] will-change-transform ${
+        isLocked
+          ? "cursor-default"
+          : "cursor-grab active:cursor-grabbing"
+      } ${
         isSelected
-          ? "border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
+          ? isLocked
+            ? "border-[1.5px] border-dashed border-amber-400/90 bg-amber-400/[0.04]"
+            : "border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
           : "border border-transparent hover:border-white/35"
       }`}
     >
-      {/* Visual Artwork (independently GPU-composited, zero parent canvas coupling) */}
+      {/* Visual Artwork (independently GPU-composited) */}
       <div
         style={{
           width: `${visualW}px`,
@@ -395,40 +486,24 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
           />
         ) : (
           <StampLocalCanvas
-            kind={stamp.kind}
+            stamp={stamp}
             imageSrc={needsCanvasFx ? imageSrc : undefined}
-            text={stamp.text}
-            label={stamp.label}
-            fontFamily={stamp.fontFamily}
-            outlineWidth={stamp.outlineWidth}
-            color={stamp.color}
-            accentColor={stamp.accentColor}
-            hue={stamp.hue}
-            saturation={stamp.saturation}
-            brightness={stamp.brightness}
-            contrast={stamp.contrast}
-            tintColor={stamp.tintColor}
-            tintStrength={stamp.tintStrength}
-            borderWidth={stamp.borderWidth}
-            borderColor={stamp.borderColor}
-            colorMap={stamp.colorMap}
-            partColors={stamp.partColors}
           />
         )}
       </div>
 
-      {isSelected ? (
+      {isSelected && !isLocked ? (
         <>
           <button
             type="button"
-            aria-label="Rotate sticker"
+            aria-label="Rotate component"
             onPointerDown={(e) => onStartDrag(e, "rotate", stamp, box)}
             className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
           />
           <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 h-2 w-[1.5px] bg-pink-vivid" />
           <button
             type="button"
-            aria-label="Resize sticker"
+            aria-label="Resize component"
             onPointerDown={(e) => onStartDrag(e, "scale", stamp, box)}
             className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
           />

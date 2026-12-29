@@ -3,9 +3,11 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type {
   BackdropType,
+  BrushType,
   StickerConfig,
   StickerStamp,
 } from "@/presets/types";
+import { normalizeRawStrokeToStamp } from "@/engine/freehandStroke";
 import {
   WORLD_REF_H,
   WORLD_REF_W,
@@ -38,6 +40,13 @@ interface StudioCanvasProps {
   lightRef: React.MutableRefObject<{ x: number; y: number }>;
   dockOpen?: boolean;
   sidebarOpen?: boolean;
+  inspectorOpen?: boolean;
+  drawTool?: "select" | BrushType;
+  drawColor?: string;
+  drawSize?: number;
+  drawDrips?: boolean;
+  onCommitStroke?: (stamp: StickerStamp) => void;
+  onDeleteBaseTemplate?: () => void;
   selectedLayerId: string | null;
   onSelectLayer: (id: string | null) => void;
   onChangeStamp: (id: string, patch: Partial<StickerStamp>) => void;
@@ -240,6 +249,13 @@ export const StudioCanvas = memo(function StudioCanvas({
   lightRef,
   dockOpen = false,
   sidebarOpen = false,
+  inspectorOpen = false,
+  drawTool = "select",
+  drawColor = "#FD2AB0",
+  drawSize = 14,
+  drawDrips = true,
+  onCommitStroke,
+  onDeleteBaseTemplate,
   selectedLayerId,
   onSelectLayer,
   onChangeStamp,
@@ -313,7 +329,6 @@ export const StudioCanvas = memo(function StudioCanvas({
     inlineEditRef.current = inlineEdit;
   }, [inlineEdit]);
 
-  const isTemplateMode = config.presetId !== "blank";
   const isCard = isCardSubstrate(config.substrate);
   const textScale = Math.max(0.25, Math.min(2.2, config.textScale ?? 1));
   const textOpacity = Math.max(0.1, Math.min(1, config.textOpacity ?? 1));
@@ -1182,9 +1197,124 @@ export const StudioCanvas = memo(function StudioCanvas({
     onDropLibraryItem(payload, nx, ny);
   };
 
+  const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawPtsWorldRef = useRef<[number, number][]>([]);
+  const drawPtsLocalRef = useRef<[number, number][]>([]);
+  const isDrawingRef = useRef(false);
+
+  const handleDrawPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (drawTool === "select" || e.button !== 0) return;
+    e.stopPropagation();
+    const canvas = drawCanvasRef.current;
+    const origin = worldOriginRef.current;
+    if (!canvas || !origin) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+
+    const originRect = origin.getBoundingClientRect();
+    const z = effZoomRef.current || 1;
+    const wx = (e.clientX - originRect.left) / z;
+    const wy = (e.clientY - originRect.top) / z;
+    const lx = (e.clientX - rect.left) * dpr;
+    const ly = (e.clientY - rect.top) * dpr;
+
+    isDrawingRef.current = true;
+    drawPtsWorldRef.current = [[wx, wy]];
+    drawPtsLocalRef.current = [[lx, ly]];
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = drawColor;
+      ctx.beginPath();
+      ctx.arc(lx, ly, Math.max(2, (drawSize * z * dpr) / 2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  const handleDrawPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingRef.current || drawTool === "select") return;
+    const canvas = drawCanvasRef.current;
+    const origin = worldOriginRef.current;
+    if (!canvas || !origin) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const originRect = origin.getBoundingClientRect();
+    const z = effZoomRef.current || 1;
+    const wx = (e.clientX - originRect.left) / z;
+    const wy = (e.clientY - originRect.top) / z;
+    const lx = (e.clientX - rect.left) * dpr;
+    const ly = (e.clientY - rect.top) * dpr;
+
+    const prevLocal = drawPtsLocalRef.current[drawPtsLocalRef.current.length - 1];
+    if (prevLocal && Math.hypot(lx - prevLocal[0], ly - prevLocal[1]) < 3) {
+      return;
+    }
+
+    drawPtsWorldRef.current.push([wx, wy]);
+    drawPtsLocalRef.current.push([lx, ly]);
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const pts = drawPtsLocalRef.current;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = drawColor;
+    ctx.lineWidth = Math.max(2, drawSize * z * dpr);
+    ctx.globalAlpha = drawTool === "spray" ? 0.65 : 0.94;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const finishDrawStroke = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingRef.current) return;
+    isDrawingRef.current = false;
+    if (e) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // already released
+      }
+    }
+    const canvas = drawCanvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext("2d");
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    const pts = drawPtsWorldRef.current;
+    drawPtsWorldRef.current = [];
+    drawPtsLocalRef.current = [];
+
+    if (drawTool !== "select" && pts.length >= 2 && onCommitStroke) {
+      const stamp = normalizeRawStrokeToStamp(pts, WORLD_REF_W, WORLD_REF_H, {
+        brush: drawTool,
+        color: drawColor,
+        strokeSize: drawSize,
+        drips: drawDrips,
+      });
+      if (stamp) {
+        onCommitStroke(stamp);
+      }
+    }
+  };
+
   const stamps = config.stamps ?? [];
   const isEmptyCanvas =
-    !isTemplateMode &&
     config.text.trim().length === 0 &&
     stamps.length === 0 &&
     config.substrate === "diecut";
@@ -1294,12 +1424,32 @@ export const StudioCanvas = memo(function StudioCanvas({
       style={{
         backgroundPosition: `${pan.x}px ${pan.y}px`,
       }}
-      className={`relative flex flex-1 w-full items-center justify-center overflow-hidden select-none pb-20 pt-16 px-6 transition-[padding] duration-200 ${
-        isPanning ? "cursor-grabbing" : "cursor-default"
-      } ${sidebarOpen ? "xl:pl-[316px]" : ""} ${
+      className={`relative flex flex-1 w-full items-center justify-center overflow-hidden select-none pb-8 pt-16 px-6 transition-[padding] duration-200 ${
+        drawTool !== "select"
+          ? "cursor-crosshair"
+          : isPanning
+            ? "cursor-grabbing"
+            : "cursor-default"
+      } ${sidebarOpen ? "xl:pl-[300px]" : ""} ${
+        inspectorOpen ? "xl:pr-[312px]" : ""
+      } ${
         dragOver ? "ring-2 ring-inset ring-pink-vivid/60" : ""
       } ${BACKDROP_CLASS[backdrop]}`}
     >
+      {/* Live Freehand Drawing Overlay when Mop / Chisel / Spray tool is active */}
+      {drawTool !== "select" ? (
+        <canvas
+          ref={drawCanvasRef}
+          onPointerDown={handleDrawPointerDown}
+          onPointerMove={handleDrawPointerMove}
+          onPointerUp={finishDrawStroke}
+          onPointerCancel={finishDrawStroke}
+          onClick={(e) => e.stopPropagation()}
+          style={{ touchAction: "none" }}
+          aria-label={`Freehand ${drawTool} drawing surface`}
+          className="absolute inset-0 z-[28] h-full w-full cursor-crosshair"
+        />
+      ) : null}
       {/* True Infinite Draw.io World Origin */}
       <div
         ref={worldOriginRef}
@@ -1919,14 +2069,14 @@ export const StudioCanvas = memo(function StudioCanvas({
                   textOpacity: 1,
                 })
               )}
-              {!isTemplateMode && isCard && onUnlockDieCut
+              {isCard && onUnlockDieCut
                 ? renderMenuButton(
                     "Cut loose to free die-cut",
                     "card",
                     onUnlockDieCut
                   )
                 : null}
-              {!isTemplateMode && onDeleteMainText ? (
+              {onDeleteMainText ? (
                 <>
                   <div className="my-1 h-[1px] bg-hairline-dark" />
                   {renderMenuButton("Trash text", "bin", onDeleteMainText, {
@@ -1995,6 +2145,14 @@ export const StudioCanvas = memo(function StudioCanvas({
               {renderMenuButton("Flip vertical", "down-arrow", () =>
                 onChangeStamp(contextStamp.id, { flipY: !contextStamp.flipY })
               )}
+              {renderMenuButton(
+                contextStamp.locked ? "Unlock layer" : "Lock layer",
+                "settings",
+                () =>
+                  onChangeStamp(contextStamp.id, {
+                    locked: !contextStamp.locked,
+                  })
+              )}
               {renderMenuButton("Snap to center", "gallery", () =>
                 onChangeStamp(contextStamp.id, { x: 0, y: 0 })
               )}
@@ -2062,11 +2220,19 @@ export const StudioCanvas = memo(function StudioCanvas({
                   bgOpacity: 1,
                 })
               )}
-              {!isTemplateMode && onUnlockDieCut
+              {onUnlockDieCut
                 ? renderMenuButton(
                     "Cut loose to free die-cut",
                     "tools",
                     onUnlockDieCut
+                  )
+                : null}
+              {onDeleteBaseTemplate
+                ? renderMenuButton(
+                    "Trash background card",
+                    "bin",
+                    onDeleteBaseTemplate,
+                    { destructive: true }
                   )
                 : null}
               <div className="my-1 h-[1px] bg-hairline-dark" />
@@ -2084,7 +2250,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                     onOpenComponents
                   )
                 : null}
-              {!isTemplateMode && onResetBlank ? (
+              {onResetBlank ? (
                 <>
                   <div className="my-1 h-[1px] bg-hairline-dark" />
                   {renderMenuButton(
@@ -2132,7 +2298,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                     disabled: !canRedo,
                   })
                 : null}
-              {!isTemplateMode && !isEmptyCanvas && onResetBlank ? (
+              {!isEmptyCanvas && onResetBlank ? (
                 <>
                   <div className="my-1 h-[1px] bg-hairline-dark" />
                   {renderMenuButton("Wipe the board", "bin", onResetBlank, {
@@ -2149,7 +2315,9 @@ export const StudioCanvas = memo(function StudioCanvas({
       <div
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="fixed bottom-4 right-4 z-30 hidden sm:flex items-center gap-0.5 rounded-[10px] spray-dock p-1 font-mono text-[11px]"
+        className={`fixed bottom-4 z-30 hidden sm:flex items-center gap-0.5 rounded-[10px] spray-dock p-1 font-mono text-[11px] transition-[right] duration-200 ${
+          inspectorOpen ? "right-4 xl:right-[316px]" : "right-4"
+        }`}
       >
         <button
           type="button"

@@ -2128,12 +2128,20 @@ export function renderInfiniteWorldPass(
     }
 
     for (const stamp of stamps) {
-      if (stamp.id === excludeLayerId) continue;
+      if (stamp.id === excludeLayerId || stamp.hidden) continue;
       const cx = stamp.x * WORLD_REF_W;
       const cy = stamp.y * WORLD_REF_H;
       const size = Math.max(36, stamp.scale * WORLD_REF_H);
-      const hw = stamp.kind === "text" ? size * 2.1 : size * 0.85;
-      const hh = size * 0.85;
+      const hw =
+        stamp.kind === "text"
+          ? size * 2.1
+          : stamp.kind === "shape"
+            ? size * Math.max(0.85, (stamp.shapeAspectX ?? 1.5) * 0.72)
+            : size * 0.85;
+      const hh =
+        stamp.kind === "shape"
+          ? size * Math.max(0.85, (stamp.shapeAspectY ?? 1) * 0.72)
+          : size * 0.85;
       const r = Math.hypot(hw, hh);
       minX = Math.min(minX, cx - r);
       maxX = Math.max(maxX, cx + r);
