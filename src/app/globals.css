@@ -341,7 +341,7 @@ body {
   accent-color: #fd2ab0;
 }
 
-/* Frosted Jet-Black Spray Dock for Studio & Tool Controls */
+/* Frosted Jet-Black Spray Dock for Floating Studio Toolbars */
 .spray-dock {
   color-scheme: dark;
   --wall: #f5f5f5;
@@ -353,10 +353,30 @@ body {
   --pink: #e32299;
   --pink-vivid: #fd2ab0;
   background-color: var(--dock);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--hairline-dark);
   box-shadow: 0 20px 50px rgba(3, 2, 2, 0.42);
+  color: #f5f5f5;
+  accent-color: #fd2ab0;
+}
+
+/* Lighter-compositing Solid-Frosted Drawer for Full-Height Studio Side Panels */
+.spray-drawer {
+  color-scheme: dark;
+  --wall: #f5f5f5;
+  --spray: #090809;
+  --spray-stage: #111014;
+  --spray-hover: #201e26;
+  --ash-dark: #9c9aa5;
+  --hairline-dark: rgba(245, 245, 245, 0.14);
+  --pink: #e32299;
+  --pink-vivid: #fd2ab0;
+  background-color: rgba(16, 15, 20, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--hairline-dark);
+  box-shadow: 0 18px 44px rgba(3, 2, 2, 0.45);
   color: #f5f5f5;
   accent-color: #fd2ab0;
 }

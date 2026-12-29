@@ -64,7 +64,7 @@ const ComponentLibraryPanel = dynamic(
     loading: () => (
       <aside
         aria-label="Loading components"
-        className="fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-4 z-30 flex w-[274px] sm:w-[282px] flex-col gap-3 rounded-[14px] spray-dock p-3.5"
+        className="fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-4 z-30 flex w-[274px] sm:w-[282px] flex-col gap-3 rounded-[14px] spray-drawer p-3.5"
       >
         <div className="h-5 w-28 rounded bg-white/10 animate-pulse" />
         <div className="h-8 w-full rounded-[7px] bg-white/[0.06] animate-pulse" />
@@ -88,7 +88,7 @@ const InspectorPanel = dynamic(
     loading: () => (
       <aside
         aria-label="Loading inspector"
-        className="fixed top-[120px] xl:top-[72px] right-3 sm:right-4 bottom-4 z-30 flex w-[282px] sm:w-[294px] flex-col gap-3 rounded-[14px] spray-dock p-3.5"
+        className="fixed top-[120px] xl:top-[72px] right-3 sm:right-4 bottom-4 z-30 flex w-[282px] sm:w-[294px] flex-col gap-3 rounded-[14px] spray-drawer p-3.5"
       >
         <div className="h-5 w-28 rounded bg-white/10 animate-pulse" />
         <div className="h-24 w-full rounded-[8px] bg-white/[0.05] animate-pulse" />
@@ -469,7 +469,7 @@ export function StudioClient({ preset }: StudioClientProps) {
 
         const nextPos = new Map<string, { x: number; y: number }>();
         if (action === "distributeH" && targets.length >= 3) {
-          const sorted = [...targets].sort((a, b) => a.x - b.x);
+          const sorted = targets.toSorted((a, b) => a.x - b.x);
           const span = sorted[sorted.length - 1].x - sorted[0].x;
           sorted.forEach((s, i) =>
             nextPos.set(s.id, {
@@ -478,7 +478,7 @@ export function StudioClient({ preset }: StudioClientProps) {
             })
           );
         } else if (action === "distributeV" && targets.length >= 3) {
-          const sorted = [...targets].sort((a, b) => a.y - b.y);
+          const sorted = targets.toSorted((a, b) => a.y - b.y);
           const span = sorted[sorted.length - 1].y - sorted[0].y;
           sorted.forEach((s, i) =>
             nextPos.set(s.id, {

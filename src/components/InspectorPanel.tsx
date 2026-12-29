@@ -258,7 +258,7 @@ function SliderField({
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
-    <div className="pt-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ash-dark/80">
+    <div className="pt-0.5 text-[11px] font-semibold tracking-[0.01em] text-wall/80">
       {children}
     </div>
   );
@@ -525,7 +525,7 @@ export const InspectorPanel = memo(function InspectorPanel({
   return (
     <aside
       aria-label="Format inspector"
-      className="anim-fade fixed top-[120px] xl:top-[72px] right-3 sm:right-4 bottom-4 z-30 flex w-[282px] sm:w-[294px] flex-col overflow-hidden rounded-[14px] spray-dock"
+      className="anim-fade fixed top-[120px] xl:top-[72px] right-3 sm:right-4 bottom-4 z-30 flex w-[282px] sm:w-[294px] flex-col overflow-hidden rounded-[14px] spray-drawer"
     >
       {/* Inspector Header */}
       <div className="flex items-center justify-between gap-2 border-b border-hairline-dark px-3.5 py-2.5">

@@ -362,7 +362,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   return (
     <aside
       aria-label="Component stencil drawer"
-      className="anim-fade fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-4 z-30 flex w-[274px] sm:w-[282px] flex-col overflow-hidden rounded-[14px] spray-dock"
+      className="anim-fade fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-4 z-30 flex w-[274px] sm:w-[282px] flex-col overflow-hidden rounded-[14px] spray-drawer"
     >
       {/* Header + Quick Add Text + Search */}
       <div className="border-b border-hairline-dark px-3 pt-3 pb-2.5 space-y-2">
