@@ -1356,7 +1356,10 @@ export function StudioClient({ preset }: StudioClientProps) {
   };
 
   return (
-    <div className="slap-dark-surface relative flex h-[calc(100dvh-56px)] w-full flex-col overflow-hidden bg-spray-stage text-wall">
+    <div
+      style={{ touchAction: "manipulation" }}
+      className="slap-dark-surface relative flex h-[calc(100dvh-56px)] w-full flex-col overflow-hidden bg-spray-stage text-wall"
+    >
       {/* FULL-BLEED DRAW.IO FREEFORM CANVAS */}
       <StudioCanvas
         config={config}
