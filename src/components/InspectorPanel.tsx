@@ -525,8 +525,12 @@ export const InspectorPanel = memo(function InspectorPanel({
   return (
     <aside
       aria-label="Format inspector"
-      className="anim-fade fixed top-[120px] xl:top-[72px] right-3 sm:right-4 bottom-4 z-30 flex w-[282px] sm:w-[294px] flex-col overflow-hidden rounded-[14px] spray-drawer"
+      className="anim-pop-up sm:anim-fade fixed inset-x-2 bottom-2 top-auto h-[48dvh] max-h-[420px] z-40 flex flex-col overflow-hidden rounded-[16px] spray-drawer sm:inset-x-auto sm:right-4 sm:top-[120px] xl:top-[72px] sm:bottom-4 sm:h-auto sm:max-h-none sm:w-[294px] sm:z-30 sm:rounded-[14px]"
     >
+      {/* Mobile sheet grab handle */}
+      <div className="sm:hidden flex justify-center pt-2 pb-0.5">
+        <span className="h-1 w-9 rounded-full bg-white/20" />
+      </div>
       {/* Inspector Header */}
       <div className="flex items-center justify-between gap-2 border-b border-hairline-dark px-3.5 py-2.5">
         <div className="flex items-center gap-2 min-w-0">
