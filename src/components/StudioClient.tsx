@@ -48,6 +48,7 @@ import {
   StudioCanvas,
 } from "./StudioCanvas";
 import type { UploadedComponentItem } from "./ComponentLibraryPanel";
+import type { AlignAction } from "./InspectorPanel";
 import { CustomColorPicker } from "./CustomColorPicker";
 import { GuidanceIcon } from "./GuidanceIcon";
 import {
@@ -125,7 +126,15 @@ export function StudioClient({ preset }: StudioClientProps) {
   const removeFromTray = useSlapStore((s) => s.removeFromTray);
   const pendingUpload = useSlapStore((s) => s.pendingUpload);
   const setPendingUpload = useSlapStore((s) => s.setPendingUpload);
+  const drafts = useSlapStore((s) => s.drafts);
+  const saveDraft = useSlapStore((s) => s.saveDraft);
+  const clearDraft = useSlapStore((s) => s.clearDraft);
+  const storeHydrated = useSlapStore((s) => s.hydrated);
   const pushToast = useSlapStore((s) => s.pushToast);
+  const hadRemixOrUploadRef = useRef(
+    Boolean(searchParams.get("r") || pendingUpload)
+  );
+  const draftRestoredRef = useRef(false);
 
   const [config, setConfig] = useState<StickerConfig>(() => {
     const remix = decodeConfigFromParam(searchParams.get("r"));
@@ -164,14 +173,26 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(() => {
+  const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>(() => {
     const initial = config.stamps?.[config.stamps.length - 1];
-    if (initial) return initial.id;
-    return config.text.trim().length > 0 ? MAIN_TEXT_LAYER_ID : null;
+    if (initial) return [initial.id];
+    return config.text.trim().length > 0 ? [MAIN_TEXT_LAYER_ID] : [];
   });
+  const selectedLayerId =
+    selectedLayerIds.length === 1 ? selectedLayerIds[0] : null;
+  const setSelectedLayerId = useCallback(
+    (next: string | null | ((cur: string | null) => string | null)) => {
+      setSelectedLayerIds((prev) => {
+        const cur = prev.length === 1 ? prev[0] : null;
+        const resolved = typeof next === "function" ? next(cur) : next;
+        return resolved ? [resolved] : [];
+      });
+    },
+    []
+  );
 
-  // Freehand draw tool state
-  const [drawTool, setDrawTool] = useState<"select" | BrushType>("select");
+  // Freehand draw & pan tool state
+  const [drawTool, setDrawTool] = useState<"select" | "pan" | BrushType>("select");
   const [drawColor, setDrawColor] = useState("#FD2AB0");
   const [drawSize, setDrawSize] = useState(14);
   const [drawDrips, setDrawDrips] = useState(true);
@@ -195,6 +216,40 @@ export function StudioClient({ preset }: StudioClientProps) {
     void preloadUploadedStampImage(pendingUpload.src).catch(() => null);
     setPendingUpload(null);
   }, [pendingUpload, setPendingUpload, addStoredUpload]);
+
+  // Restore auto-saved IndexedDB draft once store hydrates (unless remix URL or fresh upload)
+  useEffect(() => {
+    if (!storeHydrated || draftRestoredRef.current) return;
+    draftRestoredRef.current = true;
+    if (hadRemixOrUploadRef.current) return;
+    const saved = drafts[preset.slug];
+    if (!saved) return;
+    const hasContent =
+      saved.text.trim().length > 0 ||
+      (saved.stamps?.length ?? 0) > 0 ||
+      saved.substrate !== "diecut";
+    if (!hasContent && preset.id === "blank") return;
+    const raf = window.requestAnimationFrame(() => setConfig(saved));
+    return () => window.cancelAnimationFrame(raf);
+  }, [storeHydrated, drafts, preset.slug, preset.id]);
+
+  // Debounced auto-save active workspace to IndexedDB so refresh never loses edits
+  useEffect(() => {
+    if (!storeHydrated || !draftRestoredRef.current) return;
+    const timer = window.setTimeout(() => {
+      const isEmptyBlank =
+        preset.id === "blank" &&
+        config.text.trim().length === 0 &&
+        (config.stamps?.length ?? 0) === 0 &&
+        config.substrate === "diecut";
+      if (isEmptyBlank) {
+        clearDraft(preset.slug);
+      } else {
+        saveDraft(preset.slug, config);
+      }
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, [storeHydrated, config, preset.slug, preset.id, saveDraft, clearDraft]);
 
   // Auto-collapse side drawers on smaller viewports after mount
   useEffect(() => {
@@ -251,12 +306,191 @@ export function StudioClient({ preset }: StudioClientProps) {
     });
   }, []);
 
-  const selectAndInspect = useCallback((id: string | null) => {
-    setSelectedLayerId(id);
-    if (id && typeof window !== "undefined" && window.innerWidth >= 1280) {
+  const selectAndInspect = useCallback(
+    (id: string | null, additive = false) => {
+      if (!id) {
+        setSelectedLayerIds([]);
+        return;
+      }
+      if (additive && id !== MAIN_TEXT_LAYER_ID && id !== BASE_TEMPLATE_LAYER_ID) {
+        setSelectedLayerIds((prev) => {
+          const clean = prev.filter(
+            (x) => x !== MAIN_TEXT_LAYER_ID && x !== BASE_TEMPLATE_LAYER_ID
+          );
+          return clean.includes(id)
+            ? clean.filter((x) => x !== id)
+            : [...clean, id];
+        });
+      } else {
+        setSelectedLayerIds([id]);
+      }
+      if (typeof window !== "undefined" && window.innerWidth >= 1280) {
+        setInspectorOpen(true);
+      }
+    },
+    []
+  );
+
+  const handleSelectLayers = useCallback((ids: string[]) => {
+    setSelectedLayerIds(ids);
+    if (ids.length > 0 && typeof window !== "undefined" && window.innerWidth >= 1280) {
       setInspectorOpen(true);
     }
   }, []);
+
+  const handleMoveMultipleStamps = useCallback(
+    (updates: Record<string, { x: number; y: number }>) => {
+      setConfig((prev) => {
+        setPast((p) => [...p.slice(-24), prev]);
+        setFuture([]);
+        return {
+          ...prev,
+          stamps: (prev.stamps ?? []).map((s) =>
+            updates[s.id] ? { ...s, x: updates[s.id].x, y: updates[s.id].y } : s
+          ),
+        };
+      });
+    },
+    []
+  );
+
+  const handleReorderStamp = useCallback((fromId: string, toId: string) => {
+    setConfig((prev) => {
+      const list = [...(prev.stamps ?? [])];
+      const fromIdx = list.findIndex((s) => s.id === fromId);
+      const toIdx = list.findIndex((s) => s.id === toId);
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return prev;
+      setPast((p) => [...p.slice(-24), prev]);
+      setFuture([]);
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      return { ...prev, stamps: list };
+    });
+  }, []);
+
+  const handleAlignSelected = useCallback(
+    (action: AlignAction) => {
+      if (selectedLayerIds.length < 2) return;
+      setConfig((prev) => {
+        const list = prev.stamps ?? [];
+        const targets = list.filter(
+          (s) => selectedLayerIds.includes(s.id) && !s.locked
+        );
+        if (targets.length < 2) return prev;
+        setPast((p) => [...p.slice(-24), prev]);
+        setFuture([]);
+
+        const minX = Math.min(...targets.map((s) => s.x));
+        const maxX = Math.max(...targets.map((s) => s.x));
+        const avgX = (minX + maxX) / 2;
+        const minY = Math.min(...targets.map((s) => s.y));
+        const maxY = Math.max(...targets.map((s) => s.y));
+        const avgY = (minY + maxY) / 2;
+
+        const nextPos = new Map<string, { x: number; y: number }>();
+        if (action === "distributeH" && targets.length >= 3) {
+          const sorted = [...targets].sort((a, b) => a.x - b.x);
+          const span = sorted[sorted.length - 1].x - sorted[0].x;
+          sorted.forEach((s, i) =>
+            nextPos.set(s.id, {
+              x: sorted[0].x + (span * i) / (sorted.length - 1),
+              y: s.y,
+            })
+          );
+        } else if (action === "distributeV" && targets.length >= 3) {
+          const sorted = [...targets].sort((a, b) => a.y - b.y);
+          const span = sorted[sorted.length - 1].y - sorted[0].y;
+          sorted.forEach((s, i) =>
+            nextPos.set(s.id, {
+              x: s.x,
+              y: sorted[0].y + (span * i) / (sorted.length - 1),
+            })
+          );
+        } else {
+          for (const s of targets) {
+            let x = s.x;
+            let y = s.y;
+            if (action === "left") x = minX;
+            else if (action === "centerH") x = avgX;
+            else if (action === "right") x = maxX;
+            else if (action === "top") y = minY;
+            else if (action === "centerV") y = avgY;
+            else if (action === "bottom") y = maxY;
+            nextPos.set(s.id, { x, y });
+          }
+        }
+
+        return {
+          ...prev,
+          stamps: list.map((s) => {
+            const p = nextPos.get(s.id);
+            return p ? { ...s, x: p.x, y: p.y } : s;
+          }),
+        };
+      });
+    },
+    [selectedLayerIds]
+  );
+
+  const handleBatchLayer = useCallback(
+    (layer: "back" | "front") => {
+      if (selectedLayerIds.length < 2) return;
+      setConfig((prev) => {
+        setPast((p) => [...p.slice(-24), prev]);
+        setFuture([]);
+        return {
+          ...prev,
+          stamps: (prev.stamps ?? []).map((s) =>
+            selectedLayerIds.includes(s.id) ? { ...s, layer } : s
+          ),
+        };
+      });
+    },
+    [selectedLayerIds]
+  );
+
+  const handleDuplicateSelected = useCallback(() => {
+    if (selectedLayerIds.length < 2) return;
+    const newIds: string[] = [];
+    setConfig((prev) => {
+      const existing = prev.stamps ?? [];
+      const sources = existing.filter((s) => selectedLayerIds.includes(s.id));
+      if (sources.length === 0) return prev;
+      setPast((p) => [...p.slice(-24), prev]);
+      setFuture([]);
+      const copies = sources.map((src, idx) => {
+        const id = `dup-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 5)}`;
+        newIds.push(id);
+        return {
+          ...src,
+          id,
+          locked: false,
+          x: Math.min(0.45, src.x + 0.05),
+          y: Math.min(0.45, src.y + 0.05),
+        };
+      });
+      return { ...prev, stamps: [...existing, ...copies] };
+    });
+    if (newIds.length > 0) setSelectedLayerIds(newIds);
+    pushToast(`Duplicated ${selectedLayerIds.length} layers`);
+  }, [selectedLayerIds, pushToast]);
+
+  const handleDeleteSelected = useCallback(() => {
+    if (selectedLayerIds.length === 0) return;
+    const toRemove = new Set(selectedLayerIds);
+    setConfig((prev) => {
+      setPast((p) => [...p.slice(-24), prev]);
+      setFuture([]);
+      return {
+        ...prev,
+        stamps: (prev.stamps ?? []).filter(
+          (s) => !toRemove.has(s.id) || s.locked
+        ),
+      };
+    });
+    setSelectedLayerIds([]);
+    pushToast(`Trashed ${selectedLayerIds.length} layers`);
+  }, [selectedLayerIds, pushToast]);
 
   const addShape = useCallback(
     (def: RawShapeDef, pos?: { x: number; y: number }) => {
@@ -421,7 +655,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       });
       setSelectedLayerId(strokeStamp.id);
     },
-    []
+    [setSelectedLayerId]
   );
 
   const handleUpdateStamp = useCallback(
@@ -533,7 +767,7 @@ export function StudioClient({ preset }: StudioClientProps) {
     });
     setSelectedLayerId((cur) => (cur === MAIN_TEXT_LAYER_ID ? null : cur));
     pushToast("Trashed main text");
-  }, [pushToast]);
+  }, [pushToast, setSelectedLayerId]);
 
   // Everything is unlocked: delete Base Background card on ANY preset
   const handleDeleteBaseTemplate = useCallback(() => {
@@ -552,7 +786,7 @@ export function StudioClient({ preset }: StudioClientProps) {
     });
     setSelectedLayerId((cur) => (cur === BASE_TEMPLATE_LAYER_ID ? null : cur));
     pushToast("Trashed base background");
-  }, [pushToast]);
+  }, [pushToast, setSelectedLayerId]);
 
   const handleDuplicateMainText = useCallback(() => {
     const newId = `tx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
@@ -637,7 +871,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       };
     });
     setSelectedLayerId((cur) => (cur === id ? null : cur));
-  }, []);
+  }, [setSelectedLayerId]);
 
   // Full Draw.io keyboard shortcuts
   useEffect(() => {
@@ -661,14 +895,18 @@ export function StudioClient({ preset }: StudioClientProps) {
       }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
-        selectedLayerId
+        selectedLayerIds.length > 0
       ) {
         e.preventDefault();
+        if (selectedLayerIds.length > 1) {
+          handleDeleteSelected();
+          return;
+        }
         if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
           handleDeleteMainText();
         } else if (selectedLayerId === BASE_TEMPLATE_LAYER_ID) {
           handleDeleteBaseTemplate();
-        } else {
+        } else if (selectedLayerId) {
           const st = (config.stamps ?? []).find((s) => s.id === selectedLayerId);
           if (st?.locked) {
             pushToast("Layer is locked", "Unlock it on the right to trash it.");
@@ -679,7 +917,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         return;
       }
       if (
-        selectedLayerId &&
+        selectedLayerIds.length > 0 &&
         (e.key === "ArrowLeft" ||
           e.key === "ArrowRight" ||
           e.key === "ArrowUp" ||
@@ -704,10 +942,11 @@ export function StudioClient({ preset }: StudioClientProps) {
             bgY: (prev.bgY ?? 0) + dy,
           }));
         } else {
+          const idSet = new Set(selectedLayerIds);
           setConfig((prev) => ({
             ...prev,
             stamps: (prev.stamps ?? []).map((s) =>
-              s.id === selectedLayerId && !s.locked
+              idSet.has(s.id) && !s.locked
                 ? { ...s, x: s.x + dx, y: s.y + dy }
                 : s
             ),
@@ -746,11 +985,13 @@ export function StudioClient({ preset }: StudioClientProps) {
         selectAndInspect(newId);
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selectedLayerId) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && selectedLayerIds.length > 0) {
         e.preventDefault();
-        if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
+        if (selectedLayerIds.length > 1) {
+          handleDuplicateSelected();
+        } else if (selectedLayerId === MAIN_TEXT_LAYER_ID) {
           handleDuplicateMainText();
-        } else if (selectedLayerId !== BASE_TEMPLATE_LAYER_ID) {
+        } else if (selectedLayerId && selectedLayerId !== BASE_TEMPLATE_LAYER_ID) {
           handleDuplicateStamp(selectedLayerId);
         }
         return;
@@ -773,13 +1014,17 @@ export function StudioClient({ preset }: StudioClientProps) {
     drawTool,
     config.stamps,
     selectedLayerId,
+    selectedLayerIds,
     handleDeleteMainText,
     handleDeleteBaseTemplate,
     handleDeleteStamp,
+    handleDeleteSelected,
     handleDuplicateMainText,
     handleDuplicateStamp,
+    handleDuplicateSelected,
     selectAndInspect,
     pushToast,
+    setSelectedLayerId,
   ]);
 
   const handleUploadComponentFiles = useCallback(
@@ -813,6 +1058,7 @@ export function StudioClient({ preset }: StudioClientProps) {
 
   const handleResetBlank = useCallback(() => {
     setDrawTool("select");
+    clearDraft(preset.slug);
     updateConfig({
       presetId: BLANK_CANVAS_PRESET.id,
       text: "",
@@ -826,9 +1072,9 @@ export function StudioClient({ preset }: StudioClientProps) {
       ...BLANK_CANVAS_PRESET.config,
       stamps: [],
     });
-    setSelectedLayerId(null);
+    setSelectedLayerIds([]);
     pushToast("Blank wall. All yours.");
-  }, [updateConfig, pushToast]);
+  }, [clearDraft, preset.slug, updateConfig, pushToast]);
 
   const handleDropLibraryItem = useCallback(
     (payload: string, normX: number, normY: number) => {
@@ -1007,7 +1253,10 @@ export function StudioClient({ preset }: StudioClientProps) {
         drawDrips={drawDrips}
         onCommitStroke={handleCommitStroke}
         selectedLayerId={selectedLayerId}
+        selectedLayerIds={selectedLayerIds}
         onSelectLayer={selectAndInspect}
+        onSelectLayers={handleSelectLayers}
+        onMoveMultipleStamps={handleMoveMultipleStamps}
         onChangeStamp={handleUpdateStamp}
         onChangeMainText={handleChangeMainText}
         onChangeMainTextTransform={handleUpdateMainTextTransform}
@@ -1040,6 +1289,7 @@ export function StudioClient({ preset }: StudioClientProps) {
           onClose={() => setSidebarOpen(false)}
           config={config}
           selectedLayerId={selectedLayerId}
+          selectedLayerIds={selectedLayerIds}
           onSelectLayer={selectAndInspect}
           onAddShape={addShape}
           onAddTextStarter={addTextStarter}
@@ -1048,6 +1298,7 @@ export function StudioClient({ preset }: StudioClientProps) {
           onAddUploadedStamp={addUploadedStamp}
           onUpdateStamp={handleUpdateStamp}
           onMoveStampOrder={handleMoveStampOrder}
+          onReorderStamp={handleReorderStamp}
           onDuplicateStamp={handleDuplicateStamp}
           onDeleteStamp={handleDeleteStamp}
           onDeleteMainText={handleDeleteMainText}
@@ -1069,7 +1320,12 @@ export function StudioClient({ preset }: StudioClientProps) {
           backdrop={backdrop}
           onChangeBackdrop={setBackdrop}
           selectedLayerId={selectedLayerId}
+          selectedLayerIds={selectedLayerIds}
           onSelectLayer={setSelectedLayerId}
+          onAlignSelected={handleAlignSelected}
+          onBatchLayer={handleBatchLayer}
+          onDuplicateSelected={handleDuplicateSelected}
+          onDeleteSelected={handleDeleteSelected}
           onUpdateConfig={updateConfig}
           onUpdateStamp={handleUpdateStamp}
           onDuplicateStamp={handleDuplicateStamp}
@@ -1186,9 +1442,9 @@ export function StudioClient({ preset }: StudioClientProps) {
         ) : null}
       </div>
 
-      {/* FLOATING BOTTOM-CENTER: COMPACT DRAW / SELECT TOOL PILL */}
+      {/* FLOATING BOTTOM-CENTER: COMPACT DRAW / SELECT / PAN TOOL PILL */}
       <div className="fixed inset-x-0 bottom-4 z-30 flex flex-col items-center gap-2 px-4 pointer-events-none">
-        {drawTool !== "select" ? (
+        {drawTool !== "select" && drawTool !== "pan" ? (
           <div className="anim-pop-up pointer-events-auto spray-dock flex flex-wrap items-center justify-center gap-2 rounded-[12px] px-3 py-2">
             <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-pink-vivid">
               {drawTool}
@@ -1258,6 +1514,7 @@ export function StudioClient({ preset }: StudioClientProps) {
           {(
             [
               { id: "select", label: "Select", icon: "gallery" },
+              { id: "pan", label: "Pan", icon: "eye" },
               { id: "mop", label: "Mop", icon: "pen" },
               { id: "chisel", label: "Chisel", icon: "tools" },
               { id: "spray", label: "Spray", icon: "high-voltage" },
