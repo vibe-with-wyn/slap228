@@ -147,6 +147,11 @@ const BACKDROP_CLASS: Record<BackdropType, string> = {
 
 const SNAP_THRESHOLD = 0.015;
 
+function getIdealViewportZoom(viewportW: number): number {
+  if (viewportW >= 768) return 1;
+  return Math.max(0.4, Math.min(0.88, +((viewportW - 40) / 740).toFixed(2)));
+}
+
 type DragMode =
   | "move"
   | "scale"
@@ -352,9 +357,54 @@ export const StudioCanvas = memo(function StudioCanvas({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [mobileSheetLiftY, setMobileSheetLiftY] = useState(0);
   const [stageReady, setStageReady] = useState(false);
   const stageReadyRef = useRef(false);
   const [loadingHint, setLoadingHint] = useState<string | null>(null);
+  const panRef = useRef(pan);
+  const zoomRef = useRef(zoom);
+  const activeTouchesRef = useRef<Map<number, { x: number; y: number }>>(
+    new Map()
+  );
+  const pinchRef = useRef<{
+    startDist: number;
+    startZoom: number;
+    startPanX: number;
+    startPanY: number;
+    startMidX: number;
+    startMidY: number;
+    originStartX: number;
+    originStartY: number;
+    liveZoom: number;
+    livePanX: number;
+    livePanY: number;
+  } | null>(null);
+
+  useEffect(() => {
+    panRef.current = pan;
+    zoomRef.current = zoom;
+  }, [pan, zoom]);
+
+  // Auto-fit initial zoom on narrow phones so stickers never clip off-screen
+  useEffect(() => {
+    const syncViewport = (applyZoom: boolean) => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      setIsMobileViewport(w < 640);
+      setMobileSheetLiftY(w < 640 ? -Math.round(h * 0.21) : 0);
+      if (applyZoom && w < 768) {
+        setZoom(getIdealViewportZoom(w));
+      }
+    };
+    const raf = window.requestAnimationFrame(() => syncViewport(true));
+    const onResize = () => syncViewport(false);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
 
   const [baseMeta, setBaseMeta] = useState<BaseTemplateLayoutMeta | null>(null);
   const [mainMeta, setMainMeta] = useState<MainTextLayoutMeta | null>(null);
@@ -402,14 +452,21 @@ export const StudioCanvas = memo(function StudioCanvas({
   );
 
   const dockScale = dockOpen ? 0.76 : 1;
-  const dockOffsetY = dockOpen ? -105 : 0;
+  const dockScaleRef = useRef(dockScale);
+  const mobileSheetOpen = isMobileViewport && (sidebarOpen || inspectorOpen);
+  const dockOffsetY = dockOpen
+    ? -105
+    : mobileSheetOpen
+      ? mobileSheetLiftY
+      : 0;
   const dockOffsetYRef = useRef(dockOffsetY);
   const effZoom = zoom * dockScale;
   const effZoomRef = useRef(effZoom);
   useEffect(() => {
+    dockScaleRef.current = dockScale;
     dockOffsetYRef.current = dockOffsetY;
     effZoomRef.current = effZoom;
-  }, [dockOffsetY, effZoom]);
+  }, [dockScale, dockOffsetY, effZoom]);
 
   const registerLayerElement = useCallback(
     (id: string, el: HTMLDivElement | null) => {
@@ -1053,6 +1110,51 @@ export const StudioCanvas = memo(function StudioCanvas({
   // =========================================================================
   useEffect(() => {
     const onWindowPointerMove = (e: PointerEvent) => {
+      // Multi-touch two-finger pinch-to-zoom & simultaneous pan (0 React renders/frame)
+      if (e.pointerType === "touch" && activeTouchesRef.current.has(e.pointerId)) {
+        activeTouchesRef.current.set(e.pointerId, {
+          x: e.clientX,
+          y: e.clientY,
+        });
+        const pinch = pinchRef.current;
+        if (pinch && activeTouchesRef.current.size >= 2) {
+          e.preventDefault();
+          const pts = Array.from(activeTouchesRef.current.values());
+          const dist = Math.max(
+            12,
+            Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+          );
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+          const ratio = dist / Math.max(12, pinch.startDist);
+          const nextZoom = Math.max(
+            0.25,
+            Math.min(3.0, +(pinch.startZoom * ratio).toFixed(3))
+          );
+          const appliedFactor = nextZoom / Math.max(0.05, pinch.startZoom);
+          const dxFromOrigin = pinch.startMidX - pinch.originStartX;
+          const dyFromOrigin = pinch.startMidY - pinch.originStartY;
+          const nextPanX =
+            pinch.startPanX +
+            (midX - pinch.startMidX) -
+            dxFromOrigin * (appliedFactor - 1);
+          const nextPanY =
+            pinch.startPanY +
+            (midY - pinch.startMidY) -
+            dyFromOrigin * (appliedFactor - 1);
+          pinch.liveZoom = nextZoom;
+          pinch.livePanX = nextPanX;
+          pinch.livePanY = nextPanY;
+          if (worldOriginRef.current) {
+            worldOriginRef.current.style.transform = `translate3d(${nextPanX}px, ${nextPanY + dockOffsetYRef.current}px, 0) scale(${nextZoom * dockScaleRef.current})`;
+          }
+          if (stageRef.current) {
+            stageRef.current.style.backgroundPosition = `${nextPanX}px ${nextPanY}px`;
+          }
+          return;
+        }
+      }
+
       const drag = dragRef.current;
       if (!drag) return;
       e.preventDefault();
@@ -1269,6 +1371,19 @@ export const StudioCanvas = memo(function StudioCanvas({
     };
 
     const onWindowPointerUp = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        activeTouchesRef.current.delete(e.pointerId);
+        const pinch = pinchRef.current;
+        if (pinch && activeTouchesRef.current.size < 2) {
+          pinchRef.current = null;
+          setIsPanning(false);
+          setZoom(pinch.liveZoom);
+          setPan({ x: pinch.livePanX, y: pinch.livePanY });
+          suppressNextStageClickRef.current = true;
+          return;
+        }
+      }
+
       const drag = dragRef.current;
       dragRef.current = null;
       setIsPanning(false);
@@ -1439,11 +1554,49 @@ export const StudioCanvas = memo(function StudioCanvas({
   }, []);
 
   const startStagePan = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "touch") {
+      activeTouchesRef.current.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+      });
+      if (activeTouchesRef.current.size === 2) {
+        dragRef.current = null;
+        if (marqueeRef.current) marqueeRef.current.style.display = "none";
+        const pts = Array.from(activeTouchesRef.current.values());
+        const startDist = Math.max(
+          12,
+          Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+        );
+        const startMidX = (pts[0].x + pts[1].x) / 2;
+        const startMidY = (pts[0].y + pts[1].y) / 2;
+        const originRect = worldOriginRef.current?.getBoundingClientRect();
+        setIsPanning(true);
+        pinchRef.current = {
+          startDist,
+          startZoom: zoomRef.current,
+          startPanX: panRef.current.x,
+          startPanY: panRef.current.y,
+          startMidX,
+          startMidY,
+          originStartX: originRect ? originRect.left : startMidX,
+          originStartY: originRect ? originRect.top : startMidY,
+          liveZoom: zoomRef.current,
+          livePanX: panRef.current.x,
+          livePanY: panRef.current.y,
+        };
+        return;
+      }
+    }
+
     if (e.button !== 0 && e.button !== 1) return;
     setContextMenu(null);
     if (inlineEdit) commitInlineEdit();
+    // On phones in Select mode, dragging empty stage pans naturally instead of marquee-blocking
     const shouldPan =
-      e.button === 1 || drawTool === "pan" || spacePanRef.current;
+      e.button === 1 ||
+      drawTool === "pan" ||
+      spacePanRef.current ||
+      (e.pointerType === "touch" && window.innerWidth < 640);
 
     if (shouldPan) {
       setIsPanning(true);
@@ -1649,17 +1802,18 @@ export const StudioCanvas = memo(function StudioCanvas({
       includeBox(st.x * WORLD_REF_W, st.y * WORLD_REF_H, bw, bh);
     }
     if (!Number.isFinite(minX)) {
-      setZoom(1);
+      setZoom(getIdealViewportZoom(window.innerWidth));
       setPan({ x: 0, y: 0 });
       return;
     }
     const contentW = Math.max(120, maxX - minX);
     const contentH = Math.max(120, maxY - minY);
     const rect = stageEl.getBoundingClientRect();
-    const padL = sidebarOpen && window.innerWidth >= 1280 ? 310 : 32;
-    const padR = inspectorOpen && window.innerWidth >= 1280 ? 320 : 32;
-    const availW = Math.max(240, rect.width - padL - padR - 48);
-    const availH = Math.max(220, rect.height - 150);
+    const isNarrow = window.innerWidth < 640;
+    const padL = sidebarOpen && window.innerWidth >= 1280 ? 310 : isNarrow ? 12 : 32;
+    const padR = inspectorOpen && window.innerWidth >= 1280 ? 320 : isNarrow ? 12 : 32;
+    const availW = Math.max(220, rect.width - padL - padR - (isNarrow ? 24 : 48));
+    const availH = Math.max(200, rect.height - (isNarrow ? 170 : 150));
     const fitScale = Math.min(availW / contentW, availH / contentH);
     const targetZoom = Math.max(
       0.3,
@@ -1963,6 +2117,7 @@ export const StudioCanvas = memo(function StudioCanvas({
       onDrop={handleDrop}
       style={{
         backgroundPosition: `${pan.x}px ${pan.y}px`,
+        touchAction: "none",
       }}
       className={`relative flex flex-1 w-full items-center justify-center overflow-hidden select-none pt-[72px] pb-[72px] px-4 sm:px-6 ${
         drawTool !== "select" && drawTool !== "pan"
@@ -2192,9 +2347,9 @@ export const StudioCanvas = memo(function StudioCanvas({
                     baseWorldBox
                   )
                 }
-                className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
+                className="absolute -top-7 sm:-top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair after:content-[''] after:absolute after:-inset-2.5 sm:after:-inset-1"
               />
-              <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 h-2 w-[1.5px] bg-pink-vivid" />
+              <span className="pointer-events-none absolute -top-3 sm:-top-2 left-1/2 -translate-x-1/2 h-3 sm:h-2 w-[1.5px] bg-pink-vivid" />
               <button
                 type="button"
                 aria-label="Resize template background"
@@ -2210,7 +2365,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                     baseWorldBox
                   )
                 }
-                className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
+                className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize after:content-[''] after:absolute after:-inset-2.5 sm:after:-inset-1"
               />
             </>
           ) : null}
@@ -2361,9 +2516,9 @@ export const StudioCanvas = memo(function StudioCanvas({
                     textWorldBox
                   )
                 }
-                className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
+                className="absolute -top-7 sm:-top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair after:content-[''] after:absolute after:-inset-2.5 sm:after:-inset-1"
               />
-              <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 h-2 w-[1.5px] bg-pink-vivid" />
+              <span className="pointer-events-none absolute -top-3 sm:-top-2 left-1/2 -translate-x-1/2 h-3 sm:h-2 w-[1.5px] bg-pink-vivid" />
               <button
                 type="button"
                 aria-label="Resize text layer"
@@ -2379,7 +2534,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                     textWorldBox
                   )
                 }
-                className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
+                className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize after:content-[''] after:absolute after:-inset-2.5 sm:after:-inset-1"
               />
             </>
           ) : null}
@@ -2863,7 +3018,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                 "Reset view",
                 "recycling",
                 () => {
-                  setZoom(1);
+                  setZoom(getIdealViewportZoom(window.innerWidth));
                   setPan({ x: 0, y: 0 });
                 },
                 { shortcut: `${Math.round(zoom * 100)}%` }
@@ -2891,6 +3046,44 @@ export const StudioCanvas = memo(function StudioCanvas({
               ) : null}
             </>
           ) : null}
+        </div>
+      ) : null}
+
+      {/* Mobile Compact Zoom & Fit Pill (visible on < 640px when no bottom sheet or brush bar blocks it) */}
+      {!mobileSheetOpen && (drawTool === "select" || drawTool === "pan") ? (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="fixed right-3 bottom-[64px] z-20 flex sm:hidden items-center gap-0.5 rounded-[10px] spray-dock p-1 font-mono text-[10px]"
+        >
+          <button
+            type="button"
+            aria-label="Zoom out"
+            onClick={() =>
+              setZoom((z) => Math.max(0.25, +(z - 0.12).toFixed(2)))
+            }
+            className="press-btn flex h-7 w-7 items-center justify-center rounded-[6px] text-ash-dark active:bg-spray-hover active:text-wall"
+          >
+            -
+          </button>
+          <button
+            type="button"
+            aria-label="Fit sticker to screen"
+            onClick={handleFitToScreen}
+            className="press-btn h-7 rounded-[6px] px-1.5 text-wall active:bg-spray-hover"
+          >
+            Fit
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() =>
+              setZoom((z) => Math.min(3.0, +(z + 0.12).toFixed(2)))
+            }
+            className="press-btn flex h-7 w-7 items-center justify-center rounded-[6px] text-ash-dark active:bg-spray-hover active:text-wall"
+          >
+            +
+          </button>
         </div>
       ) : null}
 
@@ -2953,7 +3146,7 @@ export const StudioCanvas = memo(function StudioCanvas({
             type="button"
             aria-label="Reset zoom and pan"
             onClick={() => {
-              setZoom(1);
+              setZoom(getIdealViewportZoom(window.innerWidth));
               setPan({ x: 0, y: 0 });
             }}
             className="press-btn h-8 rounded-[7px] px-1.5 text-wall hover:bg-spray-hover"

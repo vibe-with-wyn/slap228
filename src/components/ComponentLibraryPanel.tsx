@@ -362,8 +362,12 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   return (
     <aside
       aria-label="Component stencil drawer"
-      className="anim-fade fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-4 z-30 flex w-[274px] sm:w-[282px] flex-col overflow-hidden rounded-[14px] spray-drawer"
+      className="anim-pop-up sm:anim-fade fixed inset-x-2 bottom-2 top-auto h-[48dvh] max-h-[420px] z-40 flex flex-col overflow-hidden rounded-[16px] spray-drawer sm:inset-x-auto sm:left-4 sm:top-[120px] xl:top-[72px] sm:bottom-4 sm:h-auto sm:max-h-none sm:w-[282px] sm:z-30 sm:rounded-[14px]"
     >
+      {/* Mobile sheet grab handle */}
+      <div className="sm:hidden flex justify-center pt-2 pb-0.5">
+        <span className="h-1 w-9 rounded-full bg-white/20" />
+      </div>
       {/* Header + Quick Add Text + Search */}
       <div className="border-b border-hairline-dark px-3 pt-3 pb-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">

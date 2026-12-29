@@ -64,7 +64,7 @@ const ComponentLibraryPanel = dynamic(
     loading: () => (
       <aside
         aria-label="Loading components"
-        className="fixed top-[120px] xl:top-[72px] left-3 sm:left-4 bottom-4 z-30 flex w-[274px] sm:w-[282px] flex-col gap-3 rounded-[14px] spray-drawer p-3.5"
+        className="fixed inset-x-2 bottom-2 top-auto h-[48dvh] max-h-[420px] z-40 flex flex-col gap-3 rounded-[16px] spray-drawer p-3.5 sm:inset-x-auto sm:left-4 sm:top-[120px] xl:top-[72px] sm:bottom-4 sm:h-auto sm:max-h-none sm:w-[282px] sm:z-30 sm:rounded-[14px]"
       >
         <div className="h-5 w-28 rounded bg-white/10 animate-pulse" />
         <div className="h-8 w-full rounded-[7px] bg-white/[0.06] animate-pulse" />
@@ -88,7 +88,7 @@ const InspectorPanel = dynamic(
     loading: () => (
       <aside
         aria-label="Loading inspector"
-        className="fixed top-[120px] xl:top-[72px] right-3 sm:right-4 bottom-4 z-30 flex w-[282px] sm:w-[294px] flex-col gap-3 rounded-[14px] spray-drawer p-3.5"
+        className="fixed inset-x-2 bottom-2 top-auto h-[48dvh] max-h-[420px] z-40 flex flex-col gap-3 rounded-[16px] spray-drawer p-3.5 sm:inset-x-auto sm:right-4 sm:top-[120px] xl:top-[72px] sm:bottom-4 sm:h-auto sm:max-h-none sm:w-[294px] sm:z-30 sm:rounded-[14px]"
       >
         <div className="h-5 w-28 rounded bg-white/10 animate-pulse" />
         <div className="h-24 w-full rounded-[8px] bg-white/[0.05] animate-pulse" />
@@ -1465,7 +1465,7 @@ export function StudioClient({ preset }: StudioClientProps) {
 
       {/* UNIFIED TOP FLOATING HEADER: spans cleanly between drawers with zero collision */}
       <div
-        className={`pointer-events-none fixed top-[68px] z-30 flex items-center justify-between gap-2 px-3 sm:px-4 ${
+        className={`pointer-events-none fixed top-[68px] z-30 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-4 ${
           sidebarOpen ? "left-0 xl:left-[294px]" : "left-0"
         } ${inspectorOpen ? "right-0 xl:right-[306px]" : "right-0"}`}
       >
@@ -1482,10 +1482,10 @@ export function StudioClient({ preset }: StudioClientProps) {
               aria-label="Back to styles"
               className="press-btn flex h-8 w-7 sm:w-8 shrink-0 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
             >
-              <GuidanceIcon name="right-arrow" size={16} />
+              <GuidanceIcon name="right-arrow" size={15} />
             </Link>
 
-            <span className="mx-0.5 sm:mx-1 h-4 w-[1px] shrink-0 bg-hairline-dark" />
+            <span className="mx-0.5 sm:mx-1 hidden min-[380px]:block h-4 w-[1px] shrink-0 bg-hairline-dark" />
 
             <button
               type="button"
@@ -1493,7 +1493,7 @@ export function StudioClient({ preset }: StudioClientProps) {
               aria-label="Toggle components drawer"
               title="Components"
               onClick={handleToggleSidebar}
-              className={`press-btn flex h-8 shrink-0 items-center gap-1.5 rounded-[7px] px-2 text-[12px] font-medium ${
+              className={`press-btn flex h-8 shrink-0 items-center gap-1.5 rounded-[7px] px-1.5 sm:px-2 text-[12px] font-medium ${
                 sidebarOpen
                   ? "bg-pink-228 text-white"
                   : "text-wall hover:bg-spray-hover"
@@ -1511,7 +1511,7 @@ export function StudioClient({ preset }: StudioClientProps) {
               </span>
             </button>
 
-            <span className="mx-0.5 sm:mx-1 h-4 w-[1px] shrink-0 bg-hairline-dark" />
+            <span className="mx-0.5 sm:mx-1 hidden min-[380px]:block h-4 w-[1px] shrink-0 bg-hairline-dark" />
 
             <button
               type="button"
@@ -1519,7 +1519,7 @@ export function StudioClient({ preset }: StudioClientProps) {
                 setTrayOpen(false);
                 setPresetMenuOpen((v) => !v);
               }}
-              className="press-btn flex h-8 min-w-0 items-center gap-1 rounded-[7px] px-1.5 sm:px-2 text-[12px] font-medium text-wall hover:bg-spray-hover max-w-[96px] sm:max-w-[144px] min-[1440px]:max-w-[180px]"
+              className="press-btn flex h-8 min-w-0 items-center gap-1 rounded-[7px] px-1.5 sm:px-2 text-[11px] sm:text-[12px] font-medium text-wall hover:bg-spray-hover max-w-[116px] sm:max-w-[144px] min-[1440px]:max-w-[180px]"
             >
               <span className="truncate">
                 {config.presetId === "blank"

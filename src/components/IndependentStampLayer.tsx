@@ -537,14 +537,14 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
             type="button"
             aria-label="Rotate component"
             onPointerDown={(e) => onStartDrag(e, "rotate", stamp, box)}
-            className="absolute -top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair"
+            className="absolute -top-7 sm:-top-6 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-pink-228 shadow cursor-crosshair after:content-[''] after:absolute after:-inset-2.5 sm:after:-inset-1"
           />
-          <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 h-2 w-[1.5px] bg-pink-vivid" />
+          <span className="pointer-events-none absolute -top-3 sm:-top-2 left-1/2 -translate-x-1/2 h-3 sm:h-2 w-[1.5px] bg-pink-vivid" />
           <button
             type="button"
             aria-label="Resize component"
             onPointerDown={(e) => onStartDrag(e, "scale", stamp, box)}
-            className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
+            className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize after:content-[''] after:absolute after:-inset-2.5 sm:after:-inset-1"
           />
           {stamp.kind === "shape" ? (
             <>
@@ -553,14 +553,14 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
                 aria-label="Stretch width"
                 title="Drag to stretch width"
                 onPointerDown={(e) => onStartDrag(e, "stretchX", stamp, box)}
-                className="absolute top-1/2 -right-2 -translate-y-1/2 h-5 w-2.5 rounded-full border border-white bg-pink-228 shadow cursor-ew-resize"
+                className="absolute top-1/2 -right-2 -translate-y-1/2 h-5 w-2.5 rounded-full border border-white bg-pink-228 shadow cursor-ew-resize after:content-[''] after:absolute after:-inset-2.5 sm:after:-inset-1"
               />
               <button
                 type="button"
                 aria-label="Stretch height"
                 title="Drag to stretch height"
                 onPointerDown={(e) => onStartDrag(e, "stretchY", stamp, box)}
-                className="absolute -bottom-2 left-1/2 -translate-x-1/2 h-2.5 w-5 rounded-full border border-white bg-pink-228 shadow cursor-ns-resize"
+                className="absolute -bottom-2 left-1/2 -translate-x-1/2 h-2.5 w-5 rounded-full border border-white bg-pink-228 shadow cursor-ns-resize after:content-[''] after:absolute after:-inset-2.5 sm:after:-inset-1"
               />
             </>
           ) : null}
