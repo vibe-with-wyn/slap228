@@ -403,11 +403,13 @@ export const StudioCanvas = memo(function StudioCanvas({
 
   const dockScale = dockOpen ? 0.76 : 1;
   const dockOffsetY = dockOpen ? -105 : 0;
+  const dockOffsetYRef = useRef(dockOffsetY);
   const effZoom = zoom * dockScale;
   const effZoomRef = useRef(effZoom);
   useEffect(() => {
+    dockOffsetYRef.current = dockOffsetY;
     effZoomRef.current = effZoom;
-  }, [effZoom]);
+  }, [dockOffsetY, effZoom]);
 
   const registerLayerElement = useCallback(
     (id: string, el: HTMLDivElement | null) => {
@@ -865,15 +867,10 @@ export const StudioCanvas = memo(function StudioCanvas({
     configRef.current = config;
   }, [config]);
 
-  // Spacebar hold-to-pan + marquee box + live combined die-cut preview
+  // Spacebar hold-to-pan + marquee box (direct DOM ref, 0 React renders/frame) + live combined die-cut preview
   const spacePanRef = useRef(false);
   const [spacePanActive, setSpacePanActive] = useState(false);
-  const [marqueeRect, setMarqueeRect] = useState<{
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-  } | null>(null);
+  const marqueeRef = useRef<HTMLDivElement | null>(null);
   const [isDraggingLayer, setIsDraggingLayer] = useState(false);
   const dieCutPreviewRef = useRef<HTMLCanvasElement | null>(null);
   const suppressNextStageClickRef = useRef(false);
@@ -1061,10 +1058,16 @@ export const StudioCanvas = memo(function StudioCanvas({
       e.preventDefault();
 
       if (drag.mode === "pan") {
-        setPan({
-          x: drag.origX + (e.clientX - drag.startClientX),
-          y: drag.origY + (e.clientY - drag.startClientY),
-        });
+        const nextPanX = drag.origX + (e.clientX - drag.startClientX);
+        const nextPanY = drag.origY + (e.clientY - drag.startClientY);
+        drag.liveX = nextPanX;
+        drag.liveY = nextPanY;
+        if (worldOriginRef.current) {
+          worldOriginRef.current.style.transform = `translate3d(${nextPanX}px, ${nextPanY + dockOffsetYRef.current}px, 0) scale(${effZoomRef.current})`;
+        }
+        if (stageRef.current) {
+          stageRef.current.style.backgroundPosition = `${nextPanX}px ${nextPanY}px`;
+        }
         return;
       }
 
@@ -1078,12 +1081,15 @@ export const StudioCanvas = memo(function StudioCanvas({
         const y2 = e.clientY - rect.top;
         if (!drag.engaged && Math.hypot(x2 - x1, y2 - y1) < 5) return;
         drag.engaged = true;
-        setMarqueeRect({
-          x: Math.min(x1, x2),
-          y: Math.min(y1, y2),
-          w: Math.abs(x2 - x1),
-          h: Math.abs(y2 - y1),
-        });
+        const boxEl = marqueeRef.current;
+        if (boxEl) {
+          const mx = Math.min(x1, x2);
+          const my = Math.min(y1, y2);
+          boxEl.style.display = "block";
+          boxEl.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
+          boxEl.style.width = `${Math.abs(x2 - x1)}px`;
+          boxEl.style.height = `${Math.abs(y2 - y1)}px`;
+        }
         return;
       }
 
@@ -1238,6 +1244,7 @@ export const StudioCanvas = memo(function StudioCanvas({
         for (const item of drag.multiGroup) {
           const el = layerElRefs.current[item.id];
           if (el) {
+            el.style.willChange = "transform";
             el.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${item.rot}deg)`;
           }
         }
@@ -1256,6 +1263,7 @@ export const StudioCanvas = memo(function StudioCanvas({
           : sRatio;
       const layerEl = layerElRefs.current[drag.targetId];
       if (layerEl) {
+        layerEl.style.willChange = "transform";
         layerEl.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${nextRot}deg) scale(${sxRatio}, ${syRatio})`;
       }
     };
@@ -1272,7 +1280,9 @@ export const StudioCanvas = memo(function StudioCanvas({
       if (!drag) return;
 
       if (drag.mode === "marquee") {
-        setMarqueeRect(null);
+        if (marqueeRef.current) {
+          marqueeRef.current.style.display = "none";
+        }
         if (drag.engaged && onSelectLayers) {
           suppressNextStageClickRef.current = true;
           const left = Math.min(drag.startClientX, e.clientX);
@@ -1299,7 +1309,17 @@ export const StudioCanvas = memo(function StudioCanvas({
         return;
       }
 
-      if (drag.mode === "pan" || !drag.engaged) return;
+      if (drag.mode === "pan") {
+        if (
+          Math.abs(drag.liveX - drag.origX) > 0.5 ||
+          Math.abs(drag.liveY - drag.origY) > 0.5
+        ) {
+          setPan({ x: drag.liveX, y: drag.liveY });
+        }
+        return;
+      }
+
+      if (!drag.engaged) return;
 
       if (drag.mode === "move" && drag.multiGroup && drag.multiGroup.length > 1) {
         const dx = drag.liveX - drag.origX;
@@ -1308,6 +1328,7 @@ export const StudioCanvas = memo(function StudioCanvas({
         for (const item of drag.multiGroup) {
           const el = layerElRefs.current[item.id];
           if (el) {
+            el.style.willChange = "";
             el.style.transform = `translate3d(-50%, -50%, 0) rotate(${item.rot}deg)`;
           }
           updates[item.id] = { x: item.origX + dx, y: item.origY + dy };
@@ -1320,6 +1341,7 @@ export const StudioCanvas = memo(function StudioCanvas({
 
       const layerEl = layerElRefs.current[drag.targetId];
       if (layerEl) {
+        layerEl.style.willChange = "";
         layerEl.style.transform = `translate3d(-50%, -50%, 0) rotate(${drag.liveRot}deg)`;
       }
 
@@ -1942,7 +1964,7 @@ export const StudioCanvas = memo(function StudioCanvas({
       style={{
         backgroundPosition: `${pan.x}px ${pan.y}px`,
       }}
-      className={`relative flex flex-1 w-full items-center justify-center overflow-hidden select-none pt-[72px] pb-[72px] px-4 sm:px-6 transition-[padding] duration-200 ${
+      className={`relative flex flex-1 w-full items-center justify-center overflow-hidden select-none pt-[72px] pb-[72px] px-4 sm:px-6 ${
         drawTool !== "select" && drawTool !== "pan"
           ? "cursor-crosshair"
           : isPanning
@@ -1956,18 +1978,12 @@ export const StudioCanvas = memo(function StudioCanvas({
         dragOver ? "ring-2 ring-inset ring-pink-vivid/60" : ""
       } ${BACKDROP_CLASS[backdrop]}`}
     >
-      {/* Marquee Multi-Select Box */}
-      {marqueeRect ? (
-        <div
-          style={{
-            left: `${marqueeRect.x}px`,
-            top: `${marqueeRect.y}px`,
-            width: `${marqueeRect.w}px`,
-            height: `${marqueeRect.h}px`,
-          }}
-          className="pointer-events-none absolute z-[29] rounded-[4px] border border-pink-vivid bg-pink-vivid/12"
-        />
-      ) : null}
+      {/* Marquee Multi-Select Box (pure DOM transform, zero React re-renders) */}
+      <div
+        ref={marqueeRef}
+        style={{ display: "none", left: 0, top: 0 }}
+        className="pointer-events-none absolute z-[29] rounded-[4px] border border-pink-vivid bg-pink-vivid/12"
+      />
 
       {/* Live Freehand Drawing Overlay when Mop / Chisel / Spray tool is active */}
       {drawTool !== "select" && drawTool !== "pan" ? (
@@ -2085,7 +2101,7 @@ export const StudioCanvas = memo(function StudioCanvas({
                 : "Click to edit background color & size. Drag to move. Double-click for Finish options."
               : undefined
           }
-          className={`absolute z-[12] rounded-[10px] transition-[border-color] will-change-transform ${
+          className={`absolute z-[12] rounded-[10px] transition-[border-color] ${
             baseWorldBox
               ? selectedLayerId === BASE_TEMPLATE_LAYER_ID
                 ? "cursor-grab active:cursor-grabbing border-[1.5px] border-pink-vivid bg-pink-vivid/[0.03]"

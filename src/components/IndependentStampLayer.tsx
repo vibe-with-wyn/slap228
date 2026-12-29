@@ -489,7 +489,7 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
             ? "Drag anywhere. Double-click to rewrite. Right-click for controls."
             : `Drag ${stamp.label} anywhere. Right-click for controls.`
       }
-      className={`absolute rounded-[6px] transition-[border-color] will-change-transform ${
+      className={`absolute rounded-[6px] transition-[border-color] ${
         isLocked
           ? "cursor-default"
           : "cursor-grab active:cursor-grabbing"
