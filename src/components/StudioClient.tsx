@@ -196,6 +196,8 @@ export function StudioClient({ preset }: StudioClientProps) {
   const [drawColor, setDrawColor] = useState("#FD2AB0");
   const [drawSize, setDrawSize] = useState(14);
   const [drawDrips, setDrawDrips] = useState(true);
+  const [drawGroupStrokes, setDrawGroupStrokes] = useState(true);
+  const [activeTagId, setActiveTagId] = useState<string | null>(null);
 
   const clipboardStampRef = useRef<StickerStamp | null>(null);
   const uploadedComponents = useSlapStore((s) => s.uploads);
@@ -653,7 +655,25 @@ export function StudioClient({ preset }: StudioClientProps) {
           stamps: [...(prev.stamps ?? []), strokeStamp],
         };
       });
+      setActiveTagId(strokeStamp.id);
       setSelectedLayerId(strokeStamp.id);
+    },
+    [setSelectedLayerId]
+  );
+
+  const handleMergeStroke = useCallback(
+    (targetId: string, updated: StickerStamp) => {
+      setConfig((prev) => {
+        setPast((p) => [...p.slice(-24), prev]);
+        setFuture([]);
+        return {
+          ...prev,
+          stamps: (prev.stamps ?? []).map((s) =>
+            s.id === targetId ? updated : s
+          ),
+        };
+      });
+      setSelectedLayerId(targetId);
     },
     [setSelectedLayerId]
   );
@@ -879,6 +899,7 @@ export function StudioClient({ preset }: StudioClientProps) {
       if (e.key === "Escape") {
         if (drawTool !== "select") {
           setDrawTool("select");
+          setActiveTagId(null);
           return;
         }
         setPresetMenuOpen(false);
@@ -1251,7 +1272,10 @@ export function StudioClient({ preset }: StudioClientProps) {
         drawColor={drawColor}
         drawSize={drawSize}
         drawDrips={drawDrips}
+        drawGroupStrokes={drawGroupStrokes}
+        activeTagId={activeTagId}
         onCommitStroke={handleCommitStroke}
+        onMergeStroke={handleMergeStroke}
         selectedLayerId={selectedLayerId}
         selectedLayerIds={selectedLayerIds}
         onSelectLayer={selectAndInspect}
@@ -1498,7 +1522,35 @@ export function StudioClient({ preset }: StudioClientProps) {
             ) : null}
             <button
               type="button"
-              onClick={() => setDrawTool("select")}
+              onClick={() => {
+                setDrawGroupStrokes((v) => !v);
+                setActiveTagId(null);
+              }}
+              title="Combine multiple strokes into one movable handstyle tag layer"
+              className={`press-btn rounded-[6px] border px-2 py-0.5 font-mono text-[10px] ${
+                drawGroupStrokes
+                  ? "border-pink-vivid bg-pink-soft text-wall"
+                  : "border-hairline-dark bg-spray text-ash-dark"
+              }`}
+            >
+              Group Tag {drawGroupStrokes ? "ON" : "OFF"}
+            </button>
+            {drawGroupStrokes && activeTagId ? (
+              <button
+                type="button"
+                onClick={() => setActiveTagId(null)}
+                title="Start a separate new tag layer on the next stroke"
+                className="press-btn rounded-[6px] border border-hairline-dark bg-spray px-2 py-0.5 font-mono text-[10px] text-wall hover:border-pink-vivid"
+              >
+                + New Tag
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setDrawTool("select");
+                setActiveTagId(null);
+              }}
               className="press-btn rounded-[6px] bg-pink-228 px-2.5 py-1 font-mono text-[10px] font-semibold text-white hover:bg-pink-vivid"
             >
               Done (Esc)
@@ -1526,7 +1578,10 @@ export function StudioClient({ preset }: StudioClientProps) {
                 key={tool.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setDrawTool(tool.id)}
+                onClick={() => {
+                  setDrawTool(tool.id);
+                  setActiveTagId(null);
+                }}
                 className={`press-btn flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[11px] font-medium ${
                   active
                     ? "bg-pink-228 text-white"

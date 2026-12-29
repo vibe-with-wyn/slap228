@@ -4,7 +4,9 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type {
   BackdropType,
   BrushType,
+  ClipShapeType,
   GritType,
+  InkEffectType,
   MaterialType,
   OrnamentType,
   RawShapeType,
@@ -14,6 +16,7 @@ import type {
   SubstrateType,
   WarpType,
 } from "@/presets/types";
+import { removeSolidBackground } from "@/engine/imagePrep";
 import {
   CURATED_FONTS,
   FONT_CATEGORIES,
@@ -153,6 +156,22 @@ const ORNAMENTS: { id: OrnamentType; label: string }[] = [
   { id: "arrow-whip", label: "Arrow Whip" },
 ];
 
+const CLIP_SHAPES: { id: ClipShapeType; label: string }[] = [
+  { id: "none", label: "Full" },
+  { id: "circle", label: "Circle" },
+  { id: "oval", label: "Oval" },
+  { id: "rounded", label: "Card" },
+  { id: "starburst", label: "Star" },
+  { id: "jagged", label: "Boom" },
+];
+
+const INK_EFFECTS: { id: InkEffectType; label: string }[] = [
+  { id: "none", label: "Clean" },
+  { id: "xerox", label: "Xerox" },
+  { id: "halftone", label: "Halftone" },
+  { id: "duotone", label: "Duotone" },
+];
+
 const BACKDROPS: { id: BackdropType; label: string; swatch: string }[] = [
   { id: "mat", label: "Dark", swatch: "#111014" },
   { id: "paper", label: "Brick", swatch: "#F5F5F5" },
@@ -278,6 +297,7 @@ export const InspectorPanel = memo(function InspectorPanel({
   const [extractedPalettes, setExtractedPalettes] = useState<
     Record<string, ExtractedPalette>
   >({});
+  const [removingBg, setRemovingBg] = useState(false);
   const fontUploadRef = useRef<HTMLInputElement | null>(null);
 
   const stamps = useMemo(() => config.stamps ?? [], [config.stamps]);
@@ -1341,6 +1361,108 @@ export const InspectorPanel = memo(function InspectorPanel({
                   }
                 />
               </div>
+
+              {isImage ? (
+                <div className="space-y-2 border-t border-hairline-dark pt-2.5">
+                  <SectionHeading>Raw Cutout & Print FX</SectionHeading>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={removingBg}
+                      onClick={() => {
+                        if (!selectedImageSrc) return;
+                        setRemovingBg(true);
+                        void removeSolidBackground(selectedImageSrc, 42)
+                          .then((cutUrl) => {
+                            if (cutUrl === selectedImageSrc) {
+                              onNotify("Corners are already transparent.");
+                              return;
+                            }
+                            onUpdateStamp(selectedStamp.id, {
+                              originalSrc:
+                                selectedStamp.originalSrc ?? selectedImageSrc,
+                              customSrc: cutUrl,
+                            });
+                            onNotify("Stripped background cleanly");
+                          })
+                          .catch(() =>
+                            onNotify("Could not strip background on this image.")
+                          )
+                          .finally(() => setRemovingBg(false));
+                      }}
+                      className="press-btn flex-1 rounded-[6px] border border-pink-vivid/60 bg-pink-soft py-1.5 font-mono text-[10px] font-medium text-wall hover:bg-pink-228 hover:text-white disabled:opacity-50"
+                    >
+                      {removingBg ? "Cutting BG..." : "Remove BG"}
+                    </button>
+                    {selectedStamp.originalSrc ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateStamp(selectedStamp.id, {
+                            customSrc: selectedStamp.originalSrc,
+                            originalSrc: undefined,
+                          })
+                        }
+                        className="press-btn rounded-[6px] border border-hairline-dark bg-spray px-2 py-1.5 font-mono text-[10px] text-ash-dark hover:text-wall"
+                      >
+                        Restore
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-1">
+                    <span className="font-mono text-[9px] uppercase text-ash-dark">
+                      Crop Shape
+                    </span>
+                    <div className="grid grid-cols-6 gap-1">
+                      {CLIP_SHAPES.map((cs) => (
+                        <button
+                          key={cs.id}
+                          type="button"
+                          onClick={() =>
+                            onUpdateStamp(selectedStamp.id, {
+                              clipShape: cs.id,
+                            })
+                          }
+                          className={`press-btn rounded-[5px] py-1 text-[9px] font-medium ${
+                            (selectedStamp.clipShape ?? "none") === cs.id
+                              ? "bg-pink-228 text-white"
+                              : "bg-spray text-ash-dark hover:text-wall"
+                          }`}
+                        >
+                          {cs.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <span className="font-mono text-[9px] uppercase text-ash-dark">
+                      Ink Filter
+                    </span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {INK_EFFECTS.map((fx) => (
+                        <button
+                          key={fx.id}
+                          type="button"
+                          onClick={() =>
+                            onUpdateStamp(selectedStamp.id, {
+                              inkEffect: fx.id,
+                            })
+                          }
+                          className={`press-btn rounded-[5px] py-1 text-[10px] font-medium ${
+                            (selectedStamp.inkEffect ?? "none") === fx.id
+                              ? "bg-pink-228 text-white"
+                              : "bg-spray text-ash-dark hover:text-wall"
+                          }`}
+                        >
+                          {fx.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
 
               {detailSlots.length > 0 ? (
                 <div className="border-t border-hairline-dark pt-2.5">

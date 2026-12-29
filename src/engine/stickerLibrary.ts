@@ -8,6 +8,7 @@ import {
 import { drawRawShape } from "./rawShapes";
 import { drawFreehandStroke } from "./freehandStroke";
 import { drawStyledTextStamp } from "./styledTextStamp";
+import { applyInkEffectToCanvas, drawClippedImage } from "./imagePrep";
 import {
   fetchCachedImageUrl,
   getCachedImageUrlSync,
@@ -1681,9 +1682,16 @@ function drawStampWithVinylFx(
   const tintAmt = Math.max(0, Math.min(100, stamp.tintStrength ?? 0));
   const filterStr = buildStampColorFilter(stamp);
   const hasRemap = Boolean(remapImage && hasActiveColorMap(stamp.colorMap));
+  const hasClip = Boolean(stamp.clipShape && stamp.clipShape !== "none");
+  const hasInkFx = Boolean(stamp.inkEffect && stamp.inkEffect !== "none");
   const hasShadow = Boolean(stamp.shadow);
   const needOffscreen =
-    hasRemap || borderPx > 0 || tintAmt > 0 || filterStr !== "none";
+    hasRemap ||
+    hasClip ||
+    hasInkFx ||
+    borderPx > 0 ||
+    tintAmt > 0 ||
+    filterStr !== "none";
 
   if (!needOffscreen) {
     if (hasShadow) {
@@ -1706,7 +1714,9 @@ function drawStampWithVinylFx(
   const srcBuf = document.createElement("canvas");
   srcBuf.width = bufW;
   srcBuf.height = bufH;
-  const sCtx = srcBuf.getContext("2d", { willReadFrequently: hasRemap })!;
+  const sCtx = srcBuf.getContext("2d", {
+    willReadFrequently: hasRemap || hasInkFx,
+  })!;
   sCtx.translate(bufW / 2, bufH / 2);
   drawSource(sCtx, drawW, drawH);
 
@@ -1715,6 +1725,19 @@ function drawStampWithVinylFx(
     sCtx.setTransform(1, 0, 0, 1, 0, 0);
     const palette = extractImageColorPalette(remapImage.img, remapImage.cacheKey);
     applyColorMapToCanvas(sCtx, bufW, bufH, palette, stamp.colorMap);
+  }
+
+  // 1b. Per-layer street ink filter (Xerox / Halftone / Duotone)
+  if (hasInkFx) {
+    sCtx.setTransform(1, 0, 0, 1, 0, 0);
+    applyInkEffectToCanvas(
+      sCtx,
+      bufW,
+      bufH,
+      stamp.inkEffect,
+      stamp.tintColor || "#FD2AB0",
+      stamp.accentColor || "#090809"
+    );
   }
 
   // 2. Global Hue/Sat/Bright filter (if user also nudged global sliders)
@@ -1829,15 +1852,14 @@ export function drawPlacedStamp(
     const src = getStampImageSrc(stamp)!;
     const img = getCachedStampImage(src);
     if (img) {
+      const hasClip = Boolean(stamp.clipShape && stamp.clipShape !== "none");
       const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
-      const drawW = ratio >= 1 ? size : size * ratio;
-      const drawH = ratio >= 1 ? size / ratio : size;
+      const drawW = hasClip ? size : ratio >= 1 ? size : size * ratio;
+      const drawH = hasClip ? size : ratio >= 1 ? size / ratio : size;
       drawStampWithVinylFx(
         ctx,
         (sCtx, w, h) => {
-          sCtx.imageSmoothingEnabled = true;
-          sCtx.imageSmoothingQuality = "high";
-          sCtx.drawImage(img, -w / 2, -h / 2, w, h);
+          drawClippedImage(sCtx, img, w, h, stamp.clipShape);
         },
         drawW,
         drawH,
