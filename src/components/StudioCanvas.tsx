@@ -148,7 +148,13 @@ const BACKDROP_CLASS: Record<BackdropType, string> = {
 const SNAP_THRESHOLD = 0.015;
 
 function getIdealViewportZoom(viewportW: number): number {
-  if (viewportW >= 768) return 1;
+  if (viewportW >= 1420) return 1;
+  if (viewportW >= 1280) {
+    // Both side drawers open at xl (1280-1419px): keep wide 228 cards framed with clean margins
+    return Math.max(0.8, Math.min(0.96, +((viewportW - 640) / 760).toFixed(2)));
+  }
+  if (viewportW >= 820) return 1;
+  if (viewportW >= 768) return 0.9;
   return Math.max(0.4, Math.min(0.88, +((viewportW - 40) / 740).toFixed(2)));
 }
 
@@ -393,8 +399,9 @@ export const StudioCanvas = memo(function StudioCanvas({
       const h = window.innerHeight;
       setIsMobileViewport(w < 640);
       setMobileSheetLiftY(w < 640 ? -Math.round(h * 0.21) : 0);
-      if (applyZoom && w < 768) {
-        setZoom(getIdealViewportZoom(w));
+      if (applyZoom) {
+        const ideal = getIdealViewportZoom(w);
+        if (ideal !== 1) setZoom(ideal);
       }
     };
     const raf = window.requestAnimationFrame(() => syncViewport(true));

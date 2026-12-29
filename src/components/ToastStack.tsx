@@ -30,6 +30,19 @@ export function ToastStack() {
                   {toast.detail}
                 </p>
               ) : null}
+              {toast.action ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fn = toast.action?.onClick;
+                    dismissToast(toast.id);
+                    fn?.();
+                  }}
+                  className="press-btn mt-2 inline-flex h-7 items-center rounded-[7px] bg-pink-228 px-2.5 text-[11px] font-semibold text-white hover:bg-pink-vivid"
+                >
+                  {toast.action.label}
+                </button>
+              ) : null}
             </div>
           </div>
           <button
