@@ -71,15 +71,6 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/tools/diecut"
-                  onClick={(e) => handleNav(e, "/tools/diecut")}
-                  className="hover:text-pink-228 transition-colors duration-150"
-                >
-                  Die-Cut Drop
-                </Link>
-              </li>
-              <li>
-                <Link
                   href="/tools/sheet"
                   onClick={(e) => handleNav(e, "/tools/sheet")}
                   className="hover:text-pink-228 transition-colors duration-150"
