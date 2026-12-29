@@ -1,0 +1,48 @@
+{
+  "name": "Slap228",
+  "short_name": "Slap228",
+  "description": "Press your own throw-ups, handstyles, blackletter, Y2K chrome, eggshell tags, and 228 slap sheets straight in your browser. Zero AI, no login wall, no watermark.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c0b0f",
+  "theme_color": "#0c0b0f",
+  "categories": ["design", "graphics", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Blank Canvas",
+      "short_name": "Canvas",
+      "description": "Open a blank sticker board from scratch",
+      "url": "/studio/blank/",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Slap Sheet",
+      "short_name": "Sheet",
+      "description": "Pack stashed slaps onto a printable PDF sheet",
+      "url": "/tools/sheet/",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

@@ -10,10 +10,16 @@ import type {
 } from "@/presets/types";
 import { indexedDbStateStorage } from "@/lib/indexedDbStorage";
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastItem {
   id: string;
   title: string;
   detail?: string;
+  action?: ToastAction;
 }
 
 export interface PendingCanvasUpload {
@@ -62,7 +68,11 @@ interface SlapStoreState {
 
   /** Transient toast stack (not persisted) */
   toasts: ToastItem[];
-  pushToast: (title: string, detail?: string) => void;
+  pushToast: (
+    title: string,
+    detail?: string,
+    opts?: { duration?: number; action?: ToastAction }
+  ) => void;
   dismissToast: (id: string) => void;
 }
 
@@ -120,14 +130,18 @@ export const useSlapStore = create<SlapStoreState>()(
       setPendingUpload: (item) => set({ pendingUpload: item }),
 
       toasts: [],
-      pushToast: (title, detail) => {
+      pushToast: (title, detail, opts) => {
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const duration = opts?.duration ?? 3200;
         set((state) => ({
-          toasts: [...state.toasts.slice(-2), { id, title, detail }],
+          toasts: [
+            ...state.toasts.filter((t) => t.title !== title).slice(-2),
+            { id, title, detail, action: opts?.action },
+          ],
         }));
         setTimeout(() => {
           get().dismissToast(id);
-        }, 3200);
+        }, duration);
       },
       dismissToast: (id) =>
         set((state) => ({

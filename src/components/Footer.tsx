@@ -1,12 +1,76 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { runViewTransition } from "@/lib/viewTransition";
+import {
+  applyAppUpdateAndReload,
+  checkForAppUpdateNow,
+  isIosDevice,
+  useInstallPrompt,
+} from "@/lib/pwaClient";
+import { useSlapStore } from "@/store/useSlapStore";
 import { GuidanceIcon } from "./GuidanceIcon";
 
 export function Footer() {
   const router = useRouter();
+  const pushToast = useSlapStore((s) => s.pushToast);
+  const { canPromptNatively, isInstalled, triggerInstall } = useInstallPrompt();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const handleInstallApp = async () => {
+    const outcome = await triggerInstall();
+    if (outcome === "accepted") {
+      pushToast("Installed on your rig", "Launch Slap228 straight from your home screen.");
+    } else if (outcome === "unavailable") {
+      pushToast(
+        isIosDevice() ? "Install on iOS" : "Install from browser bar",
+        isIosDevice()
+          ? "Tap Share in Safari, then choose Add to Home Screen."
+          : "Use your browser menu or address-bar Install icon to add Slap228."
+      );
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const { hasUpdate } = await checkForAppUpdateNow();
+      if (hasUpdate) {
+        pushToast(
+          "Fresh cut found",
+          "New Slap228 build is ready. Refresh to clear old cache and load it.",
+          {
+            duration: 60000,
+            action: {
+              label: "Refresh now",
+              onClick: () => {
+                void applyAppUpdateAndReload();
+              },
+            },
+          }
+        );
+      } else {
+        pushToast(
+          "Already on the latest cut",
+          "Still want a clean slate? Flush cached assets without touching your saved slaps.",
+          {
+            duration: 9000,
+            action: {
+              label: "Flush cache & reload",
+              onClick: () => {
+                void applyAppUpdateAndReload();
+              },
+            },
+          }
+        );
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -77,6 +141,33 @@ export function Footer() {
                 >
                   Slap Sheet
                 </Link>
+              </li>
+              {!isInstalled ? (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => void handleInstallApp()}
+                    className="inline-flex items-center gap-1.5 text-left hover:text-pink-228 transition-colors duration-150 cursor-pointer"
+                  >
+                    <GuidanceIcon name="down-arrow" size={12} />
+                    <span>
+                      {canPromptNatively ? "Install App" : "Install PWA"}
+                    </span>
+                  </button>
+                </li>
+              ) : null}
+              <li>
+                <button
+                  type="button"
+                  disabled={checkingUpdate}
+                  onClick={() => void handleCheckUpdate()}
+                  className="inline-flex items-center gap-1.5 text-left hover:text-pink-228 transition-colors duration-150 disabled:opacity-50 cursor-pointer"
+                >
+                  <GuidanceIcon name="recycling" size={12} />
+                  <span>
+                    {checkingUpdate ? "Checking build..." : "Check for updates"}
+                  </span>
+                </button>
               </li>
             </ul>
           </div>
