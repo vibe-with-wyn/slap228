@@ -153,9 +153,17 @@ export function StudioClient({ preset }: StudioClientProps) {
         accentColor: "#090809",
         layer: "front",
         customSrc: pendingUpload.src,
+        originalSrc: pendingUpload.originalSrc,
+        clipShape: pendingUpload.clipShape,
+        inkEffect: pendingUpload.inkEffect,
+        borderWidth: pendingUpload.borderWidth,
+        borderColor: pendingUpload.borderColor,
+        shadow: pendingUpload.shadow ?? true,
       };
       return {
         ...merged,
+        dieCutWidth:
+          (pendingUpload.borderWidth ?? 0) > 0 ? 0 : merged.dieCutWidth,
         stamps: [...(merged.stamps ?? []), initialStamp],
       };
     }
@@ -207,17 +215,72 @@ export function StudioClient({ preset }: StudioClientProps) {
   const lightRef = useRef<{ x: number; y: number }>({ x: 0.22, y: 0.25 });
   const lastHistoryPushRef = useRef<number>(0);
 
-  // Consume transient upload handoff cleanly into IndexedDB
+  const initialPendingConsumedRef = useRef(Boolean(pendingUpload));
+  const lastConsumedUploadRef = useRef<typeof pendingUpload>(null);
+
+  // Consume transient upload handoff cleanly (both on route navigation AND when already in Canvas)
   useEffect(() => {
-    if (!pendingUpload) return;
-    addStoredUpload({
-      id: `u-init-${Date.now().toString(36)}`,
-      label: pendingUpload.label,
-      src: pendingUpload.src,
+    if (!pendingUpload || lastConsumedUploadRef.current === pendingUpload) return;
+    const upload = pendingUpload;
+    void preloadUploadedStampImage(upload.src).catch(() => null);
+
+    if (initialPendingConsumedRef.current) {
+      initialPendingConsumedRef.current = false;
+      lastConsumedUploadRef.current = upload;
+      addStoredUpload({
+        id: `u-init-${Date.now().toString(36)}`,
+        label: upload.label,
+        src: upload.src,
+      });
+      setPendingUpload(null);
+      return;
+    }
+
+    const id = `up-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const raf = window.requestAnimationFrame(() => {
+      if (lastConsumedUploadRef.current === upload) return;
+      lastConsumedUploadRef.current = upload;
+      addStoredUpload({
+        id: `u-init-${Date.now().toString(36)}`,
+        label: upload.label,
+        src: upload.src,
+      });
+      setConfig((prev) => {
+        const existingCount = prev.stamps?.length ?? 0;
+        const offset = existingCount > 0 ? ((existingCount % 4) + 1) * 0.045 : 0;
+        const freshStamp: StickerStamp = {
+          id,
+          kind: "upload",
+          label: upload.label,
+          x: offset,
+          y: offset * 0.75,
+          scale: 0.58,
+          rotation: 0,
+          color: "#FFFFFF",
+          accentColor: "#090809",
+          layer: "front",
+          customSrc: upload.src,
+          originalSrc: upload.originalSrc,
+          clipShape: upload.clipShape,
+          inkEffect: upload.inkEffect,
+          borderWidth: upload.borderWidth,
+          borderColor: upload.borderColor,
+          shadow: upload.shadow ?? true,
+        };
+        setPast((p) => [...p.slice(-24), prev]);
+        setFuture([]);
+        return {
+          ...prev,
+          stamps: [...(prev.stamps ?? []), freshStamp],
+        };
+      });
+      setSelectedLayerIds([id]);
+      setInspectorOpen(true);
+      pushToast(`Slapped ${upload.label} on the board`);
+      setPendingUpload(null);
     });
-    void preloadUploadedStampImage(pendingUpload.src).catch(() => null);
-    setPendingUpload(null);
-  }, [pendingUpload, setPendingUpload, addStoredUpload]);
+    return () => window.cancelAnimationFrame(raf);
+  }, [pendingUpload, setPendingUpload, addStoredUpload, pushToast]);
 
   // Restore auto-saved IndexedDB draft once store hydrates (unless remix URL or fresh upload)
   useEffect(() => {

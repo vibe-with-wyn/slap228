@@ -2,7 +2,12 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { SavedSlap, StickerConfig } from "@/presets/types";
+import type {
+  ClipShapeType,
+  InkEffectType,
+  SavedSlap,
+  StickerConfig,
+} from "@/presets/types";
 import { indexedDbStateStorage } from "@/lib/indexedDbStorage";
 
 export interface ToastItem {
@@ -14,6 +19,12 @@ export interface ToastItem {
 export interface PendingCanvasUpload {
   label: string;
   src: string;
+  originalSrc?: string;
+  clipShape?: ClipShapeType;
+  inkEffect?: InkEffectType;
+  borderWidth?: number;
+  borderColor?: string;
+  shadow?: boolean;
 }
 
 export interface StoredUploadItem {
