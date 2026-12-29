@@ -147,7 +147,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         label: pendingUpload.label,
         x: 0,
         y: 0,
-        scale: 0.62,
+        scale: 0.52,
         rotation: 0,
         color: "#FFFFFF",
         accentColor: "#090809",
@@ -254,7 +254,7 @@ export function StudioClient({ preset }: StudioClientProps) {
           label: upload.label,
           x: offset,
           y: offset * 0.75,
-          scale: 0.58,
+          scale: 0.52,
           rotation: 0,
           color: "#FFFFFF",
           accentColor: "#090809",
@@ -275,7 +275,9 @@ export function StudioClient({ preset }: StudioClientProps) {
         };
       });
       setSelectedLayerIds([id]);
-      setInspectorOpen(true);
+      if (window.innerWidth >= 1280) {
+        setInspectorOpen(true);
+      }
       pushToast(`Slapped ${upload.label} on the board`);
       setPendingUpload(null);
     });
@@ -316,15 +318,28 @@ export function StudioClient({ preset }: StudioClientProps) {
     return () => window.clearTimeout(timer);
   }, [storeHydrated, config, preset.slug, preset.id, saveDraft, clearDraft]);
 
-  // Auto-collapse side drawers on smaller viewports after mount
+  // Auto-collapse side drawers on smaller viewports after mount & on resize below xl
   useEffect(() => {
+    let wasDesktop = window.innerWidth >= 1280;
     const raf = window.requestAnimationFrame(() => {
-      if (window.innerWidth < 1280) {
+      if (!wasDesktop) {
         setSidebarOpen(false);
         setInspectorOpen(false);
       }
     });
-    return () => window.cancelAnimationFrame(raf);
+    const onResize = () => {
+      const isDesktop = window.innerWidth >= 1280;
+      if (wasDesktop && !isDesktop) {
+        setSidebarOpen(false);
+        setInspectorOpen(false);
+      }
+      wasDesktop = isDesktop;
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   const updateConfig = useCallback(
@@ -693,7 +708,7 @@ export function StudioClient({ preset }: StudioClientProps) {
           label: item.label,
           x: pos ? pos.x : isBlank ? 0 : 0.18,
           y: pos ? pos.y : isBlank ? 0 : -0.12,
-          scale: isBlank ? 0.56 : 0.36,
+          scale: isBlank ? 0.52 : 0.36,
           rotation: 0,
           color: "#FFFFFF",
           accentColor: "#111113",
@@ -1289,6 +1304,25 @@ export function StudioClient({ preset }: StudioClientProps) {
   const handleStageClick = useCallback(() => {
     setPresetMenuOpen(false);
     setTrayOpen(false);
+    if (typeof window !== "undefined" && window.innerWidth < 1280) {
+      setSidebarOpen(false);
+      setInspectorOpen(false);
+    }
+  }, []);
+
+  const handleSelectDrawTool = useCallback(
+    (tool: "select" | "pan" | BrushType) => {
+      setDrawTool(tool);
+      setActiveTagId(null);
+    },
+    []
+  );
+
+  const handleOpenComponentsFromCanvas = useCallback(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1280) {
+      setInspectorOpen(false);
+    }
+    setSidebarOpen(true);
   }, []);
 
   const handleQuickUploadFiles = useCallback(
@@ -1332,6 +1366,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         sidebarOpen={sidebarOpen}
         inspectorOpen={inspectorOpen}
         drawTool={drawTool}
+        onSelectDrawTool={handleSelectDrawTool}
         drawColor={drawColor}
         drawSize={drawSize}
         drawDrips={drawDrips}
@@ -1365,7 +1400,7 @@ export function StudioClient({ preset }: StudioClientProps) {
         onDropLibraryItem={handleDropLibraryItem}
         onQuickUploadFile={handleQuickUploadFiles}
         onAddQuickText={addTextStamp}
-        onOpenComponents={() => setSidebarOpen(true)}
+        onOpenComponents={handleOpenComponentsFromCanvas}
         onStageClick={handleStageClick}
       />
 
@@ -1428,110 +1463,305 @@ export function StudioClient({ preset }: StudioClientProps) {
         />
       ) : null}
 
-      {/* FLOATING TOP-LEFT: Back + Components Toggle + Preset Switcher */}
+      {/* UNIFIED TOP FLOATING HEADER: spans cleanly between drawers with zero collision */}
       <div
-        className={`fixed top-18 z-30 flex items-center gap-2 transition-[left] duration-200 ${
-          sidebarOpen ? "left-3 sm:left-4 xl:left-[308px]" : "left-3 sm:left-5"
-        }`}
+        className={`pointer-events-none fixed top-[68px] z-30 flex items-center justify-between gap-2 px-3 sm:px-4 ${
+          sidebarOpen ? "left-0 xl:left-[294px]" : "left-0"
+        } ${inspectorOpen ? "right-0 xl:right-[306px]" : "right-0"}`}
       >
-        <div className="spray-dock flex items-center rounded-[10px] p-1">
-          <Link
-            href="/"
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey) return;
-              e.preventDefault();
-              navigateWithTransition("/");
-            }}
-            aria-label="Back to styles"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
-          >
-            <GuidanceIcon name="right-arrow" size={16} />
-          </Link>
+        {/* TOP-LEFT: Back + Components Toggle + Preset Switcher */}
+        <div className="pointer-events-auto relative flex min-w-0 items-center">
+          <div className="spray-dock flex min-w-0 items-center rounded-[10px] p-1">
+            <Link
+              href="/"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey) return;
+                e.preventDefault();
+                navigateWithTransition("/");
+              }}
+              aria-label="Back to styles"
+              className="press-btn flex h-8 w-7 sm:w-8 shrink-0 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
+            >
+              <GuidanceIcon name="right-arrow" size={16} />
+            </Link>
 
-          <span className="mx-1 h-4 w-[1px] bg-hairline-dark" />
+            <span className="mx-0.5 sm:mx-1 h-4 w-[1px] shrink-0 bg-hairline-dark" />
+
+            <button
+              type="button"
+              aria-pressed={sidebarOpen}
+              aria-label="Toggle components drawer"
+              title="Components"
+              onClick={handleToggleSidebar}
+              className={`press-btn flex h-8 shrink-0 items-center gap-1.5 rounded-[7px] px-2 text-[12px] font-medium ${
+                sidebarOpen
+                  ? "bg-pink-228 text-white"
+                  : "text-wall hover:bg-spray-hover"
+              }`}
+            >
+              <GuidanceIcon name="gallery" size={14} />
+              <span
+                className={
+                  sidebarOpen && inspectorOpen
+                    ? "hidden min-[1440px]:inline"
+                    : "hidden md:inline"
+                }
+              >
+                Components
+              </span>
+            </button>
+
+            <span className="mx-0.5 sm:mx-1 h-4 w-[1px] shrink-0 bg-hairline-dark" />
+
+            <button
+              type="button"
+              onClick={() => {
+                setTrayOpen(false);
+                setPresetMenuOpen((v) => !v);
+              }}
+              className="press-btn flex h-8 min-w-0 items-center gap-1 rounded-[7px] px-1.5 sm:px-2 text-[12px] font-medium text-wall hover:bg-spray-hover max-w-[96px] sm:max-w-[144px] min-[1440px]:max-w-[180px]"
+            >
+              <span className="truncate">
+                {config.presetId === "blank"
+                  ? "Blank Canvas"
+                  : STYLE_PRESETS.find((p) => p.id === config.presetId)?.name ??
+                    preset.name}
+              </span>
+              <GuidanceIcon
+                name="down-arrow"
+                size={12}
+                className={`shrink-0 text-ash-dark transition-transform duration-150 ${
+                  presetMenuOpen ? "rotate-180 text-pink-vivid" : ""
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Preset Switcher Popover */}
+          {presetMenuOpen ? (
+            <div className="anim-pop-down absolute top-12 left-0 w-[256px] max-h-[60vh] overflow-y-auto spray-dock rounded-[12px] p-1.5">
+              <button
+                type="button"
+                onClick={() => navigateWithTransition("/studio/blank")}
+                className={`press-btn mb-1 flex w-full items-center justify-between rounded-[8px] border border-dashed border-hairline-dark px-3 py-2 text-left text-[12px] ${
+                  config.presetId === "blank"
+                    ? "bg-pink-soft text-pink-vivid border-pink-vivid"
+                    : "text-wall hover:bg-spray-hover"
+                }`}
+              >
+                <span>Blank Canvas</span>
+                <GuidanceIcon name="more-add-plus" size={12} />
+              </button>
+              {STYLE_PRESETS.map((p) => {
+                const active = p.slug === preset.slug;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => navigateWithTransition(`/studio/${p.slug}`)}
+                    className={`press-btn flex w-full items-center justify-between rounded-[8px] px-3 py-1.5 text-left text-[12px] ${
+                      active
+                        ? "bg-pink-soft text-wall font-medium"
+                        : "text-ash-dark hover:bg-spray-hover hover:text-wall"
+                    }`}
+                  >
+                    <span className="truncate">{p.name}</span>
+                    {active ? (
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-pink-vivid" />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+
+        {/* TOP-RIGHT: Undo/Redo (always visible, including mobile), Share/Copy/Tray, Format & Export */}
+        <div className="pointer-events-auto relative flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="spray-dock flex items-center rounded-[10px] p-1">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={past.length === 0}
+              aria-label="Undo"
+              title="Undo (Ctrl+Z)"
+              className="press-btn flex h-8 w-7 sm:w-8 items-center justify-center rounded-[7px] text-wall hover:bg-spray-hover disabled:opacity-30"
+            >
+              <GuidanceIcon
+                name="left-angle-arrow"
+                size={15}
+                className="-scale-x-100"
+              />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={future.length === 0}
+              aria-label="Redo"
+              title="Redo (Ctrl+Shift+Z)"
+              className="press-btn flex h-8 w-7 sm:w-8 items-center justify-center rounded-[7px] text-wall hover:bg-spray-hover disabled:opacity-30"
+            >
+              <GuidanceIcon name="left-angle-arrow" size={15} />
+            </button>
+
+            <span className="mx-1 hidden md:block h-4 w-[1px] bg-hairline-dark" />
+            <button
+              type="button"
+              onClick={handleShareRemix}
+              aria-label="Copy share link"
+              title="Share remix link"
+              className="press-btn hidden md:flex h-8 w-8 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
+            >
+              <GuidanceIcon name="share" size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyQuick}
+              aria-label="Copy PNG"
+              title="Copy transparent PNG"
+              className="press-btn hidden md:flex h-8 w-8 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
+            >
+              <GuidanceIcon name="send" size={15} />
+            </button>
+            <span className="mx-1 hidden md:block h-4 w-[1px] bg-hairline-dark" />
+            <button
+              type="button"
+              onClick={() => {
+                setPresetMenuOpen(false);
+                setTrayOpen((v) => !v);
+              }}
+              aria-expanded={trayOpen}
+              title="Slap Tray"
+              className={`press-btn hidden md:flex h-8 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium ${
+                trayOpen
+                  ? "bg-pink-228 text-white"
+                  : "text-ash-dark hover:bg-spray-hover hover:text-wall"
+              }`}
+            >
+              <GuidanceIcon name="folder" size={14} />
+              <span className="font-mono text-[10px]">{tray.length}</span>
+            </button>
+          </div>
 
           <button
             type="button"
-            aria-pressed={sidebarOpen}
-            onClick={handleToggleSidebar}
-            className={`press-btn flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] font-medium ${
-              sidebarOpen
-                ? "bg-pink-228 text-white"
-                : "text-wall hover:bg-spray-hover"
+            aria-pressed={inspectorOpen}
+            aria-label="Toggle format inspector"
+            title="Toggle Format Inspector"
+            onClick={handleToggleInspector}
+            className={`press-btn flex h-10 items-center gap-1.5 rounded-[10px] border px-2.5 min-[1440px]:px-3 text-[12px] font-medium ${
+              inspectorOpen
+                ? "border-pink-vivid bg-pink-soft text-wall"
+                : "border-hairline-dark spray-dock text-wall hover:border-pink-vivid"
             }`}
           >
-            <GuidanceIcon name="gallery" size={14} />
-            <span className="hidden md:inline">Components</span>
+            <GuidanceIcon name="settings" size={15} />
+            <span
+              className={
+                sidebarOpen && inspectorOpen
+                  ? "hidden min-[1440px]:inline"
+                  : "hidden lg:inline"
+              }
+            >
+              Format
+            </span>
           </button>
-
-          <span className="mx-1 h-4 w-[1px] bg-hairline-dark" />
 
           <button
             type="button"
             onClick={() => {
               setTrayOpen(false);
-              setPresetMenuOpen((v) => !v);
+              setExportOpen(true);
             }}
-            className="press-btn flex h-8 items-center gap-1.5 rounded-[7px] px-2 text-[12px] font-medium text-wall hover:bg-spray-hover max-w-[140px] sm:max-w-[180px]"
+            className="press-btn inline-flex h-10 items-center gap-1.5 sm:gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] font-semibold text-white shadow-lg shadow-pink-228/25"
           >
-            <span className="truncate">
-              {config.presetId === "blank"
-                ? "Blank Canvas"
-                : STYLE_PRESETS.find((p) => p.id === config.presetId)?.name ??
-                  preset.name}
-            </span>
-            <GuidanceIcon
-              name="down-arrow"
-              size={12}
-              className={`shrink-0 text-ash-dark transition-transform duration-150 ${
-                presetMenuOpen ? "rotate-180 text-pink-vivid" : ""
-              }`}
-            />
+            <GuidanceIcon name="down-arrow" size={15} />
+            <span>Export</span>
           </button>
-        </div>
 
-        {/* Preset Switcher Popover */}
-        {presetMenuOpen ? (
-          <div className="anim-pop-down absolute top-12 left-0 w-[256px] max-h-[60vh] overflow-y-auto spray-dock rounded-[12px] p-1.5">
-            <button
-              type="button"
-              onClick={() => navigateWithTransition("/studio/blank")}
-              className={`press-btn mb-1 flex w-full items-center justify-between rounded-[8px] border border-dashed border-hairline-dark px-3 py-2 text-left text-[12px] ${
-                config.presetId === "blank"
-                  ? "bg-pink-soft text-pink-vivid border-pink-vivid"
-                  : "text-wall hover:bg-spray-hover"
-              }`}
-            >
-              <span>Blank Canvas</span>
-              <GuidanceIcon name="more-add-plus" size={12} />
-            </button>
-            {STYLE_PRESETS.map((p) => {
-              const active = p.slug === preset.slug;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => navigateWithTransition(`/studio/${p.slug}`)}
-                  className={`press-btn flex w-full items-center justify-between rounded-[8px] px-3 py-1.5 text-left text-[12px] ${
-                    active
-                      ? "bg-pink-soft text-wall font-medium"
-                      : "text-ash-dark hover:bg-spray-hover hover:text-wall"
-                  }`}
-                >
-                  <span className="truncate">{p.name}</span>
-                  {active ? (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-pink-vivid" />
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+          {/* Compact Tray Popover */}
+          {trayOpen ? (
+            <div className="anim-pop-down absolute top-12 right-0 w-[290px] max-h-[60vh] overflow-y-auto spray-dock rounded-[12px] p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-semibold text-wall">
+                  Slap Tray ({tray.length})
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleSaveToTray}
+                    className="press-btn rounded-[6px] bg-pink-228 px-2 py-1 font-mono text-[10px] font-semibold text-white hover:bg-pink-vivid"
+                  >
+                    + Stash Current
+                  </button>
+                  <Link
+                    href="/tools/sheet"
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey) return;
+                      e.preventDefault();
+                      navigateWithTransition("/tools/sheet");
+                    }}
+                    className="press-btn rounded-[6px] border border-hairline-dark bg-spray px-2 py-1 font-mono text-[10px] text-wall hover:border-pink-vivid"
+                  >
+                    Sheet
+                  </Link>
+                </div>
+              </div>
+
+              {tray.length === 0 ? (
+                <p className="py-4 text-center font-mono text-[10px] text-ash-dark">
+                  Nothing in the tray yet. Stash a slap to build a print sheet.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  {tray.map((item) => (
+                    <div
+                      key={item.id}
+                      className="group relative flex flex-col items-center gap-1 rounded-[8px] border border-hairline-dark bg-spray p-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfig(item.config);
+                          setTrayOpen(false);
+                          pushToast(`Loaded ${item.name}`);
+                        }}
+                        className="flex w-full flex-col items-center gap-1"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.dataUrl}
+                          alt={item.name}
+                          className="h-14 w-full object-contain"
+                        />
+                        <span className="w-full truncate text-center font-mono text-[9px] text-ash-dark group-hover:text-wall">
+                          {item.name}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeFromTray(item.id)}
+                        aria-label={`Remove ${item.name}`}
+                        className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-spray-stage/90 text-ash-dark opacity-0 group-hover:opacity-100 hover:text-rose-400"
+                      >
+                        <GuidanceIcon name="remove-x-cross" size={10} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
       </div>
 
-      {/* FLOATING BOTTOM-CENTER: COMPACT DRAW / SELECT / PAN TOOL PILL */}
-      <div className="fixed inset-x-0 bottom-4 z-30 flex flex-col items-center gap-2 px-4 pointer-events-none">
-        {drawTool !== "select" && drawTool !== "pan" ? (
+      {/* CONTEXTUAL BRUSH OPTIONS SUB-PILL (sits cleanly above the unified bottom bar) */}
+      {drawTool !== "select" && drawTool !== "pan" ? (
+        <div
+          className={`pointer-events-none fixed bottom-[62px] z-30 flex justify-center px-3 ${
+            sidebarOpen ? "left-0 xl:left-[294px]" : "left-0"
+          } ${inspectorOpen ? "right-0 xl:right-[306px]" : "right-0"}`}
+        >
           <div className="anim-pop-up pointer-events-auto spray-dock flex flex-wrap items-center justify-center gap-2 rounded-[12px] px-3 py-2">
             <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-pink-vivid">
               {drawTool}
@@ -1619,217 +1849,8 @@ export function StudioClient({ preset }: StudioClientProps) {
               Done (Esc)
             </button>
           </div>
-        ) : null}
-
-        <div
-          role="toolbar"
-          aria-label="Board tools"
-          className="pointer-events-auto spray-dock flex items-center gap-1 rounded-[12px] p-1"
-        >
-          {(
-            [
-              { id: "select", label: "Select", icon: "gallery" },
-              { id: "pan", label: "Pan", icon: "eye" },
-              { id: "mop", label: "Mop", icon: "pen" },
-              { id: "chisel", label: "Chisel", icon: "tools" },
-              { id: "spray", label: "Spray", icon: "high-voltage" },
-            ] as const
-          ).map((tool) => {
-            const active = drawTool === tool.id;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setDrawTool(tool.id);
-                  setActiveTagId(null);
-                }}
-                className={`press-btn flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[11px] font-medium ${
-                  active
-                    ? "bg-pink-228 text-white"
-                    : "text-ash-dark hover:bg-spray-hover hover:text-wall"
-                }`}
-              >
-                <GuidanceIcon name={tool.icon} size={14} />
-                <span>{tool.label}</span>
-              </button>
-            );
-          })}
         </div>
-      </div>
-
-      {/* FLOATING TOP-RIGHT: Undo/Redo, Share, Copy, Tray, Inspector Toggle & Export */}
-      <div
-        className={`fixed top-18 z-30 flex items-center gap-2 transition-[right] duration-200 ${
-          inspectorOpen ? "right-3 sm:right-4 xl:right-[316px]" : "right-3 sm:right-5"
-        }`}
-      >
-        <div className="spray-dock hidden md:flex items-center rounded-[10px] p-1">
-          <button
-            type="button"
-            onClick={undo}
-            disabled={past.length === 0}
-            aria-label="Undo"
-            title="Undo (Ctrl+Z)"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-wall hover:bg-spray-hover disabled:opacity-30"
-          >
-            <GuidanceIcon
-              name="left-angle-arrow"
-              size={15}
-              className="-scale-x-100"
-            />
-          </button>
-          <button
-            type="button"
-            onClick={redo}
-            disabled={future.length === 0}
-            aria-label="Redo"
-            title="Redo (Ctrl+Shift+Z)"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-wall hover:bg-spray-hover disabled:opacity-30"
-          >
-            <GuidanceIcon name="left-angle-arrow" size={15} />
-          </button>
-          <span className="mx-1 h-4 w-[1px] bg-hairline-dark" />
-          <button
-            type="button"
-            onClick={handleShareRemix}
-            aria-label="Copy share link"
-            title="Share remix link"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
-          >
-            <GuidanceIcon name="share" size={15} />
-          </button>
-          <button
-            type="button"
-            onClick={handleCopyQuick}
-            aria-label="Copy PNG"
-            title="Copy transparent PNG"
-            className="press-btn flex h-8 w-8 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
-          >
-            <GuidanceIcon name="send" size={15} />
-          </button>
-          <span className="mx-1 h-4 w-[1px] bg-hairline-dark" />
-          <button
-            type="button"
-            onClick={() => {
-              setPresetMenuOpen(false);
-              setTrayOpen((v) => !v);
-            }}
-            aria-expanded={trayOpen}
-            title="Slap Tray"
-            className={`press-btn flex h-8 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium ${
-              trayOpen
-                ? "bg-pink-228 text-white"
-                : "text-ash-dark hover:bg-spray-hover hover:text-wall"
-            }`}
-          >
-            <GuidanceIcon name="folder" size={14} />
-            <span className="font-mono text-[10px]">{tray.length}</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          aria-pressed={inspectorOpen}
-          onClick={handleToggleInspector}
-          title="Toggle Format Inspector"
-          className={`press-btn flex h-10 items-center gap-1.5 rounded-[10px] border px-3 text-[12px] font-medium ${
-            inspectorOpen
-              ? "border-pink-vivid bg-pink-soft text-wall"
-              : "border-hairline-dark spray-dock text-wall hover:border-pink-vivid"
-          }`}
-        >
-          <GuidanceIcon name="settings" size={15} />
-          <span className="hidden lg:inline">Format</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setTrayOpen(false);
-            setExportOpen(true);
-          }}
-          className="press-btn inline-flex h-10 items-center gap-2 rounded-[10px] bg-pink-228 hover:bg-pink-vivid px-3.5 text-[13px] font-semibold text-white shadow-lg shadow-pink-228/25"
-        >
-          <GuidanceIcon name="down-arrow" size={15} />
-          <span>Export</span>
-        </button>
-
-        {/* Compact Tray Popover */}
-        {trayOpen ? (
-          <div className="anim-pop-down absolute top-12 right-0 w-[290px] max-h-[60vh] overflow-y-auto spray-dock rounded-[12px] p-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] font-semibold text-wall">
-                Slap Tray ({tray.length})
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleSaveToTray}
-                  className="press-btn rounded-[6px] bg-pink-228 px-2 py-1 font-mono text-[10px] font-semibold text-white hover:bg-pink-vivid"
-                >
-                  + Stash Current
-                </button>
-                <Link
-                  href="/tools/sheet"
-                  onClick={(e) => {
-                    if (e.metaKey || e.ctrlKey) return;
-                    e.preventDefault();
-                    navigateWithTransition("/tools/sheet");
-                  }}
-                  className="press-btn rounded-[6px] border border-hairline-dark bg-spray px-2 py-1 font-mono text-[10px] text-wall hover:border-pink-vivid"
-                >
-                  Sheet
-                </Link>
-              </div>
-            </div>
-
-            {tray.length === 0 ? (
-              <p className="py-4 text-center font-mono text-[10px] text-ash-dark">
-                Nothing in the tray yet. Stash a slap to build a print sheet.
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                {tray.map((item) => (
-                  <div
-                    key={item.id}
-                    className="group relative flex flex-col items-center gap-1 rounded-[8px] border border-hairline-dark bg-spray p-2"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfig(item.config);
-                        setTrayOpen(false);
-                        pushToast(`Loaded ${item.name}`);
-                      }}
-                      className="flex w-full flex-col items-center gap-1"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.dataUrl}
-                        alt={item.name}
-                        className="h-14 w-full object-contain"
-                      />
-                      <span className="w-full truncate text-center font-mono text-[9px] text-ash-dark group-hover:text-wall">
-                        {item.name}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeFromTray(item.id)}
-                      aria-label={`Remove ${item.name}`}
-                      className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-spray-stage/90 text-ash-dark opacity-0 group-hover:opacity-100 hover:text-rose-400"
-                    >
-                      <GuidanceIcon name="remove-x-cross" size={10} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : null}
-      </div>
+      ) : null}
 
       {exportOpen ? (
         <ExportDialog

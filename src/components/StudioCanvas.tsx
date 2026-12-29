@@ -53,6 +53,7 @@ interface StudioCanvasProps {
   sidebarOpen?: boolean;
   inspectorOpen?: boolean;
   drawTool?: "select" | "pan" | BrushType;
+  onSelectDrawTool?: (tool: "select" | "pan" | BrushType) => void;
   drawColor?: string;
   drawSize?: number;
   drawDrips?: boolean;
@@ -280,6 +281,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   sidebarOpen = false,
   inspectorOpen = false,
   drawTool = "select",
+  onSelectDrawTool,
   drawColor = "#FD2AB0",
   drawSize = 14,
   drawDrips = true,
@@ -1940,7 +1942,7 @@ export const StudioCanvas = memo(function StudioCanvas({
       style={{
         backgroundPosition: `${pan.x}px ${pan.y}px`,
       }}
-      className={`relative flex flex-1 w-full items-center justify-center overflow-hidden select-none pb-8 pt-16 px-6 transition-[padding] duration-200 ${
+      className={`relative flex flex-1 w-full items-center justify-center overflow-hidden select-none pt-[72px] pb-[72px] px-4 sm:px-6 transition-[padding] duration-200 ${
         drawTool !== "select" && drawTool !== "pan"
           ? "cursor-crosshair"
           : isPanning
@@ -2876,51 +2878,93 @@ export const StudioCanvas = memo(function StudioCanvas({
         </div>
       ) : null}
 
-      {/* Draw.io Bottom-Right Zoom & Pan Reset Bar */}
+      {/* Unified Bottom Canvas Bar: Board Tools + Zoom Pill (never overlaps at any width) */}
       <div
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className={`fixed bottom-4 z-30 hidden sm:flex items-center gap-0.5 rounded-[10px] spray-dock p-1 font-mono text-[11px] transition-[right] duration-200 ${
-          inspectorOpen ? "right-4 xl:right-[316px]" : "right-4"
-        }`}
+        className={`pointer-events-none fixed bottom-4 z-30 flex items-center justify-center gap-2 px-3 ${
+          sidebarOpen ? "left-0 xl:left-[294px]" : "left-0"
+        } ${inspectorOpen ? "right-0 xl:right-[306px]" : "right-0"}`}
       >
-        <button
-          type="button"
-          aria-label="Zoom out"
-          onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.15).toFixed(2)))}
-          className="press-btn flex h-7 w-7 items-center justify-center rounded-[6px] text-ash-dark hover:bg-spray-hover hover:text-wall"
-        >
-          -
-        </button>
-        <button
-          type="button"
-          aria-label="Reset zoom and pan"
-          onClick={() => {
-            setZoom(1);
-            setPan({ x: 0, y: 0 });
-          }}
-          className="press-btn h-7 rounded-[6px] px-2 text-wall hover:bg-spray-hover"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          onClick={() => setZoom((z) => Math.min(3.0, +(z + 0.15).toFixed(2)))}
-          className="press-btn flex h-7 w-7 items-center justify-center rounded-[6px] text-ash-dark hover:bg-spray-hover hover:text-wall"
-        >
-          +
-        </button>
-        <span className="mx-0.5 h-4 w-[1px] bg-hairline-dark" />
-        <button
-          type="button"
-          aria-label="Fit composition to screen"
-          title="Fit all layers to view"
-          onClick={handleFitToScreen}
-          className="press-btn h-7 rounded-[6px] px-2 text-ash-dark hover:bg-spray-hover hover:text-wall"
-        >
-          Fit
-        </button>
+        {onSelectDrawTool ? (
+          <div
+            role="toolbar"
+            aria-label="Board tools"
+            className="pointer-events-auto spray-dock flex items-center gap-0.5 sm:gap-1 rounded-[12px] p-1"
+          >
+            {(
+              [
+                { id: "select", label: "Select", icon: "gallery" },
+                { id: "pan", label: "Pan", icon: "eye" },
+                { id: "mop", label: "Mop", icon: "pen" },
+                { id: "chisel", label: "Chisel", icon: "tools" },
+                { id: "spray", label: "Spray", icon: "high-voltage" },
+              ] as const
+            ).map((tool) => {
+              const active = drawTool === tool.id;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSelectDrawTool(tool.id)}
+                  className={`press-btn flex h-8 items-center gap-1 sm:gap-1.5 rounded-[8px] px-2 sm:px-2.5 text-[11px] font-medium ${
+                    active
+                      ? "bg-pink-228 text-white"
+                      : "text-ash-dark hover:bg-spray-hover hover:text-wall"
+                  }`}
+                >
+                  <GuidanceIcon name={tool.icon} size={14} />
+                  <span>{tool.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <div className="pointer-events-auto hidden sm:flex items-center gap-0.5 rounded-[12px] spray-dock p-1 font-mono text-[11px]">
+          <button
+            type="button"
+            aria-label="Zoom out"
+            onClick={() =>
+              setZoom((z) => Math.max(0.25, +(z - 0.15).toFixed(2)))
+            }
+            className="press-btn flex h-8 w-7 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
+          >
+            -
+          </button>
+          <button
+            type="button"
+            aria-label="Reset zoom and pan"
+            onClick={() => {
+              setZoom(1);
+              setPan({ x: 0, y: 0 });
+            }}
+            className="press-btn h-8 rounded-[7px] px-1.5 text-wall hover:bg-spray-hover"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() =>
+              setZoom((z) => Math.min(3.0, +(z + 0.15).toFixed(2)))
+            }
+            className="press-btn flex h-8 w-7 items-center justify-center rounded-[7px] text-ash-dark hover:bg-spray-hover hover:text-wall"
+          >
+            +
+          </button>
+          <span className="mx-0.5 h-4 w-[1px] bg-hairline-dark" />
+          <button
+            type="button"
+            aria-label="Fit composition to screen"
+            title="Fit all layers to view"
+            onClick={handleFitToScreen}
+            className="press-btn h-8 rounded-[7px] px-2 text-ash-dark hover:bg-spray-hover hover:text-wall"
+          >
+            Fit
+          </button>
+        </div>
       </div>
     </div>
   );

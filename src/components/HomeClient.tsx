@@ -109,8 +109,8 @@ export function HomeClient() {
               value={previewText}
               onChange={(e) => setPreviewText(e.target.value)}
               maxLength={24}
-              placeholder="type something worth slapping..."
-              className="w-full bg-transparent py-2 font-display lowercase text-[40px] sm:text-[56px] lg:text-[68px] leading-[1.12] tracking-[0.015em] text-spray placeholder:text-ash/45 focus:outline-none focus-visible:outline-none"
+              placeholder="type your tag..."
+              className="w-full bg-transparent py-2 font-display lowercase text-[32px] min-[430px]:text-[40px] sm:text-[56px] lg:text-[68px] leading-[1.12] tracking-[0.015em] text-spray placeholder:text-ash/45 focus:outline-none focus-visible:outline-none"
             />
 
             <div className="flex shrink-0 items-center gap-1.5 pb-1">
