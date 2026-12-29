@@ -7,7 +7,11 @@ import type {
   StickerConfig,
   StickerStamp,
 } from "@/presets/types";
-import { normalizeRawStrokeToStamp } from "@/engine/freehandStroke";
+import {
+  drawLivePreviewStroke,
+  mergeStrokeIntoStamp,
+  normalizeRawStrokeToStamp,
+} from "@/engine/freehandStroke";
 import {
   WORLD_REF_H,
   WORLD_REF_W,
@@ -51,7 +55,10 @@ interface StudioCanvasProps {
   drawColor?: string;
   drawSize?: number;
   drawDrips?: boolean;
+  drawGroupStrokes?: boolean;
+  activeTagId?: string | null;
   onCommitStroke?: (stamp: StickerStamp) => void;
+  onMergeStroke?: (targetId: string, updated: StickerStamp) => void;
   onDeleteBaseTemplate?: () => void;
   selectedLayerId: string | null;
   selectedLayerIds?: string[];
@@ -275,7 +282,10 @@ export const StudioCanvas = memo(function StudioCanvas({
   drawColor = "#FD2AB0",
   drawSize = 14,
   drawDrips = true,
+  drawGroupStrokes = true,
+  activeTagId = null,
   onCommitStroke,
+  onMergeStroke,
   onDeleteBaseTemplate,
   selectedLayerId,
   selectedLayerIds = [],
@@ -1748,20 +1758,14 @@ export const StudioCanvas = memo(function StudioCanvas({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const pts = drawPtsLocalRef.current;
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = drawColor;
-    ctx.lineWidth = Math.max(2, drawSize * z * dpr);
-    ctx.globalAlpha = drawTool === "spray" ? 0.65 : 0.94;
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) {
-      ctx.lineTo(pts[i][0], pts[i][1]);
-    }
-    ctx.stroke();
-    ctx.restore();
+    drawLivePreviewStroke(
+      ctx,
+      drawPtsLocalRef.current,
+      drawTool,
+      drawColor,
+      Math.max(2, drawSize * z * dpr),
+      drawDrips
+    );
   };
 
   const finishDrawStroke = (e?: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1784,20 +1788,34 @@ export const StudioCanvas = memo(function StudioCanvas({
     drawPtsWorldRef.current = [];
     drawPtsLocalRef.current = [];
 
-    if (
-      drawTool !== "select" &&
-      drawTool !== "pan" &&
-      pts.length >= 2 &&
-      onCommitStroke
-    ) {
-      const stamp = normalizeRawStrokeToStamp(pts, WORLD_REF_W, WORLD_REF_H, {
-        brush: drawTool,
-        color: drawColor,
-        strokeSize: drawSize,
-        drips: drawDrips,
-      });
-      if (stamp) {
-        onCommitStroke(stamp);
+    if (drawTool !== "select" && drawTool !== "pan" && pts.length >= 2) {
+      if (drawGroupStrokes && activeTagId && onMergeStroke) {
+        const existing = (configRef.current.stamps ?? []).find(
+          (s) => s.id === activeTagId && s.kind === "stroke" && !s.locked
+        );
+        if (existing) {
+          const merged = mergeStrokeIntoStamp(
+            existing,
+            pts,
+            WORLD_REF_W,
+            WORLD_REF_H
+          );
+          if (merged) {
+            onMergeStroke(existing.id, merged);
+            return;
+          }
+        }
+      }
+      if (onCommitStroke) {
+        const stamp = normalizeRawStrokeToStamp(pts, WORLD_REF_W, WORLD_REF_H, {
+          brush: drawTool,
+          color: drawColor,
+          strokeSize: drawSize,
+          drips: drawDrips,
+        });
+        if (stamp) {
+          onCommitStroke(stamp);
+        }
       }
     }
   };

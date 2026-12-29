@@ -16,6 +16,7 @@ import {
 import { drawRawShape, getRawShapeBoxRatio } from "@/engine/rawShapes";
 import { drawFreehandStroke } from "@/engine/freehandStroke";
 import { drawStyledTextStamp } from "@/engine/styledTextStamp";
+import { applyInkEffectToCanvas, drawClippedImage } from "@/engine/imagePrep";
 import { loadStickerFont } from "@/lib/fontLoader";
 import { WORLD_REF_H, WORLD_REF_W, type WorldBox } from "@/engine/typographyPass";
 
@@ -89,9 +90,12 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
     strokeColor,
     brush,
     points,
+    strokePaths,
     strokeSize,
     drips,
     seed,
+    clipShape,
+    inkEffect,
     color,
     accentColor,
     hue,
@@ -169,6 +173,7 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
       const borderPx = Math.max(0, (borderWidth ?? 0) * (pxDim / 280));
       const tintAmt = Math.max(0, Math.min(100, tintStrength ?? 0));
       const hasRemap = Boolean(imageSrc && loadedImg && hasActiveColorMap(colorMap));
+      const hasInkFx = Boolean(inkEffect && inkEffect !== "none");
       const filterStr = buildStampColorFilter({
         hue,
         saturation,
@@ -179,22 +184,31 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
       const srcBuf = document.createElement("canvas");
       srcBuf.width = pxDim;
       srcBuf.height = pxDim;
-      const sCtx = srcBuf.getContext("2d", { willReadFrequently: hasRemap })!;
+      const sCtx = srcBuf.getContext("2d", {
+        willReadFrequently: hasRemap || hasInkFx,
+      })!;
       sCtx.translate(pxDim / 2, pxDim / 2);
 
       if (imageSrc && loadedImg) {
         const inner = pxDim - Math.ceil(borderPx * 2 + 24);
-        const ratio = loadedImg.naturalWidth / Math.max(1, loadedImg.naturalHeight);
-        const dw = ratio >= 1 ? inner : inner * ratio;
-        const dh = ratio >= 1 ? inner / ratio : inner;
-        sCtx.imageSmoothingEnabled = true;
-        sCtx.imageSmoothingQuality = "high";
-        sCtx.drawImage(loadedImg, -dw / 2, -dh / 2, dw, dh);
+        drawClippedImage(sCtx, loadedImg, inner, inner, clipShape);
 
         if (hasRemap) {
           sCtx.setTransform(1, 0, 0, 1, 0, 0);
           const palette = extractImageColorPalette(loadedImg, imageSrc);
           applyColorMapToCanvas(sCtx, pxDim, pxDim, palette, colorMap);
+        }
+
+        if (hasInkFx) {
+          sCtx.setTransform(1, 0, 0, 1, 0, 0);
+          applyInkEffectToCanvas(
+            sCtx,
+            pxDim,
+            pxDim,
+            inkEffect,
+            tintColor || "#FD2AB0",
+            accentColor || "#090809"
+          );
         }
       } else if (!imageSrc) {
         const innerSize = VECTOR_BASE_PX * 0.92 * dpr;
@@ -206,6 +220,17 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
           accentColor,
           partColors
         );
+        if (hasInkFx) {
+          sCtx.setTransform(1, 0, 0, 1, 0, 0);
+          applyInkEffectToCanvas(
+            sCtx,
+            pxDim,
+            pxDim,
+            inkEffect,
+            tintColor || "#FD2AB0",
+            accentColor || "#090809"
+          );
+        }
       }
 
       if (filterStr !== "none") {
@@ -304,9 +329,12 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
     strokeColor,
     brush,
     points,
+    strokePaths,
     strokeSize,
     drips,
     seed,
+    clipShape,
+    inkEffect,
     color,
     accentColor,
     hue,
@@ -388,6 +416,8 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
   const needsCanvasFx =
     Boolean(imageSrc) &&
     (hasActiveColorMap(stamp.colorMap) ||
+      Boolean(stamp.clipShape && stamp.clipShape !== "none") ||
+      Boolean(stamp.inkEffect && stamp.inkEffect !== "none") ||
       (stamp.tintStrength ?? 0) > 0 ||
       (stamp.borderWidth ?? 0) > 0);
   const imgColorFilter =

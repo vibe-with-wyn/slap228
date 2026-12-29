@@ -42,6 +42,49 @@ export function simplifyPoints(
   return [pts[0], pts[pts.length - 1]];
 }
 
+function normalizeWorldPaths(
+  worldPaths: [number, number][][],
+  worldW: number,
+  worldH: number,
+  strokeSize: number
+) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (const path of worldPaths) {
+    for (const [x, y] of path) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+
+  const pad = Math.max(24, strokeSize * 1.8);
+  const spanW = Math.max(48, maxX - minX + pad * 2);
+  const spanH = Math.max(48, maxY - minY + pad * 2);
+  const boxDim = Math.max(spanW, spanH);
+
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+
+  const normPaths: [number, number][][] = worldPaths.map((path) =>
+    path.map(([x, y]) => [
+      Number(((x - cx) / boxDim).toFixed(4)),
+      Number(((y - cy) / boxDim).toFixed(4)),
+    ])
+  );
+
+  return {
+    x: Math.max(-0.65, Math.min(0.65, cx / worldW)),
+    y: Math.max(-0.65, Math.min(0.65, cy / worldH)),
+    scale: Math.max(0.14, Math.min(1.6, boxDim / worldH)),
+    normPaths,
+  };
+}
+
 /**
  * Converts a live world-coordinate pointer path (in WORLD_REF_W x WORLD_REF_H space,
  * centered at 0,0) into a normalized StickerStamp ready for IndependentStampLayer & 300 DPI export.
@@ -62,44 +105,26 @@ export function normalizeRawStrokeToStamp(
   const simplified = simplifyPoints(rawWorldPts, 2.0);
   if (simplified.length < 2) return null;
 
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const [x, y] of simplified) {
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-  }
+  const { x, y, scale, normPaths } = normalizeWorldPaths(
+    [simplified],
+    worldW,
+    worldH,
+    opts.strokeSize
+  );
 
-  const pad = Math.max(24, opts.strokeSize * 1.8);
-  const spanW = Math.max(48, maxX - minX + pad * 2);
-  const spanH = Math.max(48, maxY - minY + pad * 2);
-  const boxDim = Math.max(spanW, spanH);
-
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-
-  const normPts: [number, number][] = simplified.map(([x, y]) => [
-    Number(((x - cx) / boxDim).toFixed(4)),
-    Number(((y - cy) / boxDim).toFixed(4)),
-  ]);
-
-  const scale = Math.max(0.14, Math.min(1.5, boxDim / worldH));
   const brushLabel =
     opts.brush === "mop"
-      ? "Mop Stroke"
+      ? "Mop Tag"
       : opts.brush === "chisel"
         ? "Chisel Tag"
-        : "Spray Mist";
+        : "Spray Tag";
 
   return {
     id: `stroke-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     kind: "stroke",
     label: brushLabel,
-    x: Math.max(-0.65, Math.min(0.65, cx / worldW)),
-    y: Math.max(-0.65, Math.min(0.65, cy / worldH)),
+    x,
+    y,
     scale,
     rotation: 0,
     color: opts.color,
@@ -107,11 +132,73 @@ export function normalizeRawStrokeToStamp(
     layer: "front",
     opacity: 1,
     brush: opts.brush,
-    points: normPts,
+    points: normPaths[0],
+    strokePaths: normPaths,
     strokeSize: opts.strokeSize,
     outlineWidth: 0,
     drips: opts.brush === "mop" ? Boolean(opts.drips) : false,
     seed: Math.floor(Math.random() * 100000),
+  };
+}
+
+/**
+ * Appends a new world-coordinate stroke into an existing freehand Tag layer,
+ * recomputing the unified bounding box so multi-stroke words stay ONE clean layer.
+ */
+export function mergeStrokeIntoStamp(
+  existing: StickerStamp,
+  rawWorldPts: [number, number][],
+  worldW: number,
+  worldH: number
+): StickerStamp | null {
+  if (rawWorldPts.length < 2) return null;
+  const simplified = simplifyPoints(rawWorldPts, 2.0);
+  if (simplified.length < 2) return null;
+
+  const oldPaths =
+    existing.strokePaths && existing.strokePaths.length > 0
+      ? existing.strokePaths
+      : existing.points && existing.points.length >= 2
+        ? [existing.points]
+        : [];
+  if (oldPaths.length === 0) return null;
+
+  const oldCx = existing.x * worldW;
+  const oldCy = existing.y * worldH;
+  const oldBox = Math.max(36, existing.scale * worldH);
+  const rad = ((existing.rotation || 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const fx = existing.flipX ? -1 : 1;
+  const fy = existing.flipY ? -1 : 1;
+
+  // Recover existing paths back into world coordinates
+  const recoveredWorldPaths: [number, number][][] = oldPaths.map((path) =>
+    path.map(([nx, ny]) => {
+      const lx = nx * oldBox * fx;
+      const ly = ny * oldBox * fy;
+      return [oldCx + lx * cos - ly * sin, oldCy + lx * sin + ly * cos];
+    })
+  );
+
+  const combined = [...recoveredWorldPaths, simplified];
+  const { x, y, scale, normPaths } = normalizeWorldPaths(
+    combined,
+    worldW,
+    worldH,
+    existing.strokeSize ?? 14
+  );
+
+  return {
+    ...existing,
+    x,
+    y,
+    scale,
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+    points: normPaths[0],
+    strokePaths: normPaths,
   };
 }
 
@@ -145,37 +232,22 @@ function traceSmoothPolyline(
   ctx.lineTo(last[0], last[1]);
 }
 
-/**
- * Pure Canvas 2D renderer for freehand Mop, Chisel, and Spray strokes.
- * Expects `stamp.points` normalized in [-0.5..0.5], scaled by `size` around (0, 0).
- */
-export function drawFreehandStroke(
+function drawSingleBrushPath(
   ctx: CanvasRenderingContext2D,
-  stamp: StickerStamp,
-  size: number
+  pts: [number, number][],
+  opts: {
+    brush: BrushType;
+    color: string;
+    outlineColor: string;
+    baseWidth: number;
+    outlineW: number;
+    drips: boolean;
+    seed: number;
+    opacity: number;
+  }
 ) {
-  const normPts = stamp.points;
-  if (!normPts || normPts.length < 2) return;
-
-  const pts: [number, number][] = normPts.map(([nx, ny]) => [
-    nx * size,
-    ny * size,
-  ]);
-  const brush: BrushType = stamp.brush ?? "mop";
-  const color = stamp.color || "#FD2AB0";
-  const outlineColor = stamp.accentColor || "#090809";
-  const baseWidth = Math.max(
-    2,
-    ((stamp.strokeSize ?? 14) / 220) * size
-  );
-  const outlineW = Math.max(
-    0,
-    ((stamp.outlineWidth ?? 0) / 220) * size
-  );
-
-  ctx.save();
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
+  const { brush, color, outlineColor, baseWidth, outlineW, drips, seed, opacity } =
+    opts;
 
   if (brush === "mop") {
     if (outlineW > 0) {
@@ -196,9 +268,8 @@ export function drawFreehandStroke(
     ctx.lineWidth = Math.max(1.5, baseWidth * 0.22);
     ctx.stroke();
 
-    // Optional deterministic paint drips hanging off lower bends
-    if (stamp.drips) {
-      const rand = seededRand(stamp.seed ?? 228);
+    if (drips) {
+      const rand = seededRand(seed);
       const step = Math.max(2, Math.floor(pts.length / 5));
       for (let i = 1; i < pts.length; i += step) {
         if (rand() < 0.35) continue;
@@ -223,7 +294,6 @@ export function drawFreehandStroke(
       }
     }
   } else if (brush === "chisel") {
-    // 45-degree broad calligraphic nib polygon stamped smoothly along path
     const nibLen = baseWidth * 1.15;
     const angle = -Math.PI / 4;
     const ox = Math.cos(angle) * (nibLen / 2);
@@ -247,7 +317,6 @@ export function drawFreehandStroke(
         ctx.fill();
         ctx.stroke();
       }
-      // End caps
       for (const [px, py] of [pts[0], pts[pts.length - 1]]) {
         ctx.beginPath();
         ctx.moveTo(px - ox, py - oy);
@@ -256,13 +325,10 @@ export function drawFreehandStroke(
       }
     };
 
-    if (outlineW > 0) {
-      drawRibbon(outlineColor, outlineW);
-    }
+    if (outlineW > 0) drawRibbon(outlineColor, outlineW);
     drawRibbon(color, 0);
   } else {
-    // Spray aerosol: soft core + deterministic fat-cap mist speckles
-    const rand = seededRand(stamp.seed ?? 991);
+    const rand = seededRand(seed);
 
     if (outlineW > 0) {
       traceSmoothPolyline(ctx, pts);
@@ -270,7 +336,7 @@ export function drawFreehandStroke(
       ctx.lineWidth = baseWidth * 0.95 + outlineW * 2;
       ctx.globalAlpha *= 0.85;
       ctx.stroke();
-      ctx.globalAlpha = stamp.opacity ?? 1;
+      ctx.globalAlpha = opacity;
     }
 
     ctx.save();
@@ -292,8 +358,7 @@ export function drawFreehandStroke(
         const t = s / steps;
         const bx = x1 + (x2 - x1) * t;
         const by = y1 + (y2 - y1) * t;
-        const dots = 9;
-        for (let d = 0; d < dots; d++) {
+        for (let d = 0; d < 9; d++) {
           const a = rand() * Math.PI * 2;
           const dist = Math.pow(rand(), 0.7) * radius;
           const dr = Math.max(0.8, (0.6 + rand() * 1.6) * (baseWidth / 12));
@@ -304,6 +369,84 @@ export function drawFreehandStroke(
       }
     }
   }
+}
+
+/**
+ * Live pointer preview renderer matching the exact active Mop, Chisel, or Spray
+ * nib right under the user's cursor while drawing on the overlay canvas.
+ */
+export function drawLivePreviewStroke(
+  ctx: CanvasRenderingContext2D,
+  localPts: [number, number][],
+  brush: BrushType,
+  color: string,
+  baseWidthPx: number,
+  drips: boolean
+) {
+  if (localPts.length < 2) return;
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  drawSingleBrushPath(ctx, localPts, {
+    brush,
+    color,
+    outlineColor: "#090809",
+    baseWidth: Math.max(2, baseWidthPx),
+    outlineW: 0,
+    drips,
+    seed: 228,
+    opacity: 1,
+  });
+  ctx.restore();
+}
+
+/**
+ * Pure Canvas 2D renderer for single or multi-stroke Mop, Chisel, and Spray tags.
+ * Expects normalized paths in [-0.5..0.5], scaled by `size` around (0, 0).
+ */
+export function drawFreehandStroke(
+  ctx: CanvasRenderingContext2D,
+  stamp: StickerStamp,
+  size: number
+) {
+  const normPaths =
+    stamp.strokePaths && stamp.strokePaths.length > 0
+      ? stamp.strokePaths
+      : stamp.points && stamp.points.length >= 2
+        ? [stamp.points]
+        : [];
+  if (normPaths.length === 0) return;
+
+  const brush: BrushType = stamp.brush ?? "mop";
+  const color = stamp.color || "#FD2AB0";
+  const outlineColor = stamp.accentColor || "#090809";
+  const baseWidth = Math.max(2, ((stamp.strokeSize ?? 14) / 220) * size);
+  const outlineW = Math.max(0, ((stamp.outlineWidth ?? 0) / 220) * size);
+  const drips = Boolean(stamp.drips);
+  const baseSeed = stamp.seed ?? 228;
+  const opacity = stamp.opacity ?? 1;
+
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  normPaths.forEach((normPts, idx) => {
+    if (normPts.length < 2) return;
+    const pts: [number, number][] = normPts.map(([nx, ny]) => [
+      nx * size,
+      ny * size,
+    ]);
+    drawSingleBrushPath(ctx, pts, {
+      brush,
+      color,
+      outlineColor,
+      baseWidth,
+      outlineW,
+      drips,
+      seed: baseSeed + idx * 97,
+      opacity,
+    });
+  });
 
   ctx.restore();
 }

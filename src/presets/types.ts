@@ -97,6 +97,16 @@ export type ShapeFillMode =
 
 export type BrushType = "mop" | "chisel" | "spray";
 
+export type ClipShapeType =
+  | "none"
+  | "circle"
+  | "oval"
+  | "rounded"
+  | "starburst"
+  | "jagged";
+
+export type InkEffectType = "none" | "xerox" | "halftone" | "duotone";
+
 export interface StickerStamp {
   id: string;
   kind: string; // Built-in StickerLibrary id, "upload", "text", "shape", or "stroke"
@@ -114,6 +124,12 @@ export interface StickerStamp {
   locked?: boolean;
   hidden?: boolean;
   customSrc?: string;
+  /** Original un-cutout image source saved before 1-click Remove BG so user can restore anytime */
+  originalSrc?: string;
+  /** Non-destructive shape crop mask for uploads & raster stickers */
+  clipShape?: ClipShapeType;
+  /** Per-layer street ink filter (Xerox / Halftone / Duotone) */
+  inkEffect?: InkEffectType;
   /** Optional text stamp properties when kind === "text" */
   text?: string;
   fontFamily?: string;
@@ -146,7 +162,8 @@ export interface StickerStamp {
   strokeColor?: string;
   /** Optional freehand drawing stroke properties when kind === "stroke" */
   brush?: BrushType;
-  points?: [number, number][]; // Normalized within [-0.5..0.5] local stroke box
+  points?: [number, number][]; // Legacy single path normalized within [-0.5..0.5]
+  strokePaths?: [number, number][][]; // Multi-stroke combined handstyle tag normalized within [-0.5..0.5]
   strokeSize?: number; // Relative brush width (4..44)
   drips?: boolean;
   seed?: number;
