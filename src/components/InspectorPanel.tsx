@@ -1571,7 +1571,7 @@ export const InspectorPanel = memo(function InspectorPanel({
                   />
                 ) : null}
                 <SliderField
-                  label="Cutline Border"
+                  label="Layer Cutline"
                   value={selectedStamp.borderWidth ?? 0}
                   display={`${selectedStamp.borderWidth ?? 0}px`}
                   min={0}
@@ -1589,6 +1589,21 @@ export const InspectorPanel = memo(function InspectorPanel({
                     }
                     ariaPrefix="sticker border"
                   />
+                ) : null}
+                {!isCardSubstrate(config.substrate) && config.dieCutWidth > 0 ? (
+                  <div className="flex items-center justify-between gap-2 rounded-[7px] border border-hairline-dark bg-spray px-2.5 py-1.5">
+                    <span className="font-mono text-[10px] text-ash-dark">
+                      Board vinyl cutline:{" "}
+                      <strong className="text-wall">{config.dieCutWidth}px</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ dieCutWidth: 0 })}
+                      className="press-btn rounded-[5px] border border-hairline-dark px-1.5 py-0.5 font-mono text-[10px] text-wall hover:border-pink-vivid hover:text-pink-vivid"
+                    >
+                      Off
+                    </button>
+                  </div>
                 ) : null}
               </div>
             </>
@@ -2045,21 +2060,36 @@ export const InspectorPanel = memo(function InspectorPanel({
             </p>
 
             <div className="space-y-2 border-t border-hairline-dark pt-2.5">
-              <SectionHeading>Combined Die-Cut Contour</SectionHeading>
+              <div className="flex items-center justify-between gap-2">
+                <SectionHeading>Board Vinyl Border</SectionHeading>
+                {config.dieCutWidth > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ dieCutWidth: 0 })}
+                    className="press-btn rounded-[5px] border border-hairline-dark bg-spray px-1.5 py-0.5 font-mono text-[9px] text-ash-dark hover:border-pink-vivid hover:text-wall"
+                  >
+                    Turn Off
+                  </button>
+                ) : null}
+              </div>
               <SliderField
                 label="Vinyl Border"
                 value={config.dieCutWidth}
-                display={`${config.dieCutWidth}px`}
+                display={
+                  config.dieCutWidth > 0 ? `${config.dieCutWidth}px` : "Off"
+                }
                 min={0}
                 max={44}
                 onChange={(v) => onUpdateConfig({ dieCutWidth: v })}
               />
-              <SwatchRow
-                label="Cut Color"
-                value={config.dieCutColor}
-                onChange={(hex) => onUpdateConfig({ dieCutColor: hex })}
-                ariaPrefix="die-cut border"
-              />
+              {config.dieCutWidth > 0 ? (
+                <SwatchRow
+                  label="Cut Color"
+                  value={config.dieCutColor}
+                  onChange={(hex) => onUpdateConfig({ dieCutColor: hex })}
+                  ariaPrefix="die-cut border"
+                />
+              ) : null}
             </div>
 
             <div className="space-y-2 border-t border-hairline-dark pt-2.5">

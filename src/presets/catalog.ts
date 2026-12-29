@@ -1646,7 +1646,7 @@ export const BLANK_CANVAS_PRESET: StylePreset = {
     extrudeColor: "#090809",
     substrate: "diecut",
     dieCutColor: "#FFFFFF",
-    dieCutWidth: 24,
+    dieCutWidth: 0,
     labelAccentColor: "#E32299",
     labelTopText: "PRIORITY SLAP 228",
     ornament: "none",
