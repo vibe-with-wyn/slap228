@@ -42,6 +42,16 @@ import { CustomColorPicker } from "./CustomColorPicker";
 import { DetailColorStrip, type DetailColorSlot } from "./DetailColorStrip";
 import { GuidanceIcon } from "./GuidanceIcon";
 
+export type AlignAction =
+  | "left"
+  | "centerH"
+  | "right"
+  | "top"
+  | "centerV"
+  | "bottom"
+  | "distributeH"
+  | "distributeV";
+
 interface InspectorPanelProps {
   open: boolean;
   onClose: () => void;
@@ -49,7 +59,12 @@ interface InspectorPanelProps {
   backdrop: BackdropType;
   onChangeBackdrop: (b: BackdropType) => void;
   selectedLayerId: string | null;
+  selectedLayerIds?: string[];
   onSelectLayer: (id: string | null) => void;
+  onAlignSelected?: (action: AlignAction) => void;
+  onBatchLayer?: (layer: "back" | "front") => void;
+  onDuplicateSelected?: () => void;
+  onDeleteSelected?: () => void;
   onUpdateConfig: (patch: Partial<StickerConfig>) => void;
   onUpdateStamp: (id: string, patch: Partial<StickerStamp>) => void;
   onDuplicateStamp: (id: string) => void;
@@ -237,7 +252,12 @@ export const InspectorPanel = memo(function InspectorPanel({
   backdrop,
   onChangeBackdrop,
   selectedLayerId,
+  selectedLayerIds = [],
   onSelectLayer,
+  onAlignSelected,
+  onBatchLayer,
+  onDuplicateSelected,
+  onDeleteSelected,
   onUpdateConfig,
   onUpdateStamp,
   onDuplicateStamp,
@@ -334,19 +354,22 @@ export const InspectorPanel = memo(function InspectorPanel({
     ...CURATED_FONTS.filter((f) => f.vibe === fontCat),
   ];
 
-  const headerTitle = selectedStamp
-    ? selectedStamp.kind === "shape"
-      ? `Shape: ${selectedStamp.label}`
-      : selectedStamp.kind === "text"
-        ? "Free Text"
-        : selectedStamp.kind === "stroke"
-          ? `Draw: ${selectedStamp.label}`
-          : selectedStamp.label
-    : isMainText
-      ? "Main Text"
-      : isBaseCard
-        ? "Base Card"
-        : "Whole Slap";
+  const isMultiSelect = selectedLayerIds.length > 1;
+  const headerTitle = isMultiSelect
+    ? `${selectedLayerIds.length} Layers Selected`
+    : selectedStamp
+      ? selectedStamp.kind === "shape"
+        ? `Shape: ${selectedStamp.label}`
+        : selectedStamp.kind === "text"
+          ? "Free Text"
+          : selectedStamp.kind === "stroke"
+            ? `Draw: ${selectedStamp.label}`
+            : selectedStamp.label
+      : isMainText
+        ? "Main Text"
+        : isBaseCard
+          ? "Base Card"
+          : "Whole Slap";
 
   const renderFontPicker = (
     activeFamily: string,
@@ -513,8 +536,96 @@ export const InspectorPanel = memo(function InspectorPanel({
 
       {/* Scrollable Inspector Body */}
       <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3.5">
+        {/* 0. MULTI-SELECT ALIGN & BATCH ACTIONS */}
+        {isMultiSelect ? (
+          <>
+            <p className="font-mono text-[10px] text-ash-dark/80">
+              Drag any selected item on the board to move all{" "}
+              {selectedLayerIds.length} together. Shift+click to add or drop
+              layers.
+            </p>
+
+            <div className="space-y-2 border-t border-hairline-dark pt-2.5">
+              <SectionHeading>Align Selected</SectionHeading>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: "left", label: "Left" },
+                    { id: "centerH", label: "Center X" },
+                    { id: "right", label: "Right" },
+                    { id: "top", label: "Top" },
+                    { id: "centerV", label: "Middle Y" },
+                    { id: "bottom", label: "Bottom" },
+                  ] as { id: AlignAction; label: string }[]
+                ).map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => onAlignSelected?.(a.id)}
+                    className="press-btn rounded-[6px] border border-hairline-dark bg-spray py-1.5 font-mono text-[10px] text-wall hover:border-pink-vivid"
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+              {selectedLayerIds.length >= 3 ? (
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onAlignSelected?.("distributeH")}
+                    className="press-btn rounded-[6px] border border-hairline-dark bg-spray py-1.5 font-mono text-[10px] text-wall hover:border-pink-vivid"
+                  >
+                    Space Across
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onAlignSelected?.("distributeV")}
+                    className="press-btn rounded-[6px] border border-hairline-dark bg-spray py-1.5 font-mono text-[10px] text-wall hover:border-pink-vivid"
+                  >
+                    Space Down
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="space-y-2 border-t border-hairline-dark pt-2.5">
+              <SectionHeading>Stack & Batch Actions</SectionHeading>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onBatchLayer?.("front")}
+                  className="press-btn rounded-[6px] border border-hairline-dark bg-spray py-1.5 font-mono text-[10px] text-wall hover:border-pink-vivid"
+                >
+                  All On Top
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onBatchLayer?.("back")}
+                  className="press-btn rounded-[6px] border border-hairline-dark bg-spray py-1.5 font-mono text-[10px] text-wall hover:border-pink-vivid"
+                >
+                  All Behind
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={onDuplicateSelected}
+                className="press-btn w-full rounded-[7px] border border-hairline-dark bg-spray py-1.5 font-mono text-[10px] text-wall hover:border-pink-vivid"
+              >
+                Duplicate All ({selectedLayerIds.length})
+              </button>
+              <button
+                type="button"
+                onClick={onDeleteSelected}
+                className="press-btn w-full rounded-[7px] border border-rose-500/40 bg-rose-500/10 py-1.5 font-mono text-[10px] text-rose-300 hover:bg-rose-500/20"
+              >
+                Trash Selected ({selectedLayerIds.length})
+              </button>
+            </div>
+          </>
+        ) : null}
+
         {/* 1. RAW SHAPE / BLANK BACKGROUND SELECTED */}
-        {selectedStamp && selectedStamp.kind === "shape" ? (() => {
+        {!isMultiSelect && selectedStamp && selectedStamp.kind === "shape" ? (() => {
           const def = getRawShapeDef(selectedStamp.shapeType);
           const fillMode = selectedStamp.fillMode ?? def.defaultFillMode;
           const ax = selectedStamp.shapeAspectX ?? def.defaultAspectX;
@@ -711,7 +822,7 @@ export const InspectorPanel = memo(function InspectorPanel({
         })() : null}
 
         {/* 2. FULL-POWER FREE TEXT BLOCK SELECTED */}
-        {selectedStamp && selectedStamp.kind === "text" ? (
+        {!isMultiSelect && selectedStamp && selectedStamp.kind === "text" ? (
           <>
             {renderLayerActionsBar(selectedStamp)}
 
@@ -995,7 +1106,7 @@ export const InspectorPanel = memo(function InspectorPanel({
         ) : null}
 
         {/* 3. FREEHAND STROKE SELECTED */}
-        {selectedStamp && selectedStamp.kind === "stroke" ? (
+        {!isMultiSelect && selectedStamp && selectedStamp.kind === "stroke" ? (
           <>
             {renderLayerActionsBar(selectedStamp)}
 
@@ -1119,7 +1230,8 @@ export const InspectorPanel = memo(function InspectorPanel({
         ) : null}
 
         {/* 4. STICKER / VECTOR / UPLOAD SELECTED */}
-        {selectedStamp &&
+        {!isMultiSelect &&
+        selectedStamp &&
         selectedStamp.kind !== "shape" &&
         selectedStamp.kind !== "text" &&
         selectedStamp.kind !== "stroke" ? (() => {
@@ -1362,7 +1474,7 @@ export const InspectorPanel = memo(function InspectorPanel({
         })() : null}
 
         {/* 5. MAIN TEXT SELECTED */}
-        {isMainText ? (
+        {!isMultiSelect && isMainText ? (
           <>
             <div className="flex items-center gap-1.5 border-b border-hairline-dark pb-2.5">
               <button
@@ -1646,8 +1758,8 @@ export const InspectorPanel = memo(function InspectorPanel({
                   label="Angle"
                   value={Math.round(config.rotation)}
                   display={`${Math.round(config.rotation)}°`}
-                  min={-45}
-                  max={45}
+                  min={-180}
+                  max={180}
                   onChange={(v) => onUpdateConfig({ rotation: v })}
                 />
                 <SliderField
@@ -1664,7 +1776,7 @@ export const InspectorPanel = memo(function InspectorPanel({
         ) : null}
 
         {/* 6. BASE TEMPLATE CARD SELECTED */}
-        {isBaseCard ? (
+        {!isMultiSelect && isBaseCard ? (
           <>
             <div className="flex items-center gap-1.5 border-b border-hairline-dark pb-2.5">
               <button
@@ -1785,8 +1897,8 @@ export const InspectorPanel = memo(function InspectorPanel({
                   label="Angle"
                   value={Math.round(config.bgRotation ?? 0)}
                   display={`${Math.round(config.bgRotation ?? 0)}°`}
-                  min={-45}
-                  max={45}
+                  min={-180}
+                  max={180}
                   onChange={(v) => onUpdateConfig({ bgRotation: v })}
                 />
                 <SliderField
@@ -1803,7 +1915,7 @@ export const InspectorPanel = memo(function InspectorPanel({
         ) : null}
 
         {/* 7. NOTHING SELECTED: WHOLE SLAP / BOARD SETTINGS */}
-        {!selectedStamp && !isMainText && !isBaseCard ? (
+        {!isMultiSelect && !selectedStamp && !isMainText && !isBaseCard ? (
           <>
             <p className="font-mono text-[10px] text-ash-dark/80">
               Click any piece on the board to edit it here. With nothing picked,

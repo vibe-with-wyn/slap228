@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   BackdropType,
   BrushType,
@@ -20,12 +20,18 @@ import {
   type WorldBox,
 } from "@/engine/typographyPass";
 import {
+  buildSmoothContourCanvas,
   getSubstrateSubtextZones,
   isCardSubstrate,
   splitDaisyRingText,
   type SubtextFieldKey,
   type SubtextZone,
 } from "@/engine/substrates";
+import {
+  drawRegisteredStamp,
+  ensureStampRendererLoaded,
+} from "@/engine/stampRegistry";
+import { getRawShapeBoxRatio } from "@/engine/rawShapes";
 import { needsShaderPass, sharedStickerEngine } from "@/engine/webglPipeline";
 import { areFontsLoadedForConfig, loadFontsForConfig } from "@/lib/fontLoader";
 import { GuidanceIcon, type GuidanceIconName } from "./GuidanceIcon";
@@ -41,14 +47,17 @@ interface StudioCanvasProps {
   dockOpen?: boolean;
   sidebarOpen?: boolean;
   inspectorOpen?: boolean;
-  drawTool?: "select" | BrushType;
+  drawTool?: "select" | "pan" | BrushType;
   drawColor?: string;
   drawSize?: number;
   drawDrips?: boolean;
   onCommitStroke?: (stamp: StickerStamp) => void;
   onDeleteBaseTemplate?: () => void;
   selectedLayerId: string | null;
-  onSelectLayer: (id: string | null) => void;
+  selectedLayerIds?: string[];
+  onSelectLayer: (id: string | null, additive?: boolean) => void;
+  onSelectLayers?: (ids: string[]) => void;
+  onMoveMultipleStamps?: (updates: Record<string, { x: number; y: number }>) => void;
   onChangeStamp: (id: string, patch: Partial<StickerStamp>) => void;
   onChangeMainText: (text: string) => void;
   onChangeMainTextTransform: (patch: {
@@ -129,7 +138,14 @@ const BACKDROP_CLASS: Record<BackdropType, string> = {
 
 const SNAP_THRESHOLD = 0.015;
 
-type DragMode = "move" | "scale" | "rotate" | "pan";
+type DragMode =
+  | "move"
+  | "scale"
+  | "rotate"
+  | "stretchX"
+  | "stretchY"
+  | "pan"
+  | "marquee";
 
 interface ActiveDrag {
   mode: DragMode;
@@ -141,15 +157,20 @@ interface ActiveDrag {
   origY: number;
   origScale: number;
   origRot: number;
+  origAspectX?: number;
+  origAspectY?: number;
   liveX: number;
   liveY: number;
   liveScale: number;
   liveRot: number;
+  liveAspectX?: number;
+  liveAspectY?: number;
   centerClientX: number;
   centerClientY: number;
   startDist: number;
   startAngle: number;
   effZoom: number;
+  multiGroup?: { id: string; origX: number; origY: number; rot: number }[];
 }
 
 /**
@@ -257,7 +278,10 @@ export const StudioCanvas = memo(function StudioCanvas({
   onCommitStroke,
   onDeleteBaseTemplate,
   selectedLayerId,
+  selectedLayerIds = [],
   onSelectLayer,
+  onSelectLayers,
+  onMoveMultipleStamps,
   onChangeStamp,
   onChangeMainText,
   onChangeMainTextTransform,
@@ -337,25 +361,32 @@ export const StudioCanvas = memo(function StudioCanvas({
   const bgOpacity = Math.max(0.15, Math.min(1, config.bgOpacity ?? 1));
 
   // Computed live template background world box (moves/scales/rotates purely in GPU CSS)
-  const baseWorldBox: WorldBox | null =
-    isCard && baseMeta
-      ? {
-          cx: baseMeta.visualBox.cx + (config.bgX ?? 0) * WORLD_REF_W,
-          cy: baseMeta.visualBox.cy + (config.bgY ?? 0) * WORLD_REF_H,
-          w: baseMeta.visualBox.w * bgScale,
-          h: baseMeta.visualBox.h * bgScale,
-        }
-      : null;
+  const baseWorldBox = useMemo<WorldBox | null>(
+    () =>
+      isCard && baseMeta
+        ? {
+            cx: baseMeta.visualBox.cx + (config.bgX ?? 0) * WORLD_REF_W,
+            cy: baseMeta.visualBox.cy + (config.bgY ?? 0) * WORLD_REF_H,
+            w: baseMeta.visualBox.w * bgScale,
+            h: baseMeta.visualBox.h * bgScale,
+          }
+        : null,
+    [isCard, baseMeta, config.bgX, config.bgY, bgScale]
+  );
 
   // Computed live main text world box (updates instantaneously on pure CSS transforms)
-  const textWorldBox: WorldBox | null = mainMeta
-    ? {
-        cx: mainMeta.anchorCx + (config.textX ?? 0) * WORLD_REF_W,
-        cy: mainMeta.anchorCy + (config.textY ?? 0) * WORLD_REF_H,
-        w: mainMeta.boxW * textScale,
-        h: mainMeta.boxH * textScale,
-      }
-    : null;
+  const textWorldBox = useMemo<WorldBox | null>(
+    () =>
+      mainMeta
+        ? {
+            cx: mainMeta.anchorCx + (config.textX ?? 0) * WORLD_REF_W,
+            cy: mainMeta.anchorCy + (config.textY ?? 0) * WORLD_REF_H,
+            w: mainMeta.boxW * textScale,
+            h: mainMeta.boxH * textScale,
+          }
+        : null,
+    [mainMeta, config.textX, config.textY, textScale]
+  );
 
   const dockScale = dockOpen ? 0.76 : 1;
   const dockOffsetY = dockOpen ? -105 : 0;
@@ -821,17 +852,183 @@ export const StudioCanvas = memo(function StudioCanvas({
     configRef.current = config;
   }, [config]);
 
-  // Smooth wheel zoom on the infinite Draw.io stage
+  // Spacebar hold-to-pan + marquee box + live combined die-cut preview
+  const spacePanRef = useRef(false);
+  const [spacePanActive, setSpacePanActive] = useState(false);
+  const [marqueeRect, setMarqueeRect] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
+  const [isDraggingLayer, setIsDraggingLayer] = useState(false);
+  const dieCutPreviewRef = useRef<HTMLCanvasElement | null>(null);
+  const suppressNextStageClickRef = useRef(false);
+  const selectedIdsRef = useRef<string[]>(selectedLayerIds);
+  useEffect(() => {
+    selectedIdsRef.current = selectedLayerIds;
+  }, [selectedLayerIds]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      spacePanRef.current = true;
+      setSpacePanActive(true);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return;
+      spacePanRef.current = false;
+      setSpacePanActive(false);
+    };
+    const onBlur = () => {
+      spacePanRef.current = false;
+      setSpacePanActive(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  // Debounced live combined Die-Cut vinyl border underlay for multi-layer & raw builds
+  const showCombinedDieCut =
+    config.dieCutWidth > 0 &&
+    !isCard &&
+    (config.stamps ?? []).some((s) => !s.hidden);
+
+  useEffect(() => {
+    if (!showCombinedDieCut) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void ensureStampRendererLoaded().then(() => {
+        if (cancelled) return;
+        const outCanvas = dieCutPreviewRef.current;
+        if (!outCanvas) return;
+        const scale = 0.55;
+        const padW = 240;
+        const padH = 200;
+        const worldFullW = WORLD_REF_W + padW * 2;
+        const worldFullH = WORLD_REF_H + padH * 2;
+        const sw = Math.round(worldFullW * scale);
+        const sh = Math.round(worldFullH * scale);
+
+        const sil = document.createElement("canvas");
+        sil.width = sw;
+        sil.height = sh;
+        const sCtx = sil.getContext("2d");
+        if (!sCtx) return;
+
+        const cx = sw / 2;
+        const cy = sh / 2;
+        const refW = WORLD_REF_W * scale;
+        const refH = WORLD_REF_H * scale;
+
+        const list = config.stamps ?? [];
+        for (const st of list) {
+          if (st.hidden || st.layer !== "back") continue;
+          drawRegisteredStamp(sCtx, st, cx, cy, refW, refH);
+        }
+        if (mainTextCanvasRef.current && mainMeta && config.text.trim().length > 0) {
+          sCtx.save();
+          const tx = cx + (config.textX ?? 0) * refW;
+          const ty = cy + (config.textY ?? 0) * refH;
+          sCtx.translate(tx, ty);
+          sCtx.rotate((config.rotation * Math.PI) / 180);
+          const mw = mainMeta.cssW * textScale * scale;
+          const mh = mainMeta.cssH * textScale * scale;
+          sCtx.drawImage(
+            mainTextCanvasRef.current,
+            mainMeta.canvasOffsetX * textScale * scale - mw / 2,
+            mainMeta.canvasOffsetY * textScale * scale - mh / 2,
+            mw,
+            mh
+          );
+          sCtx.restore();
+        }
+        for (const st of list) {
+          if (st.hidden || st.layer === "back") continue;
+          drawRegisteredStamp(sCtx, st, cx, cy, refW, refH);
+        }
+
+        const contour = buildSmoothContourCanvas(
+          sil,
+          Math.max(2, config.dieCutWidth * scale),
+          config.dieCutColor || "#FFFFFF",
+          1
+        );
+
+        if (outCanvas.width !== sw) outCanvas.width = sw;
+        if (outCanvas.height !== sh) outCanvas.height = sh;
+        const oCtx = outCanvas.getContext("2d");
+        if (oCtx) {
+          oCtx.clearRect(0, 0, sw, sh);
+          oCtx.drawImage(contour, 0, 0, sw, sh);
+        }
+        sil.width = 1;
+        sil.height = 1;
+      });
+    }, 140);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    showCombinedDieCut,
+    config.stamps,
+    config.dieCutWidth,
+    config.dieCutColor,
+    config.text,
+    config.textX,
+    config.textY,
+    config.rotation,
+    textScale,
+    mainMeta,
+  ]);
+
+  // Smooth wheel zoom toward the mouse cursor on the infinite Draw.io stage
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       setContextMenu(null);
+      const rect = el.getBoundingClientRect();
+      const originEl = worldOriginRef.current;
+      const originRect = originEl?.getBoundingClientRect();
       const delta = -e.deltaY * 0.0012;
-      setZoom((z) =>
-        Math.max(0.25, Math.min(3.0, +(z * (1 + delta)).toFixed(3)))
-      );
+      setZoom((prevZ) => {
+        const nextZ = Math.max(
+          0.25,
+          Math.min(3.0, +(prevZ * (1 + delta)).toFixed(3))
+        );
+        if (originRect && Math.abs(nextZ - prevZ) > 0.0005) {
+          const factor = nextZ / prevZ;
+          const dx = e.clientX - originRect.left;
+          const dy = e.clientY - originRect.top;
+          if (rect.width > 0 && rect.height > 0) {
+            setPan((p) => ({
+              x: p.x - dx * (factor - 1),
+              y: p.y - dy * (factor - 1),
+            }));
+          }
+        }
+        return nextZ;
+      });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -854,6 +1051,25 @@ export const StudioCanvas = memo(function StudioCanvas({
         return;
       }
 
+      if (drag.mode === "marquee") {
+        const stageEl = stageRef.current;
+        if (!stageEl) return;
+        const rect = stageEl.getBoundingClientRect();
+        const x1 = drag.startClientX - rect.left;
+        const y1 = drag.startClientY - rect.top;
+        const x2 = e.clientX - rect.left;
+        const y2 = e.clientY - rect.top;
+        if (!drag.engaged && Math.hypot(x2 - x1, y2 - y1) < 5) return;
+        drag.engaged = true;
+        setMarqueeRect({
+          x: Math.min(x1, x2),
+          y: Math.min(y1, y2),
+          w: Math.abs(x2 - x1),
+          h: Math.abs(y2 - y1),
+        });
+        return;
+      }
+
       const movedPx = Math.hypot(
         e.clientX - drag.startClientX,
         e.clientY - drag.startClientY
@@ -861,6 +1077,7 @@ export const StudioCanvas = memo(function StudioCanvas({
       if (!drag.engaged) {
         if (movedPx < 2.5) return;
         drag.engaged = true;
+        setIsDraggingLayer(true);
       }
 
       const isMain = drag.targetId === MAIN_TEXT_LAYER_ID;
@@ -869,6 +1086,8 @@ export const StudioCanvas = memo(function StudioCanvas({
       let nextY = drag.liveY;
       let nextScale = drag.liveScale;
       let nextRot = drag.liveRot;
+      let nextAx = drag.liveAspectX ?? 1;
+      let nextAy = drag.liveAspectY ?? 1;
 
       if (drag.mode === "move") {
         const dx =
@@ -878,23 +1097,62 @@ export const StudioCanvas = memo(function StudioCanvas({
         nextX = drag.origX + dx;
         nextY = drag.origY + dy;
 
-        let snappedX = false;
-        let snappedY = false;
+        let snappedX: number | null = null;
+        let snappedY: number | null = null;
         if (!e.altKey) {
-          if (Math.abs(nextX) < SNAP_THRESHOLD) {
-            nextX = 0;
-            snappedX = true;
+          // Smart Snap: canvas center (0, 0) + every other visible layer center
+          const cur = configRef.current;
+          const xTargets: number[] = [0];
+          const yTargets: number[] = [0];
+          const movingSet = new Set(
+            drag.multiGroup
+              ? drag.multiGroup.map((m) => m.id)
+              : [drag.targetId]
+          );
+          if (!movingSet.has(MAIN_TEXT_LAYER_ID) && cur.text.trim().length > 0) {
+            xTargets.push(cur.textX ?? 0);
+            yTargets.push(cur.textY ?? 0);
           }
-          if (Math.abs(nextY) < SNAP_THRESHOLD) {
-            nextY = 0;
-            snappedY = true;
+          if (!movingSet.has(BASE_TEMPLATE_LAYER_ID) && isCardSubstrate(cur.substrate)) {
+            xTargets.push(cur.bgX ?? 0);
+            yTargets.push(cur.bgY ?? 0);
           }
+          for (const st of cur.stamps ?? []) {
+            if (st.hidden || movingSet.has(st.id)) continue;
+            xTargets.push(st.x);
+            yTargets.push(st.y);
+          }
+
+          let bestDx = SNAP_THRESHOLD;
+          for (const txTarget of xTargets) {
+            const diff = Math.abs(nextX - txTarget);
+            if (diff < bestDx) {
+              bestDx = diff;
+              snappedX = txTarget;
+            }
+          }
+          let bestDy = SNAP_THRESHOLD;
+          for (const tyTarget of yTargets) {
+            const diff = Math.abs(nextY - tyTarget);
+            if (diff < bestDy) {
+              bestDy = diff;
+              snappedY = tyTarget;
+            }
+          }
+          if (snappedX !== null) nextX = snappedX;
+          if (snappedY !== null) nextY = snappedY;
         }
         if (snapVRef.current) {
-          snapVRef.current.style.opacity = snappedX ? "1" : "0";
+          snapVRef.current.style.opacity = snappedX !== null ? "1" : "0";
+          if (snappedX !== null) {
+            snapVRef.current.style.left = `${snappedX * WORLD_REF_W}px`;
+          }
         }
         if (snapHRef.current) {
-          snapHRef.current.style.opacity = snappedY ? "1" : "0";
+          snapHRef.current.style.opacity = snappedY !== null ? "1" : "0";
+          if (snappedY !== null) {
+            snapHRef.current.style.top = `${snappedY * WORLD_REF_H}px`;
+          }
         }
       } else if (drag.mode === "scale") {
         const dist = Math.hypot(
@@ -907,6 +1165,25 @@ export const StudioCanvas = memo(function StudioCanvas({
           : isBase
             ? Math.max(0.3, Math.min(2.2, drag.origScale * ratio))
             : Math.max(0.12, Math.min(1.8, drag.origScale * ratio));
+      } else if (drag.mode === "stretchX" || drag.mode === "stretchY") {
+        const rad = (drag.origRot * Math.PI) / 180;
+        const vx = e.clientX - drag.centerClientX;
+        const vy = e.clientY - drag.centerClientY;
+        if (drag.mode === "stretchX") {
+          const localDist = Math.abs(vx * Math.cos(rad) + vy * Math.sin(rad));
+          const ratio = localDist / Math.max(12, drag.startDist);
+          nextAx = Math.max(
+            0.4,
+            Math.min(2.6, +((drag.origAspectX ?? 1) * ratio).toFixed(3))
+          );
+        } else {
+          const localDist = Math.abs(-vx * Math.sin(rad) + vy * Math.cos(rad));
+          const ratio = localDist / Math.max(12, drag.startDist);
+          nextAy = Math.max(
+            0.4,
+            Math.min(2.0, +((drag.origAspectY ?? 1) * ratio).toFixed(3))
+          );
+        }
       } else if (drag.mode === "rotate") {
         const angle =
           (Math.atan2(
@@ -918,41 +1195,123 @@ export const StudioCanvas = memo(function StudioCanvas({
         let rawRot = drag.origRot + (angle - drag.startAngle);
         while (rawRot > 180) rawRot -= 360;
         while (rawRot < -180) rawRot += 360;
-        if (!e.altKey && Math.abs(rawRot) < 3) rawRot = 0;
-        nextRot =
-          isMain || isBase
-            ? Math.max(-45, Math.min(45, Math.round(rawRot)))
-            : Math.round(rawRot);
+        if (!e.altKey) {
+          for (const snapDeg of [0, 90, -90, 180, -180]) {
+            if (Math.abs(rawRot - snapDeg) < 3) {
+              rawRot = snapDeg;
+              break;
+            }
+          }
+        }
+        nextRot = Math.round(rawRot);
       }
 
       drag.liveX = nextX;
       drag.liveY = nextY;
       drag.liveScale = nextScale;
       drag.liveRot = nextRot;
+      drag.liveAspectX = nextAx;
+      drag.liveAspectY = nextAy;
 
-      // Single pure GPU compositor transform on ONLY the dragged independent layer
       const tx = (nextX - drag.origX) * WORLD_REF_W;
       const ty = (nextY - drag.origY) * WORLD_REF_H;
+
+      // Multi-select synchronized GPU move
+      if (drag.mode === "move" && drag.multiGroup && drag.multiGroup.length > 1) {
+        for (const item of drag.multiGroup) {
+          const el = layerElRefs.current[item.id];
+          if (el) {
+            el.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${item.rot}deg)`;
+          }
+        }
+        return;
+      }
+
+      // Single pure GPU compositor transform on ONLY the dragged independent layer
       const sRatio = nextScale / Math.max(0.01, drag.origScale);
+      const sxRatio =
+        drag.mode === "stretchX"
+          ? nextAx / Math.max(0.1, drag.origAspectX ?? 1)
+          : sRatio;
+      const syRatio =
+        drag.mode === "stretchY"
+          ? nextAy / Math.max(0.1, drag.origAspectY ?? 1)
+          : sRatio;
       const layerEl = layerElRefs.current[drag.targetId];
       if (layerEl) {
-        layerEl.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${nextRot}deg) scale(${sRatio})`;
+        layerEl.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) rotate(${nextRot}deg) scale(${sxRatio}, ${syRatio})`;
       }
     };
 
-    const onWindowPointerUp = () => {
+    const onWindowPointerUp = (e: PointerEvent) => {
       const drag = dragRef.current;
       dragRef.current = null;
       setIsPanning(false);
+      setIsDraggingLayer(false);
 
       if (snapVRef.current) snapVRef.current.style.opacity = "0";
       if (snapHRef.current) snapHRef.current.style.opacity = "0";
 
-      if (!drag || drag.mode === "pan" || !drag.engaged) return;
+      if (!drag) return;
+
+      if (drag.mode === "marquee") {
+        setMarqueeRect(null);
+        if (drag.engaged && onSelectLayers) {
+          suppressNextStageClickRef.current = true;
+          const left = Math.min(drag.startClientX, e.clientX);
+          const right = Math.max(drag.startClientX, e.clientX);
+          const top = Math.min(drag.startClientY, e.clientY);
+          const bottom = Math.max(drag.startClientY, e.clientY);
+          const hits: string[] = [];
+          for (const st of configRef.current.stamps ?? []) {
+            if (st.hidden || st.locked) continue;
+            const el = layerElRefs.current[st.id];
+            if (!el) continue;
+            const r = el.getBoundingClientRect();
+            if (
+              r.right >= left &&
+              r.left <= right &&
+              r.bottom >= top &&
+              r.top <= bottom
+            ) {
+              hits.push(st.id);
+            }
+          }
+          onSelectLayers(hits);
+        }
+        return;
+      }
+
+      if (drag.mode === "pan" || !drag.engaged) return;
+
+      if (drag.mode === "move" && drag.multiGroup && drag.multiGroup.length > 1) {
+        const dx = drag.liveX - drag.origX;
+        const dy = drag.liveY - drag.origY;
+        const updates: Record<string, { x: number; y: number }> = {};
+        for (const item of drag.multiGroup) {
+          const el = layerElRefs.current[item.id];
+          if (el) {
+            el.style.transform = `translate3d(-50%, -50%, 0) rotate(${item.rot}deg)`;
+          }
+          updates[item.id] = { x: item.origX + dx, y: item.origY + dy };
+        }
+        if (Math.abs(dx) > 0.0005 || Math.abs(dy) > 0.0005) {
+          onMoveMultipleStamps?.(updates);
+        }
+        return;
+      }
 
       const layerEl = layerElRefs.current[drag.targetId];
       if (layerEl) {
         layerEl.style.transform = `translate3d(-50%, -50%, 0) rotate(${drag.liveRot}deg)`;
+      }
+
+      if (drag.mode === "stretchX" || drag.mode === "stretchY") {
+        onChangeStamp(drag.targetId, {
+          shapeAspectX: drag.liveAspectX,
+          shapeAspectY: drag.liveAspectY,
+        });
+        return;
       }
 
       const changed =
@@ -996,7 +1355,13 @@ export const StudioCanvas = memo(function StudioCanvas({
       window.removeEventListener("pointerup", onWindowPointerUp);
       window.removeEventListener("pointercancel", onWindowPointerUp);
     };
-  }, [onChangeStamp, onChangeMainTextTransform, onChangeBaseTransform]);
+  }, [
+    onChangeStamp,
+    onChangeMainTextTransform,
+    onChangeBaseTransform,
+    onSelectLayers,
+    onMoveMultipleStamps,
+  ]);
 
   // Pointer-reactive light tilt for Chrome / Gold / Holo shaders (never touches non-shader layers)
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1038,19 +1403,47 @@ export const StudioCanvas = memo(function StudioCanvas({
     if (e.button !== 0 && e.button !== 1) return;
     setContextMenu(null);
     if (inlineEdit) commitInlineEdit();
-    setIsPanning(true);
+    const shouldPan =
+      e.button === 1 || drawTool === "pan" || spacePanRef.current;
+
+    if (shouldPan) {
+      setIsPanning(true);
+      dragRef.current = {
+        mode: "pan",
+        targetId: "__stage__",
+        engaged: true,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origX: pan.x,
+        origY: pan.y,
+        origScale: 1,
+        origRot: 0,
+        liveX: pan.x,
+        liveY: pan.y,
+        liveScale: 1,
+        liveRot: 0,
+        centerClientX: 0,
+        centerClientY: 0,
+        startDist: 1,
+        startAngle: 0,
+        effZoom: effZoomRef.current,
+      };
+      return;
+    }
+
+    // In Select mode, left-dragging empty board draws a Draw.io multi-select marquee
     dragRef.current = {
-      mode: "pan",
+      mode: "marquee",
       targetId: "__stage__",
-      engaged: true,
+      engaged: false,
       startClientX: e.clientX,
       startClientY: e.clientY,
-      origX: pan.x,
-      origY: pan.y,
+      origX: 0,
+      origY: 0,
       origScale: 1,
       origRot: 0,
-      liveX: pan.x,
-      liveY: pan.y,
+      liveX: 0,
+      liveY: 0,
       liveScale: 1,
       liveRot: 0,
       centerClientX: 0,
@@ -1064,15 +1457,17 @@ export const StudioCanvas = memo(function StudioCanvas({
   const startLayerDrag = useCallback(
     (
       e: React.PointerEvent,
-      mode: Exclude<DragMode, "pan">,
+      mode: Exclude<DragMode, "pan" | "marquee">,
       targetId: string,
       origX: number,
       origY: number,
       origScale: number,
       origRot: number,
-      box: WorldBox
+      box: WorldBox,
+      aspect?: { ax: number; ay: number }
     ) => {
       if (e.button !== 0) return;
+      if (drawTool === "pan" || spacePanRef.current) return;
       e.stopPropagation();
       e.preventDefault();
       setContextMenu(null);
@@ -1081,20 +1476,42 @@ export const StudioCanvas = memo(function StudioCanvas({
       }
       const originEl = worldOriginRef.current;
       if (!originEl) return;
-      onSelectLayer(targetId);
+
+      const curSelected = selectedIdsRef.current;
+      const inMulti =
+        mode === "move" &&
+        curSelected.length > 1 &&
+        curSelected.includes(targetId);
+
+      if (!inMulti) {
+        onSelectLayer(targetId, false);
+      }
 
       const originRect = originEl.getBoundingClientRect();
       const z = effZoomRef.current;
       const centerClientX = originRect.left + box.cx * z;
       const centerClientY = originRect.top + box.cy * z;
-      const startDist = Math.hypot(
-        e.clientX - centerClientX,
-        e.clientY - centerClientY
-      );
-      const startAngle =
-        (Math.atan2(e.clientY - centerClientY, e.clientX - centerClientX) *
-          180) /
-        Math.PI;
+      const rad = (origRot * Math.PI) / 180;
+      const vx = e.clientX - centerClientX;
+      const vy = e.clientY - centerClientY;
+      const startDist =
+        mode === "stretchX"
+          ? Math.max(12, Math.abs(vx * Math.cos(rad) + vy * Math.sin(rad)))
+          : mode === "stretchY"
+            ? Math.max(12, Math.abs(-vx * Math.sin(rad) + vy * Math.cos(rad)))
+            : Math.hypot(vx, vy);
+      const startAngle = (Math.atan2(vy, vx) * 180) / Math.PI;
+
+      const multiGroup = inMulti
+        ? (configRef.current.stamps ?? [])
+            .filter((s) => curSelected.includes(s.id) && !s.locked && !s.hidden)
+            .map((s) => ({
+              id: s.id,
+              origX: s.x,
+              origY: s.y,
+              rot: s.rotation,
+            }))
+        : undefined;
 
       dragRef.current = {
         mode,
@@ -1106,27 +1523,34 @@ export const StudioCanvas = memo(function StudioCanvas({
         origY,
         origScale,
         origRot,
+        origAspectX: aspect?.ax,
+        origAspectY: aspect?.ay,
         liveX: origX,
         liveY: origY,
         liveScale: origScale,
         liveRot: origRot,
+        liveAspectX: aspect?.ax,
+        liveAspectY: aspect?.ay,
         centerClientX,
         centerClientY,
         startDist,
         startAngle,
         effZoom: z,
+        multiGroup,
       };
     },
-    [commitInlineEdit, onSelectLayer]
+    [commitInlineEdit, drawTool, onSelectLayer]
   );
 
   const handleStampStartDrag = useCallback(
     (
       e: React.PointerEvent,
-      mode: "move" | "scale" | "rotate",
+      mode: "move" | "scale" | "rotate" | "stretchX" | "stretchY",
       stamp: StickerStamp,
       box: WorldBox
     ) => {
+      const aspect =
+        stamp.kind === "shape" ? getRawShapeBoxRatio(stamp) : undefined;
       startLayerDrag(
         e,
         mode,
@@ -1135,19 +1559,79 @@ export const StudioCanvas = memo(function StudioCanvas({
         stamp.y,
         stamp.scale,
         stamp.rotation,
-        box
+        box,
+        aspect
       );
     },
     [startLayerDrag]
   );
 
   const handleStampSelect = useCallback(
-    (id: string) => {
+    (id: string, additive?: boolean) => {
       setContextMenu(null);
-      onSelectLayer(id);
+      onSelectLayer(id, additive);
     },
     [onSelectLayer]
   );
+
+  const handleFitToScreen = useCallback(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const includeBox = (cx: number, cy: number, w: number, h: number) => {
+      minX = Math.min(minX, cx - w / 2);
+      maxX = Math.max(maxX, cx + w / 2);
+      minY = Math.min(minY, cy - h / 2);
+      maxY = Math.max(maxY, cy + h / 2);
+    };
+    if (baseWorldBox) {
+      includeBox(baseWorldBox.cx, baseWorldBox.cy, baseWorldBox.w, baseWorldBox.h);
+    }
+    if (textWorldBox) {
+      includeBox(textWorldBox.cx, textWorldBox.cy, textWorldBox.w, textWorldBox.h);
+    }
+    for (const st of configRef.current.stamps ?? []) {
+      if (st.hidden) continue;
+      const sz = Math.max(44, st.scale * WORLD_REF_H);
+      const bw =
+        st.kind === "shape"
+          ? sz * getRawShapeBoxRatio(st).ax
+          : st.kind === "text"
+            ? sz * 1.9
+            : sz;
+      const bh = st.kind === "shape" ? sz * getRawShapeBoxRatio(st).ay : sz;
+      includeBox(st.x * WORLD_REF_W, st.y * WORLD_REF_H, bw, bh);
+    }
+    if (!Number.isFinite(minX)) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    const contentW = Math.max(120, maxX - minX);
+    const contentH = Math.max(120, maxY - minY);
+    const rect = stageEl.getBoundingClientRect();
+    const padL = sidebarOpen && window.innerWidth >= 1280 ? 310 : 32;
+    const padR = inspectorOpen && window.innerWidth >= 1280 ? 320 : 32;
+    const availW = Math.max(240, rect.width - padL - padR - 48);
+    const availH = Math.max(220, rect.height - 150);
+    const fitScale = Math.min(availW / contentW, availH / contentH);
+    const targetZoom = Math.max(
+      0.3,
+      Math.min(2.2, +(fitScale / Math.max(0.25, dockScale)).toFixed(2))
+    );
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+    const nextEff = targetZoom * dockScale;
+    setZoom(targetZoom);
+    setPan({ x: -centerX * nextEff, y: -centerY * nextEff });
+  }, [baseWorldBox, textWorldBox, sidebarOpen, inspectorOpen, dockScale]);
 
   const handleStampContextMenu = useCallback(
     (id: string, x: number, y: number) => {
@@ -1203,7 +1687,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   const isDrawingRef = useRef(false);
 
   const handleDrawPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (drawTool === "select" || e.button !== 0) return;
+    if (drawTool === "select" || drawTool === "pan" || e.button !== 0) return;
     e.stopPropagation();
     const canvas = drawCanvasRef.current;
     const origin = worldOriginRef.current;
@@ -1239,7 +1723,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   };
 
   const handleDrawPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current || drawTool === "select") return;
+    if (!isDrawingRef.current || drawTool === "select" || drawTool === "pan") return;
     const canvas = drawCanvasRef.current;
     const origin = worldOriginRef.current;
     if (!canvas || !origin) return;
@@ -1300,7 +1784,12 @@ export const StudioCanvas = memo(function StudioCanvas({
     drawPtsWorldRef.current = [];
     drawPtsLocalRef.current = [];
 
-    if (drawTool !== "select" && pts.length >= 2 && onCommitStroke) {
+    if (
+      drawTool !== "select" &&
+      drawTool !== "pan" &&
+      pts.length >= 2 &&
+      onCommitStroke
+    ) {
       const stamp = normalizeRawStrokeToStamp(pts, WORLD_REF_W, WORLD_REF_H, {
         brush: drawTool,
         color: drawColor,
@@ -1408,6 +1897,10 @@ export const StudioCanvas = memo(function StudioCanvas({
       ref={stageRef}
       onPointerDown={startStagePan}
       onClick={() => {
+        if (suppressNextStageClickRef.current) {
+          suppressNextStageClickRef.current = false;
+          return;
+        }
         setContextMenu(null);
         if (inlineEdit) commitInlineEdit();
         onSelectLayer(null);
@@ -1425,19 +1918,34 @@ export const StudioCanvas = memo(function StudioCanvas({
         backgroundPosition: `${pan.x}px ${pan.y}px`,
       }}
       className={`relative flex flex-1 w-full items-center justify-center overflow-hidden select-none pb-8 pt-16 px-6 transition-[padding] duration-200 ${
-        drawTool !== "select"
+        drawTool !== "select" && drawTool !== "pan"
           ? "cursor-crosshair"
           : isPanning
             ? "cursor-grabbing"
-            : "cursor-default"
+            : drawTool === "pan" || spacePanActive
+              ? "cursor-grab"
+              : "cursor-default"
       } ${sidebarOpen ? "xl:pl-[300px]" : ""} ${
         inspectorOpen ? "xl:pr-[312px]" : ""
       } ${
         dragOver ? "ring-2 ring-inset ring-pink-vivid/60" : ""
       } ${BACKDROP_CLASS[backdrop]}`}
     >
+      {/* Marquee Multi-Select Box */}
+      {marqueeRect ? (
+        <div
+          style={{
+            left: `${marqueeRect.x}px`,
+            top: `${marqueeRect.y}px`,
+            width: `${marqueeRect.w}px`,
+            height: `${marqueeRect.h}px`,
+          }}
+          className="pointer-events-none absolute z-[29] rounded-[4px] border border-pink-vivid bg-pink-vivid/12"
+        />
+      ) : null}
+
       {/* Live Freehand Drawing Overlay when Mop / Chisel / Spray tool is active */}
-      {drawTool !== "select" ? (
+      {drawTool !== "select" && drawTool !== "pan" ? (
         <canvas
           ref={drawCanvasRef}
           onPointerDown={handleDrawPointerDown}
@@ -1460,6 +1968,24 @@ export const StudioCanvas = memo(function StudioCanvas({
           isPanning ? "" : "transition-transform duration-150 ease-out"
         }`}
       >
+        {/* LAYER 0: Live Combined Die-Cut Vinyl Border Underlay (for raw multi-layer builds) */}
+        {showCombinedDieCut ? (
+          <canvas
+            ref={dieCutPreviewRef}
+            style={{
+              left: 0,
+              top: 0,
+              width: `${WORLD_REF_W + 480}px`,
+              height: `${WORLD_REF_H + 400}px`,
+              transform: "translate(-50%, -50%)",
+              opacity: isDraggingLayer ? 0.32 : 1,
+              filter: "drop-shadow(0 10px 18px rgba(0, 0, 0, 0.42))",
+            }}
+            aria-hidden="true"
+            className="pointer-events-none absolute z-[5] block max-w-none transition-opacity duration-100"
+          />
+        ) : null}
+
         {/* LAYER 1: Independent Base Template / Card Substrate (clickable, movable, resizable, rotatable, recolorable, zero redraw on drag!) */}
         <div
           data-layer-id={BASE_TEMPLATE_LAYER_ID}
@@ -1649,26 +2175,33 @@ export const StudioCanvas = memo(function StudioCanvas({
           ) : null}
         </div>
 
-        {/* Infinite Magnetic Center Snap Guides (GPU opacity-only, 0 React renders during drag) */}
+        {/* Infinite Magnetic Smart Snap Guides (GPU opacity-only, 0 React renders during drag) */}
         <div
           ref={snapVRef}
           style={{ opacity: 0, left: 0, top: "-4000px", height: "8000px" }}
-          className="pointer-events-none absolute z-[35] w-[1px] -translate-x-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
+          className="pointer-events-none absolute z-[2000] w-[1px] -translate-x-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
         />
         <div
           ref={snapHRef}
           style={{ opacity: 0, top: 0, left: "-4000px", width: "8000px" }}
-          className="pointer-events-none absolute z-[35] h-[1px] -translate-y-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
+          className="pointer-events-none absolute z-[2000] h-[1px] -translate-y-1/2 bg-pink-vivid/80 shadow-[0_0_8px_rgba(253,42,176,0.65)] transition-opacity duration-75"
         />
 
-        {/* LAYER 2 (BACK STAMPS): Independent GPU Sticker/Text Layers Behind Main Text */}
+        {/* LAYER 2 (BACK STAMPS): Independent GPU Layers Behind Main Text (unlimited stacking) */}
         {stamps.map((stamp, idx) =>
           stamp.layer === "back" ? (
             <IndependentStampLayer
               key={stamp.id}
               stamp={stamp}
-              isSelected={selectedLayerId === stamp.id}
-              zIndex={15 + Math.min(4, idx)}
+              isSelected={
+                selectedLayerId === stamp.id ||
+                selectedLayerIds.includes(stamp.id)
+              }
+              isMultiSelected={
+                selectedLayerIds.length > 1 &&
+                selectedLayerIds.includes(stamp.id)
+              }
+              zIndex={20 + idx}
               registerElement={registerLayerElement}
               onSelect={handleStampSelect}
               onDoubleClickText={openInlineEditor}
@@ -1741,7 +2274,7 @@ export const StudioCanvas = memo(function StudioCanvas({
               ? "Drag it. Double-click to rewrite. Right-click for controls."
               : undefined
           }
-          className={`absolute z-[20] rounded-[6px] transition-[border-color] will-change-transform ${
+          className={`absolute z-[500] rounded-[6px] transition-[border-color] will-change-transform ${
             textWorldBox
               ? selectedLayerId === MAIN_TEXT_LAYER_ID
                 ? "cursor-grab active:cursor-grabbing border-[1.5px] border-pink-vivid bg-pink-vivid/[0.04]"
@@ -1810,14 +2343,21 @@ export const StudioCanvas = memo(function StudioCanvas({
           ) : null}
         </div>
 
-        {/* LAYER 4 (FRONT STAMPS): Independent GPU Sticker/Text Layers Above Main Text */}
+        {/* LAYER 4 (FRONT STAMPS): Independent GPU Layers Above Main Text (unlimited stacking) */}
         {stamps.map((stamp, idx) =>
           stamp.layer !== "back" ? (
             <IndependentStampLayer
               key={stamp.id}
               stamp={stamp}
-              isSelected={selectedLayerId === stamp.id}
-              zIndex={24 + Math.min(10, idx)}
+              isSelected={
+                selectedLayerId === stamp.id ||
+                selectedLayerIds.includes(stamp.id)
+              }
+              isMultiSelected={
+                selectedLayerIds.length > 1 &&
+                selectedLayerIds.includes(stamp.id)
+              }
+              zIndex={510 + idx}
               registerElement={registerLayerElement}
               onSelect={handleStampSelect}
               onDoubleClickText={openInlineEditor}
@@ -2345,6 +2885,16 @@ export const StudioCanvas = memo(function StudioCanvas({
           className="press-btn flex h-7 w-7 items-center justify-center rounded-[6px] text-ash-dark hover:bg-spray-hover hover:text-wall"
         >
           +
+        </button>
+        <span className="mx-0.5 h-4 w-[1px] bg-hairline-dark" />
+        <button
+          type="button"
+          aria-label="Fit composition to screen"
+          title="Fit all layers to view"
+          onClick={handleFitToScreen}
+          className="press-btn h-7 rounded-[6px] px-2 text-ash-dark hover:bg-spray-hover hover:text-wall"
+        >
+          Fit
         </button>
       </div>
     </div>

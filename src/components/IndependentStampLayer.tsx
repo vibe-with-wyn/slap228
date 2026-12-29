@@ -22,14 +22,15 @@ import { WORLD_REF_H, WORLD_REF_W, type WorldBox } from "@/engine/typographyPass
 interface IndependentStampLayerProps {
   stamp: StickerStamp;
   isSelected: boolean;
+  isMultiSelected?: boolean;
   zIndex: number;
   registerElement: (id: string, el: HTMLDivElement | null) => void;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, additive?: boolean) => void;
   onDoubleClickText: (id: string, clientX: number, clientY: number) => void;
   onContextMenu: (id: string, clientX: number, clientY: number) => void;
   onStartDrag: (
     e: React.PointerEvent,
-    mode: "move" | "scale" | "rotate",
+    mode: "move" | "scale" | "rotate" | "stretchX" | "stretchY",
     stamp: StickerStamp,
     box: WorldBox
   ) => void;
@@ -336,6 +337,7 @@ const StampLocalCanvas = memo(function StampLocalCanvas({
 export const IndependentStampLayer = memo(function IndependentStampLayer({
   stamp,
   isSelected,
+  isMultiSelected = false,
   zIndex,
   registerElement,
   onSelect,
@@ -412,7 +414,7 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
       ref={(el) => registerElement(stamp.id, el)}
       onClick={(e) => {
         e.stopPropagation();
-        onSelect(stamp.id);
+        onSelect(stamp.id, e.shiftKey);
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
@@ -423,13 +425,17 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        onSelect(stamp.id);
+        onSelect(stamp.id, false);
         onContextMenu(stamp.id, e.clientX, e.clientY);
       }}
       onPointerDown={(e) => {
+        if (e.shiftKey) {
+          e.stopPropagation();
+          return;
+        }
         if (isLocked) {
           e.stopPropagation();
-          onSelect(stamp.id);
+          onSelect(stamp.id, false);
           return;
         }
         onStartDrag(e, "move", stamp, box);
@@ -492,7 +498,7 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
         )}
       </div>
 
-      {isSelected && !isLocked ? (
+      {isSelected && !isLocked && !isMultiSelected ? (
         <>
           <button
             type="button"
@@ -507,6 +513,24 @@ export const IndependentStampLayer = memo(function IndependentStampLayer({
             onPointerDown={(e) => onStartDrag(e, "scale", stamp, box)}
             className="absolute -bottom-2 -right-2 h-4 w-4 rounded-[4px] border border-white bg-pink-228 shadow cursor-nwse-resize"
           />
+          {stamp.kind === "shape" ? (
+            <>
+              <button
+                type="button"
+                aria-label="Stretch width"
+                title="Drag to stretch width"
+                onPointerDown={(e) => onStartDrag(e, "stretchX", stamp, box)}
+                className="absolute top-1/2 -right-2 -translate-y-1/2 h-5 w-2.5 rounded-full border border-white bg-pink-228 shadow cursor-ew-resize"
+              />
+              <button
+                type="button"
+                aria-label="Stretch height"
+                title="Drag to stretch height"
+                onPointerDown={(e) => onStartDrag(e, "stretchY", stamp, box)}
+                className="absolute -bottom-2 left-1/2 -translate-x-1/2 h-2.5 w-5 rounded-full border border-white bg-pink-228 shadow cursor-ns-resize"
+              />
+            </>
+          ) : null}
         </>
       ) : null}
     </div>

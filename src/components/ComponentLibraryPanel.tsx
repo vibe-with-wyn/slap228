@@ -44,7 +44,8 @@ interface ComponentLibraryPanelProps {
   onClose: () => void;
   config: StickerConfig;
   selectedLayerId: string | null;
-  onSelectLayer: (id: string | null) => void;
+  selectedLayerIds?: string[];
+  onSelectLayer: (id: string | null, additive?: boolean) => void;
   onAddShape: (def: RawShapeDef) => void;
   onAddTextStarter: (starter: TextStarterDef) => void;
   onAddBuiltInStamp: (def: BuiltInStickerDef) => void;
@@ -52,6 +53,7 @@ interface ComponentLibraryPanelProps {
   onAddUploadedStamp: (item: UploadedComponentItem) => void;
   onUpdateStamp: (id: string, patch: Partial<StickerStamp>) => void;
   onMoveStampOrder: (id: string, dir: "up" | "down") => void;
+  onReorderStamp?: (fromId: string, toId: string) => void;
   onDuplicateStamp: (id: string) => void;
   onDeleteStamp: (id: string) => void;
   onDeleteMainText: () => void;
@@ -215,6 +217,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   onClose,
   config,
   selectedLayerId,
+  selectedLayerIds = [],
   onSelectLayer,
   onAddShape,
   onAddTextStarter,
@@ -223,6 +226,7 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   onAddUploadedStamp,
   onUpdateStamp,
   onMoveStampOrder,
+  onReorderStamp,
   onDuplicateStamp,
   onDeleteStamp,
   onDeleteMainText,
@@ -238,6 +242,8 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
   const [shapeGroup, setShapeGroup] = useState<"all" | "blanks" | "shapes" | "strips">("all");
   const [stampCat, setStampCat] = useState<StampCategory | "all" | "inspo">("all");
   const [templateCat, setTemplateCat] = useState<StyleCategory | "all">("all");
+  const [dragLayerId, setDragLayerId] = useState<string | null>(null);
+  const [dropTargetLayerId, setDropTargetLayerId] = useState<string | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
@@ -901,7 +907,11 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
               </p>
             ) : (
               stamps.map((stamp, idx) => {
-                const active = selectedLayerId === stamp.id;
+                const active =
+                  selectedLayerId === stamp.id ||
+                  selectedLayerIds.includes(stamp.id);
+                const isDropTarget =
+                  dropTargetLayerId === stamp.id && dragLayerId !== stamp.id;
                 const kindTag =
                   stamp.kind === "shape"
                     ? "Shape"
@@ -913,11 +923,45 @@ export const ComponentLibraryPanel = memo(function ComponentLibraryPanel({
                 return (
                   <div
                     key={stamp.id}
-                    onClick={() => onSelectLayer(stamp.id)}
-                    className={`flex cursor-pointer items-center justify-between gap-1 rounded-[8px] border px-2 py-1.5 ${
-                      active
-                        ? "border-pink-vivid bg-pink-soft text-wall"
-                        : "border-hairline-dark bg-spray text-wall hover:bg-spray-hover"
+                    draggable
+                    onDragStart={(e) => {
+                      setDragLayerId(stamp.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", stamp.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (!dragLayerId || dragLayerId === stamp.id) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (dropTargetLayerId !== stamp.id) {
+                        setDropTargetLayerId(stamp.id);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dropTargetLayerId === stamp.id) {
+                        setDropTargetLayerId(null);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragLayerId && dragLayerId !== stamp.id) {
+                        onReorderStamp?.(dragLayerId, stamp.id);
+                      }
+                      setDragLayerId(null);
+                      setDropTargetLayerId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragLayerId(null);
+                      setDropTargetLayerId(null);
+                    }}
+                    onClick={(e) => onSelectLayer(stamp.id, e.shiftKey)}
+                    title="Drag row to reorder. Shift+click to multi-select."
+                    className={`flex cursor-grab active:cursor-grabbing items-center justify-between gap-1 rounded-[8px] border px-2 py-1.5 ${
+                      isDropTarget
+                        ? "border-pink-vivid ring-1 ring-pink-vivid bg-pink-soft/60 text-wall"
+                        : active
+                          ? "border-pink-vivid bg-pink-soft text-wall"
+                          : "border-hairline-dark bg-spray text-wall hover:bg-spray-hover"
                     } ${stamp.hidden ? "opacity-45" : ""}`}
                   >
                     <div className="min-w-0 flex-1">

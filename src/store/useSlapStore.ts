@@ -38,6 +38,13 @@ interface SlapStoreState {
   addUpload: (item: StoredUploadItem) => void;
   removeUpload: (id: string) => void;
 
+  /** Auto-saved editable canvas drafts persisted locally in IndexedDB (keyed by preset slug) */
+  drafts: Record<string, StickerConfig>;
+  saveDraft: (slug: string, config: StickerConfig) => void;
+  clearDraft: (slug: string) => void;
+  hydrated: boolean;
+  setHydrated: (v: boolean) => void;
+
   /** Transient upload handoff from Styles page into Blank Canvas Studio */
   pendingUpload: PendingCanvasUpload | null;
   setPendingUpload: (item: PendingCanvasUpload | null) => void;
@@ -78,6 +85,26 @@ export const useSlapStore = create<SlapStoreState>()(
           uploads: state.uploads.filter((u) => u.id !== id),
         })),
 
+      drafts: {},
+      saveDraft: (slug, config) =>
+        set((state) => {
+          const next = { ...state.drafts, [slug]: config };
+          const keys = Object.keys(next);
+          if (keys.length > 12) {
+            delete next[keys[0]];
+          }
+          return { drafts: next };
+        }),
+      clearDraft: (slug) =>
+        set((state) => {
+          if (!(slug in state.drafts)) return state;
+          const next = { ...state.drafts };
+          delete next[slug];
+          return { drafts: next };
+        }),
+      hydrated: false,
+      setHydrated: (v) => set({ hydrated: v }),
+
       pendingUpload: null,
       setPendingUpload: (item) => set({ pendingUpload: item }),
 
@@ -102,7 +129,11 @@ export const useSlapStore = create<SlapStoreState>()(
       partialize: (state) => ({
         tray: state.tray,
         uploads: state.uploads,
+        drafts: state.drafts,
       }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHydrated(true);
+      },
     }
   )
 );
